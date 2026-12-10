@@ -17,7 +17,9 @@ test('administrator completes TOTP and manages customers, products, tasks and re
     await page.goto('/login');
     await page.locator('#email').fill(credentials.email);
     await page.locator('#password').fill(credentials.password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page
+        .getByRole('button', { name: 'Sign in to Workspace', exact: true })
+        .click();
     await page.waitForURL('**/two-factor-challenge');
     await page
         .locator('input[autocomplete="one-time-code"]')

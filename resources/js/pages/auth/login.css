@@ -1,419 +1,632 @@
-.sky-login {
-    min-height: 100svh;
-    background: var(--background);
-    color: var(--foreground);
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-    display: grid;
-    grid-template-columns: 1.08fr 1fr;
-    color-scheme: inherit;
+.sky-portal {
+    --bg: var(--background);
+    --teal: var(--accent);
+    --green: var(--primary);
+    --mint: var(--primary);
+    --gold: var(--primary);
+    --text: var(--foreground);
+    --stroke: var(--border);
+    --danger: var(--error-text);
 }
-.sky-story {
-    position: relative;
-    overflow: hidden;
-    padding: 48px 64px;
-    display: flex;
-    flex-direction: column;
-    border-right: 1px solid #d4af3724;
+.sky-portal * {
+    box-sizing: border-box;
+}
+.sky-portal {
+    min-height: 100%;
+}
+.sky-portal {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+}
+.sky-portal a {
+    color: inherit;
+    text-decoration: none;
+}
+.sky-portal button,
+.sky-portal input {
+    font: inherit;
+}
+.sky-portal button {
+    cursor: pointer;
+}
+.sky-portal button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+.sky-portal a:focus-visible,
+.sky-portal button:focus-visible,
+.sky-portal input:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 3px;
+}
+.sky-portal {
+    min-height: 100vh;
     background:
-        radial-gradient(ellipse at 50% 52%, #54411526, transparent 65%),
-        var(--card);
+        radial-gradient(
+            ellipse at 79% 14%,
+            color-mix(in srgb, var(--primary) 22%, transparent),
+            transparent 43%
+        ),
+        linear-gradient(180deg, var(--background), var(--background) 78%);
+    overflow: hidden;
 }
-.sky-brand {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    z-index: 1;
+.sky-portal .wrap {
+    width: min(1200px, calc(100% - 48px));
+    margin: auto;
 }
-.sky-mark {
-    width: 43px;
-    height: 43px;
-    border: 1px solid #d4af3760;
-    border-radius: 12px;
+.sky-portal .main {
     display: grid;
-    place-items: center;
-    background: linear-gradient(140deg, #d4af3722, var(--card));
-    color: var(--brand-text);
+    grid-template-columns: 1.02fr 0.98fr;
+    gap: min(8vw, 100px);
+    align-items: center;
+    min-height: calc(100vh - 148px);
+    padding: 65px 0 73px;
 }
-.sky-brand strong {
+.sky-portal .eyebrow {
+    display: inline-flex;
+    gap: 9px;
+    align-items: center;
+    border: 1px solid color-mix(in srgb, var(--border) 18%, transparent);
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--primary) 11%, transparent);
+    padding: 8px 12px;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+}
+.sky-portal .dot {
+    background: var(--primary);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    box-shadow: 0 0 13px var(--primary);
+}
+.sky-portal h1 {
+    font: 800 clamp(38px, 4.6vw, 65px)/1.13 var(--font-sans);
+    letter-spacing: -2.7px;
+    margin: 26px 0 20px;
+}
+.sky-portal h1 em {
+    color: var(--gold);
+    font-style: normal;
+}
+.sky-portal .intro > p {
+    color: var(--primary);
     font-size: 16px;
-    letter-spacing: 0.15em;
+    line-height: 1.8;
+    max-width: 520px;
+    margin: 0 0 34px;
 }
-.sky-brand small {
-    display: block;
-    font-size: 10px;
-    letter-spacing: 0.18em;
-    color: var(--muted-foreground);
-    margin-top: 4px;
+.sky-portal .benefits {
+    display: grid;
+    gap: 17px;
 }
-.sky-story-copy {
-    margin-top: 72px;
-    z-index: 1;
-}
-.sky-eyebrow {
-    font-size: 10px;
-    letter-spacing: 0.22em;
-    font-weight: 600;
-    color: var(--brand-text);
+.sky-portal .benefit {
     display: flex;
-    gap: 10px;
-    align-items: center;
+    align-items: flex-start;
+    gap: 14px;
 }
-.sky-eyebrow:before {
-    content: '';
-    width: 22px;
-    height: 1px;
-    background: #d4af37;
-}
-.sky-story h1 {
-    font-size: clamp(38px, 4.1vw, 62px);
-    line-height: 1.12;
-    font-weight: 500;
-    letter-spacing: -0.055em;
-    margin: 23px 0;
-}
-.sky-story h1 span {
-    background: var(--brand-heading-gradient);
-    background-clip: text;
-    color: transparent;
-}
-.sky-story-copy > p {
-    color: var(--muted-foreground);
-    max-width: 340px;
-    font-size: 14px;
-    line-height: 1.85;
-}
-.sky-orbit {
-    width: 100%;
-    max-width: 470px;
-    align-self: center;
-    margin: 10px 0;
-    min-height: 200px;
-    flex: 1;
-    max-height: 300px;
-    filter: drop-shadow(0 0 25px #d4af370c);
-}
-.sky-story-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    color: var(--muted-foreground);
-    font-size: 10px;
-    letter-spacing: 0.1em;
-}
-.sky-story-footer span:first-child {
-    color: var(--brand-text);
-}
-.sky-access {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 54px 48px 24px;
-    position: relative;
-    background: radial-gradient(ellipse at 100% 0, #d4af3707, transparent 45%);
-}
-.sky-form-wrap {
-    width: 100%;
-    max-width: 390px;
-    margin: auto 0;
-    padding: 30px 0;
-}
-.sky-mobile-brand {
-    display: none;
-}
-.sky-lock {
+.sky-portal .benefiticon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
-    border: 1px solid #d4af3736;
-    border-radius: 14px;
-    color: var(--brand-text);
-    background: #d4af3709;
-    margin-bottom: 30px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--border) 18%, transparent);
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--primary);
+    font-size: 21px;
 }
-.sky-kicker {
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    color: var(--muted-foreground);
-    margin-bottom: 12px;
+.sky-portal .benefit strong {
+    display: block;
+    color: var(--text-secondary);
+    font: 700 13px var(--font-sans);
+    margin: 1px 0 4px;
 }
-.sky-access h2 {
-    font-size: 34px;
-    letter-spacing: -0.035em;
-    font-weight: 500;
-    line-height: 1.2;
+.sky-portal .benefit span {
+    display: block;
+    color: var(--primary);
+    font-size: 12px;
+    line-height: 1.65;
 }
-.sky-subtitle {
-    font-size: 13px;
-    color: var(--muted-foreground);
-    margin: 12px 0 34px;
+.sky-portal .note {
+    margin-top: 39px;
+    max-width: 500px;
+    border-top: 1px solid var(--stroke);
+    padding-top: 21px;
+    color: var(--primary);
+    font-size: 12px;
     line-height: 1.7;
 }
-.sky-form {
-    display: flex;
-    flex-direction: column;
-    gap: 23px;
-}
-.sky-field {
-    display: grid;
-    gap: 10px;
-}
-.sky-field label {
-    font-size: 12px;
-    color: var(--foreground);
-    font-weight: 500;
-}
-.sky-input-wrap {
+.sky-portal .authshell {
     position: relative;
 }
-.sky-input-icon {
+.sky-portal .authshell:before {
+    content: '';
     position: absolute;
-    left: 15px;
-    top: 17px;
-    width: 16px;
-    height: 16px;
-    color: var(--placeholder);
+    inset: -24px;
+    background: radial-gradient(
+        ellipse at 50% 50%,
+        color-mix(in srgb, var(--primary) 18%, transparent),
+        transparent 65%
+    );
+    filter: blur(20px);
     pointer-events: none;
 }
-.sky-login .sky-input {
-    height: 51px;
-    border: 1px solid var(--input);
-    background: var(--card);
+.sky-portal .authcard {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--border) 19%, transparent);
+    border-radius: 22px;
+    background: linear-gradient(
+        135deg,
+        var(--surface) 0%,
+        var(--background) 65%,
+        var(--background) 100%
+    );
+    padding: 37px 38px 34px;
+    box-shadow: 0 28px 85px rgba(0, 0, 0, 0.38);
+}
+.sky-portal .authcard:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(
+            color-mix(in srgb, var(--primary) 2.6%, transparent) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--primary) 2.6%, transparent) 1px,
+            transparent 1px
+        );
+    background-size: 34px 34px;
+    mask-image: linear-gradient(180deg, #000, transparent 72%);
+    pointer-events: none;
+}
+.sky-portal .authcard > * {
+    position: relative;
+}
+.sky-portal .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--primary);
+    border: 1px solid color-mix(in srgb, var(--border) 18%, transparent);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
     border-radius: 8px;
-    padding: 0 42px;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.sky-portal .authcard h2 {
+    font: 800 29px var(--font-sans);
+    letter-spacing: -1px;
+    margin: 23px 0 8px;
+}
+.sky-portal .muted {
     font-size: 13px;
+    color: var(--primary);
+    line-height: 1.7;
+    margin: 0;
+}
+.sky-portal .fields {
+    margin-top: 28px;
+}
+.sky-portal .field {
+    margin-top: 19px;
+}
+.sky-portal .field:first-child {
+    margin-top: 0;
+}
+.sky-portal .field label {
+    display: block;
+    margin-bottom: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+.sky-portal .inputwrap {
+    position: relative;
+}
+.sky-portal .inputwrap input {
+    height: 51px;
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--border) 14%, transparent);
+    background: var(--background);
     color: var(--foreground);
-    box-shadow: none;
+    padding: 0 15px;
+    outline: none;
+    font-size: 14px;
     transition:
         border-color 0.2s,
         box-shadow 0.2s;
 }
-.sky-login .sky-input::placeholder {
-    color: var(--placeholder);
+.sky-portal .inputwrap input::placeholder {
+    color: var(--primary);
 }
-.sky-login .sky-input:focus-visible {
-    border-color: var(--ring);
-    box-shadow: 0 0 0 3px #d4af3718;
-    outline: none;
+.sky-portal .inputwrap input:focus {
+    border-color: var(--border);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 11%, transparent);
 }
-.sky-login .sky-input[aria-invalid='true'] {
-    border-color: var(--error-text);
+.sky-portal .password input {
+    padding-right: 64px;
 }
-.sky-eye {
+.sky-portal .showpass {
     position: absolute;
-    right: 6px;
-    top: 6px;
-    width: 39px;
-    height: 39px;
-    display: grid;
-    place-items: center;
-    color: var(--muted-foreground);
-    border-radius: 5px;
-    cursor: pointer;
-}
-.sky-eye:hover {
-    color: var(--brand-text);
-}
-.sky-login :is(a, button):focus-visible {
-    outline: 2px solid var(--brand-text);
-    outline-offset: 4px;
-}
-.sky-options {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    right: 7px;
+    top: 7px;
+    height: 37px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    color: var(--primary);
+    background: transparent;
     font-size: 12px;
+    font-weight: 700;
 }
-.sky-remember {
+.sky-portal .showpass:hover {
+    background: var(--surface);
+    color: var(--foreground);
+}
+.sky-portal .assists {
+    margin: 17px 0 24px;
     display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.sky-portal .remember {
+    display: inline-flex;
     align-items: center;
     gap: 9px;
-    color: var(--muted-foreground);
-}
-.sky-remember label {
+    color: var(--primary);
+    font-size: 12px;
     cursor: pointer;
 }
-.sky-login .sky-checkbox {
-    border-color: var(--input);
-    background: var(--card);
+.sky-portal .remember input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
 }
-.sky-login .sky-checkbox[data-state='checked'] {
-    background: #d4af37;
-    color: #101010;
-    border-color: var(--ring);
-}
-.sky-link {
-    color: var(--brand-text);
-    text-decoration: none;
+.sky-portal .textlink {
+    color: var(--primary);
     font-size: 12px;
+    font-weight: 700;
 }
-.sky-link:hover {
-    color: var(--brand-text);
+.sky-portal .textlink:hover {
     text-decoration: underline;
-    text-underline-offset: 4px;
 }
-.sky-login .sky-submit {
-    height: 51px;
+.sky-portal .loginbtn {
     width: 100%;
-    border: 1px solid #ead17a;
-    background: var(--gold-gradient);
-    color: #18140a;
-    font-size: 13px;
-    font-weight: 650;
-    border-radius: 8px;
-    box-shadow: 0 6px 24px #d4af3710;
-    cursor: pointer;
-    transition:
-        filter 0.2s,
-        box-shadow 0.2s;
-}
-.sky-login .sky-submit:hover {
-    filter: brightness(1.08);
-    box-shadow: 0 7px 28px #d4af3725;
-}
-.sky-login .sky-submit:disabled {
-    opacity: 0.65;
-    cursor: wait;
-}
-.sky-security {
+    min-height: 52px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 14px;
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 17px 0 24px;
-    color: var(--muted-foreground);
-    font-size: 11px;
-    line-height: 1.7;
-    border-bottom: 1px solid #d4af371c;
-    margin-top: 7px;
+    justify-content: center;
+    align-items: center;
+    gap: 11px;
+    transition:
+        background 0.2s,
+        transform 0.2s;
 }
-.sky-security svg {
-    flex-shrink: 0;
-    margin-top: 3px;
-    color: var(--brand-text);
+.sky-portal .loginbtn:hover:not(:disabled) {
+    background: var(--primary);
+    transform: translateY(-1px);
 }
-.sky-contact {
-    text-align: center;
+.sky-portal .feedback {
+    display: none;
+    border-radius: 9px;
+    padding: 12px 13px;
+    line-height: 1.5;
     font-size: 12px;
-    color: var(--muted-foreground);
-    margin-top: 24px;
+    margin-bottom: 16px;
 }
-.sky-bottom {
-    color: var(--muted-foreground);
-    font-size: 10px;
-    letter-spacing: 0.04em;
-    text-align: center;
-    padding-top: 30px;
-}
-.sky-error {
-    font-size: 12px;
+.sky-portal .feedback.error {
+    display: block;
     color: var(--error-text);
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 28%, transparent);
 }
-.sky-status {
-    padding: 12px 14px;
-    border: 1px solid #d4af3740;
-    border-radius: 8px;
-    color: var(--brand-text);
+.sky-portal .feedback.info {
+    display: block;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+}
+.sky-portal .separator {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    color: var(--primary);
+    font-size: 11px;
+    margin: 25px 0;
+}
+.sky-portal .separator:before,
+.sky-portal .separator:after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: var(--stroke);
+}
+.sky-portal .signup {
+    text-align: center;
+    color: var(--primary);
+    font-size: 13px;
+}
+.sky-portal .signup a {
+    color: var(--gold);
+    font-weight: 800;
+}
+.sky-portal .signup a:hover {
+    text-decoration: underline;
+}
+.sky-portal .adminnote {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 23px;
+    font-size: 11px;
+    color: var(--primary);
+}
+.sky-portal .adminnote a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: var(--primary);
+}
+.sky-portal .footer {
+    border-top: 1px solid var(--stroke);
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 22px 0;
+    color: var(--primary);
     font-size: 12px;
-    margin-bottom: 20px;
 }
-.sky-admin-help {
-    margin-top: 16px;
-    padding: 14px;
-    border: 1px solid #d4af3730;
-    background: var(--card);
-    border-radius: 8px;
-    font-size: 12px;
-    line-height: 1.7;
-    color: var(--muted-foreground);
+.sky-portal .footerlinks {
+    display: flex;
+    gap: 19px;
 }
-.sky-form-wrap {
-    animation: sky-enter 0.55s ease-out;
+.sky-portal .footer a:hover {
+    color: var(--text-secondary);
 }
-@keyframes sky-enter {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
+@media (max-width: 900px) {
+    .sky-portal .main {
+        grid-template-columns: 1fr;
+        max-width: 630px;
+        margin: auto;
+        gap: 42px;
+        padding-top: 58px;
     }
-    to {
-        opacity: 1;
-        transform: none;
+    .sky-portal .intro h1 {
+        font-size: 49px;
+    }
+    .sky-portal .note {
+        display: none;
+    }
+}
+@media (max-width: 540px) {
+    .sky-portal .wrap {
+        width: calc(100% - 30px);
+    }
+    .sky-portal .main {
+        padding-top: 40px;
+        padding-bottom: 47px;
+        gap: 32px;
+    }
+    .sky-portal .intro h1 {
+        font-size: 39px;
+        letter-spacing: -1.8px;
+    }
+    .sky-portal .intro > p {
+        font-size: 14px;
+        margin-bottom: 25px;
+    }
+    .sky-portal .benefits {
+        gap: 13px;
+    }
+    .sky-portal .authcard {
+        padding: 27px 21px;
+        border-radius: 17px;
+    }
+    .sky-portal .authcard h2 {
+        font-size: 25px;
+    }
+    .sky-portal .footer {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .sky-portal .footerlinks {
+        gap: 13px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .sky-form-wrap {
-        animation: none;
-    }
-    .sky-login * {
+    .sky-portal *,
+    .sky-portal *:before,
+    .sky-portal *:after {
+        scroll-behavior: auto !important;
         transition: none !important;
     }
 }
-@media (min-width: 1600px) {
-    .sky-story {
-        padding: 60px 90px;
-    }
-    .sky-story-copy {
-        margin-top: 100px;
-    }
-    .sky-orbit {
-        max-height: 360px;
-    }
+
+/* Super Admin visual identity — shared SkyBound HQ foundation with restrained gold accents */
+.sky-portal.sky-portal-admin {
+    background:
+        radial-gradient(
+            ellipse at 81% 13%,
+            color-mix(in srgb, var(--primary) 13%, transparent),
+            transparent 39%
+        ),
+        radial-gradient(
+            ellipse at 17% 70%,
+            color-mix(in srgb, var(--primary) 15%, transparent),
+            transparent 48%
+        ),
+        linear-gradient(180deg, var(--background), var(--background) 78%);
 }
-@media (max-width: 1000px) {
-    .sky-story {
-        padding: 36px;
-    }
-    .sky-story h1 {
-        font-size: 42px;
-    }
-    .sky-access {
-        padding: 36px;
-    }
-    .sky-story-footer {
-        flex-direction: column;
-    }
+.sky-portal.sky-portal-admin .eyebrow {
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--border) 27%, transparent);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
 }
-@media (max-width: 760px) {
-    .sky-login {
-        display: block;
-    }
-    .sky-story {
-        display: none;
-    }
-    .sky-access {
-        min-height: 100svh;
-        padding: 28px 24px 20px;
-    }
-    .sky-mobile-brand {
-        display: flex;
-        align-self: flex-start;
-        margin-bottom: 28px;
-    }
-    .sky-form-wrap {
-        padding: 15px 0;
-    }
-    .sky-lock {
-        margin-bottom: 24px;
-    }
-    .sky-access h2 {
-        font-size: 32px;
-    }
-    .sky-bottom {
-        padding-top: 38px;
-    }
+.sky-portal.sky-portal-admin .dot {
+    background: var(--gold);
+    box-shadow: 0 0 13px color-mix(in srgb, var(--primary) 53.3%, transparent);
 }
-@media (max-width: 360px) {
-    .sky-access {
-        padding: 24px 18px;
-    }
-    .sky-options {
-        font-size: 11px;
-    }
-    .sky-link {
-        font-size: 11px;
+.sky-portal.sky-portal-admin .authshell:before {
+    background: radial-gradient(
+        ellipse at 50% 50%,
+        color-mix(in srgb, var(--primary) 12%, transparent),
+        transparent 68%
+    );
+}
+.sky-portal.sky-portal-admin .authcard {
+    border-color: color-mix(in srgb, var(--border) 27%, transparent);
+    background: linear-gradient(
+        135deg,
+        var(--surface) 0%,
+        var(--surface) 53%,
+        var(--background) 100%
+    );
+}
+.sky-portal.sky-portal-admin .pill {
+    color: var(--gold);
+    border-color: color-mix(in srgb, var(--border) 28%, transparent);
+    background: color-mix(in srgb, var(--primary) 7.5%, transparent);
+}
+.sky-portal.sky-portal-admin .loginbtn {
+    background: var(--gold);
+    border-color: var(--border);
+    color: var(--primary-foreground);
+}
+.sky-portal.sky-portal-admin .loginbtn:hover:not(:disabled) {
+    background: var(--primary);
+}
+.sky-portal.sky-portal-admin .inputwrap input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.sky-portal.sky-portal-admin .textlink {
+    color: var(--primary);
+}
+.sky-portal.sky-portal-admin .benefiticon {
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--border) 19%, transparent);
+    background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+.sky-portal.sky-portal-admin .securehint {
+    font-size: 12px;
+    color: var(--primary);
+}
+.sky-portal.sky-portal-admin .admin-security {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-top: 25px;
+    padding: 16px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--primary) 4.5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 17%, transparent);
+}
+.sky-portal.sky-portal-admin .admin-security > span {
+    color: var(--gold);
+    font-size: 22px;
+    line-height: 1;
+}
+.sky-portal.sky-portal-admin .admin-security strong {
+    display: block;
+    color: var(--primary);
+    font-size: 12px;
+    margin-bottom: 5px;
+}
+.sky-portal.sky-portal-admin .admin-security div span {
+    display: block;
+    color: var(--primary);
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.sky-portal {
+    line-height: normal;
+}
+.sky-portal .benefiticon svg {
+    width: 21px;
+    height: 21px;
+}
+.sky-portal .adminnote {
+    flex-wrap: wrap;
+    line-height: 1.7;
+}
+.sky-portal .field-error {
+    color: var(--danger);
+    font-size: 12px;
+    margin-top: 8px;
+}
+.sky-portal .inputwrap input[aria-invalid='true'] {
+    border-color: var(--danger);
+}
+.sky-portal .skip {
+    position: absolute;
+    left: 16px;
+    top: -100px;
+    z-index: 10;
+    padding: 12px;
+    background: var(--bg);
+    color: var(--mint);
+}
+.sky-portal .skip:focus {
+    top: 12px;
+}
+@media (max-width: 540px) {
+    .sky-portal .authshell {
+        min-width: 0;
     }
 }
 
-.sky-brand { flex-direction: column; align-items: flex-start; gap: 8px; max-width: 100%; }
-.sky-brand small { margin-top: 0; }
+.sky-portal {
+    background: var(--page-background);
+}
+
+.sky-portal .footer {
+    flex-wrap: wrap;
+    align-items: center;
+}
+.sky-portal .admin-security > svg {
+    flex-shrink: 0;
+    color: var(--primary);
+}
+
+.sky-portal.sky-portal-admin {
+    background: var(--page-background);
+}
+
+.sky-portal .authcard,
+.sky-portal.sky-portal-admin .authcard {
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+}
+.sky-portal .inputwrap input {
+    background: var(--field-background);
+    border-color: var(--input);
+}
+
+.sky-portal .loginbtn:hover:not(:disabled),
+.sky-portal.sky-portal-admin .loginbtn:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+.sky-portal {
+    min-height: calc(100svh - var(--public-navbar-height));
+}

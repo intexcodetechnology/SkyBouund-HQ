@@ -9,6 +9,7 @@ const options = [
 ] as const;
 export default function AppearanceToggleTab({
     className,
+    'aria-label': ariaLabel = 'Appearance',
     ...props
 }: HTMLAttributes<HTMLDivElement>) {
     const { appearance, updateAppearance } = useAppearance();
@@ -36,7 +37,7 @@ export default function AppearanceToggleTab({
         <div
             {...props}
             role="radiogroup"
-            aria-label="Appearance"
+            aria-label={ariaLabel}
             className={cn('appearance-control', className)}
         >
             {options.map(({ value, icon: Icon, label }) => (
@@ -45,6 +46,7 @@ export default function AppearanceToggleTab({
                     type="button"
                     role="radio"
                     aria-label={label}
+                    title={label}
                     aria-checked={appearance === value}
                     tabIndex={appearance === value ? 0 : -1}
                     className="appearance-option"
@@ -52,7 +54,7 @@ export default function AppearanceToggleTab({
                     onKeyDown={(event) => onKey(event, value)}
                 >
                     <Icon aria-hidden="true" />
-                    <span>{label}</span>
+                    <span>{value === 'light' ? 'Soft Light' : label}</span>
                 </button>
             ))}
         </div>

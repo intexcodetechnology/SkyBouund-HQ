@@ -119,3 +119,12 @@ Implemented a localStorage-persistent 256px/72px desktop/tablet sidebar with a t
 The Light/Dark/System selector now mounts only on Account Settings → Appearance. Sidebar and auth-screen duplicates and their placement styles were removed. Global appearance persistence, OS matching and pre-paint behavior remain intact.
 
 Verification: all 6 browser tests passed, including sidebar reload/navigation/tooltips/responsive checks, settings-only themes, pre-paint/blocked storage behavior and the original CRM workflow. Build and TypeScript passed. Source and screenshot details: design/sidebar-implementation.md.
+
+## Pay-first subscriptions — 10 December 2026
+
+See [billing implementation and deployment](docs/billing.md). Public signup remains closed until real plans, billing configuration and approved policies are published. Existing tenant data is preserved; paid CRM access now requires an independently verified paid subscription.
+
+
+## Super Admin / subscriber portals — 10 December 2026
+
+The confirmed existing owner account (ID 1) now uses the paid-exempt /platform portal. Canonical tenant roles remain subscription-gated. See [portal authority, migration and verification](docs/platform-portals.md).

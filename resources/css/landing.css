@@ -1,0 +1,602 @@
+/* Scoped adaptation of the supplied skybound_landing.html reference. */
+.sky-landing {
+    line-height: normal;
+}
+.sky-landing .container {
+    max-width: none;
+}
+html:has(.sky-landing) {
+    scroll-behavior: smooth;
+}
+
+.sky-landing {
+    --bg: var(--background);
+    --teal: var(--accent);
+    --green: var(--primary);
+    --mint: var(--primary);
+    --gold: var(--primary);
+    --text: var(--foreground);
+    --stroke: var(--border);
+}
+.sky-landing * {
+    box-sizing: border-box;
+}
+.sky-landing {
+    scroll-behavior: smooth;
+}
+.sky-landing {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+}
+.sky-landing a {
+    color: inherit;
+    text-decoration: none;
+}
+.sky-landing button {
+    font: inherit;
+}
+.sky-landing .container {
+    width: min(1160px, calc(100% - 44px));
+    margin-inline: auto;
+}
+.sky-landing .page {
+    min-height: 100vh;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 77% 15%,
+            color-mix(in srgb, var(--primary) 25%, transparent),
+            transparent 45%
+        ),
+        linear-gradient(180deg, var(--background) 0%, var(--background) 75%);
+}
+.sky-landing .btn {
+    border-radius: 10px;
+    border: 1px solid var(--stroke);
+    padding: 13px 19px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 13px;
+    transition:
+        transform 0.2s,
+        background 0.2s,
+        border-color 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.sky-landing .btn:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--border) 30%, transparent);
+}
+.sky-landing .btn.secondary {
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    color: var(--text-secondary);
+}
+.sky-landing .btn.primary {
+    background: var(--gold);
+    color: var(--primary-foreground);
+    border-color: var(--gold);
+}
+.sky-landing .btn.green {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--border);
+}
+.sky-landing .hero {
+    padding: 91px 0 70px;
+    display: grid;
+    grid-template-columns: 1.04fr 0.96fr;
+    gap: 62px;
+    align-items: center;
+    position: relative;
+}
+.sky-landing .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 11%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 18%, transparent);
+    border-radius: 99px;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+}
+.sky-landing .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+    box-shadow: 0 0 15px var(--primary);
+}
+.sky-landing h1 {
+    font: 800 clamp(40px, 4.2vw, 66px)/1.14 var(--font-sans);
+    letter-spacing: -2.8px;
+    margin: 24px 0 23px;
+}
+.sky-landing h1 em {
+    color: var(--gold);
+    font-style: normal;
+}
+.sky-landing .hero p {
+    color: var(--text-secondary);
+    font-size: 16px;
+    line-height: 1.85;
+    max-width: 500px;
+    margin: 0 0 30px;
+}
+.sky-landing .heroactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.sky-landing .heroactions .btn {
+    padding: 16px 24px;
+}
+.sky-landing .trust {
+    display: flex;
+    gap: 22px;
+    margin-top: 37px;
+    font-size: 12px;
+    color: var(--primary);
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sky-landing .trust span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.sky-landing .check {
+    color: var(--primary);
+    font-size: 16px;
+}
+.sky-landing .visual {
+    min-height: 425px;
+    border-radius: 23px;
+    border: 1px solid color-mix(in srgb, var(--border) 17%, transparent);
+    background: linear-gradient(
+        140deg,
+        color-mix(in srgb, var(--surface) 94%, transparent),
+        color-mix(in srgb, var(--background) 98%, transparent)
+    );
+    position: relative;
+    padding: 28px;
+    box-shadow: 0 27px 90px #0007;
+    overflow: hidden;
+}
+.sky-landing .visual::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(
+            color-mix(in srgb, var(--primary) 4.5%, transparent) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--primary) 4.5%, transparent) 1px,
+            transparent 1px
+        );
+    background-size: 38px 38px;
+    mask-image: linear-gradient(90deg, transparent, #000);
+}
+.sky-landing .visual::after {
+    content: '';
+    position: absolute;
+    height: 280px;
+    width: 280px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--primary) 31.4%, transparent);
+    filter: blur(60px);
+    bottom: -100px;
+    right: -60px;
+}
+.sky-landing .visual > * {
+    position: relative;
+    z-index: 1;
+}
+.sky-landing .windowbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 29px;
+}
+.sky-landing .windowtitle {
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 14px;
+}
+.sky-landing .windowdots {
+    display: flex;
+    gap: 6px;
+}
+.sky-landing .windowdots i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+.sky-landing .metricrow {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+.sky-landing .metric {
+    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--border) 8%, transparent);
+    padding: 18px 15px;
+    border-radius: 12px;
+}
+.sky-landing .metric span {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--primary);
+    letter-spacing: 0.5px;
+}
+.sky-landing .metric strong {
+    display: block;
+    font: 800 27px var(--font-sans);
+    color: var(--primary);
+    margin-top: 11px;
+}
+.sky-landing .chartpanel {
+    border: 1px solid color-mix(in srgb, var(--border) 8%, transparent);
+    border-radius: 14px;
+    margin-top: 14px;
+    padding: 17px 18px;
+    background: color-mix(in srgb, var(--background) 65%, transparent);
+}
+.sky-landing .chartpanel strong {
+    font-size: 13px;
+}
+.sky-landing .chartpanel small {
+    display: block;
+    color: var(--primary);
+    margin-top: 3px;
+    font-size: 10px;
+}
+.sky-landing .chart {
+    width: 100%;
+    height: 135px;
+    margin-top: 9px;
+}
+.sky-landing .flowstrip {
+    display: flex;
+    gap: 9px;
+    margin-top: 14px;
+}
+.sky-landing .flowstrip div {
+    flex: 1;
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 10%, transparent);
+    border-radius: 9px;
+    color: var(--primary);
+    text-align: center;
+    padding: 13px 5px;
+    font-size: 11px;
+}
+.sky-landing .section {
+    padding: 45px 0 90px;
+}
+.sky-landing .sectionhead {
+    text-align: center;
+    max-width: 660px;
+    margin: 0 auto 34px;
+}
+.sky-landing .kicker {
+    color: var(--primary);
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+.sky-landing h2 {
+    font: 800 clamp(27px, 3vw, 39px)/1.25 var(--font-sans);
+    letter-spacing: -1.2px;
+    margin: 12px 0 12px;
+}
+.sky-landing .sectionhead p {
+    color: var(--primary);
+    font-size: 14px;
+    line-height: 1.7;
+}
+.sky-landing .login-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 19px;
+}
+.sky-landing .login-card {
+    position: relative;
+    border: 1px solid var(--stroke);
+    border-radius: 19px;
+    padding: 31px;
+    background: linear-gradient(140deg, var(--surface), var(--background));
+    overflow: hidden;
+}
+.sky-landing .login-card.admin {
+    background: linear-gradient(140deg, var(--surface), var(--background));
+}
+.sky-landing .login-card::after {
+    content: '';
+    position: absolute;
+    width: 240px;
+    height: 240px;
+    background: color-mix(in srgb, var(--primary) 13%, transparent);
+    border-radius: 50%;
+    filter: blur(48px);
+    right: -110px;
+    top: -110px;
+}
+.sky-landing .login-card > * {
+    position: relative;
+    z-index: 1;
+}
+.sky-landing .iconbox {
+    width: 47px;
+    height: 47px;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 15%, transparent);
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    font-size: 24px;
+}
+.sky-landing .admin .iconbox {
+    color: var(--gold);
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+    border-color: color-mix(in srgb, var(--border) 20%, transparent);
+}
+.sky-landing h3 {
+    font: 800 21px var(--font-sans);
+    margin: 20px 0 10px;
+}
+.sky-landing .login-card p {
+    color: var(--primary);
+    font-size: 14px;
+    line-height: 1.75;
+    max-width: 435px;
+    min-height: 50px;
+    margin: 0 0 25px;
+}
+.sky-landing .login-card .btn {
+    width: 100%;
+    padding: 15px;
+}
+.sky-landing .login-card .admin-btn {
+    border-color: color-mix(in srgb, var(--border) 25%, transparent);
+    background: color-mix(in srgb, var(--primary) 9%, transparent);
+    color: var(--primary);
+}
+.sky-landing .login-card .admin-btn:hover {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.sky-landing .tiny {
+    color: var(--primary);
+    font-size: 11px;
+    margin-top: 15px;
+    text-align: center;
+}
+.sky-landing .features {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 60px;
+}
+.sky-landing .feature {
+    border: 1px solid color-mix(in srgb, var(--border) 7%, transparent);
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+    padding: 23px;
+}
+.sky-landing .feature .fi {
+    font-size: 23px;
+    color: var(--primary);
+}
+.sky-landing .feature strong {
+    display: block;
+    margin-top: 14px;
+    font: 700 14px var(--font-sans);
+}
+.sky-landing .feature p {
+    color: var(--primary);
+    font-size: 12px;
+    line-height: 1.8;
+    margin: 9px 0 0;
+}
+.sky-landing .cta {
+    background: linear-gradient(100deg, var(--surface), var(--surface));
+    border: 1px solid color-mix(in srgb, var(--border) 19%, transparent);
+    border-radius: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 35px 40px;
+    margin-bottom: 70px;
+}
+.sky-landing .cta h2 {
+    font-size: 25px;
+    margin: 0 0 8px;
+}
+.sky-landing .cta p {
+    color: var(--primary);
+    margin: 0;
+    font-size: 13px;
+}
+.sky-landing footer {
+    border-top: 1px solid var(--stroke);
+    color: var(--primary);
+    padding: 26px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 12px;
+}
+.sky-landing footer a {
+    margin-left: 20px;
+}
+@media (max-width: 920px) {
+    .sky-landing .hero {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        padding-top: 60px;
+    }
+    .sky-landing .visual {
+        max-width: 620px;
+        width: 100%;
+        margin: auto;
+    }
+    .sky-landing .features {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 640px) {
+    .sky-landing .container {
+        width: min(100% - 30px, 1160px);
+    }
+    .sky-landing .btn {
+        font-size: 12px;
+        padding: 12px;
+    }
+    .sky-landing .hero {
+        padding: 53px 0 35px;
+    }
+    .sky-landing h1 {
+        letter-spacing: -1.7px;
+    }
+    .sky-landing .hero p {
+        font-size: 14px;
+    }
+    .sky-landing .visual {
+        padding: 16px;
+        min-height: 375px;
+    }
+    .sky-landing .metric {
+        padding: 12px 8px;
+    }
+    .sky-landing .metric strong {
+        font-size: 21px;
+    }
+    .sky-landing .metric span {
+        font-size: 8px;
+    }
+    .sky-landing .login-grid {
+        grid-template-columns: 1fr;
+    }
+    .sky-landing .login-card {
+        padding: 26px;
+    }
+    .sky-landing .cta {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 27px;
+    }
+    .sky-landing .cta .btn {
+        width: 100%;
+    }
+    .sky-landing footer {
+        flex-direction: column;
+    }
+    .sky-landing footer a {
+        margin-left: 0;
+        margin-right: 15px;
+    }
+}
+.sky-landing .iconbox svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 1.7;
+}
+.sky-landing .fi svg {
+    width: 25px;
+    height: 25px;
+    stroke-width: 1.7;
+}
+.sky-landing .check {
+    width: 16px;
+    height: 16px;
+}
+.sky-landing .btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+.sky-landing .windowdots {
+    margin: 0;
+}
+.sky-landing .preview-label {
+    color: var(--primary);
+    font-size: 10px;
+}
+.sky-landing .skip-link {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    transform: translateY(-180%);
+    z-index: 10;
+    background: var(--gold);
+    color: var(--bg);
+    padding: 12px;
+    border-radius: 8px;
+}
+.sky-landing .skip-link:focus {
+    transform: none;
+}
+.sky-landing a:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 5px;
+}
+.sky-landing section[id] {
+    scroll-margin-top: 24px;
+}
+@media (max-width: 640px) {
+    .sky-landing .visual {
+        min-width: 0;
+    }
+    .sky-landing .heroactions .btn {
+        padding: 15px 18px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:has(.sky-landing) {
+        scroll-behavior: auto;
+    }
+    .sky-landing {
+        scroll-behavior: auto;
+    }
+    .sky-landing .btn {
+        transition: none;
+    }
+    .sky-landing .btn:hover {
+        transform: none;
+    }
+}
+.sky-landing .plans-link {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.sky-landing {
+    background: var(--page-background);
+}
+
+.sky-landing footer {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.sky-landing .btn.primary:hover,
+.sky-landing .btn.green:hover {
+    background: var(--primary-hover);
+}

@@ -1,7 +1,7 @@
 .hq-shell,
 .hq-dialog {
     color: var(--foreground);
-    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
 }
 .hq-shell {
     --sidebar-width: 256px;
@@ -34,8 +34,8 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    color: #16130a;
-    background: var(--gold-gradient);
+    color: var(--primary-foreground);
+    background: var(--primary-gradient);
     border-radius: 12px;
     font-weight: 800;
 }
@@ -92,7 +92,7 @@
     padding: 2px 5px;
     border-radius: 20px;
     color: var(--brand-text);
-    background: #d4af3714;
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 .hq-sidebar-bottom {
     margin-top: auto;
@@ -355,8 +355,8 @@
     outline-offset: 2px;
 }
 .hq-gold-button {
-    background: var(--gold-gradient) !important;
-    color: #16130a !important;
+    background: var(--primary-gradient) !important;
+    color: var(--primary-foreground) !important;
     font-weight: 700 !important;
 }
 .hq-shell a:focus-visible,
@@ -626,7 +626,7 @@
     .hq-backdrop {
         position: fixed;
         inset: 0;
-        background: #000a;
+        background: var(--overlay);
         z-index: 35;
     }
     .hq-shell .hq-branch-select {

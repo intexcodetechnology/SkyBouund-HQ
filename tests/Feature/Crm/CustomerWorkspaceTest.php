@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\PaidWorkspace;
 
 uses(DatabaseMigrations::class);
 
@@ -30,8 +31,9 @@ beforeEach(function () {
     DB::table('branch_memberships')->insert(['user_id' => $this->actor->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
     (new WorkspacePermissionSeeder)->run();
     setPermissionsTeamId($this->org);
-    $this->actor->assignRole('HQ Admin');
+    $this->actor->assignRole('organization_admin');
     setPermissionsTeamId(null);
+    PaidWorkspace::create($this->org, $this->actor);
     $this->actingAs($this->actor);
     $this->payload = ['display_name' => 'Example Customer', 'phone' => '+60123456789', 'ic' => '900101101234', 'lifecycle_status' => 'pending', 'action_status' => 'follow_up', 'do_not_call' => false, 'existing_product' => 'Existing Model', 'installed_on' => '2025-01-01', 'expires_on' => '2027-01-01', 'contract_months' => 24, 'remark' => 'Follow up next week.'];
     $this->foreign = (string) Str::uuid();
@@ -74,7 +76,7 @@ it('enforces role restrictions and administrative two factor setup', function ()
     $this->actor->save();
     $this->get('/customers')->assertRedirect('/settings/security');
     setPermissionsTeamId($this->org);
-    $this->actor->syncRoles(['Agent']);
+    $this->actor->syncRoles(['agent']);
     setPermissionsTeamId(null);
     $this->post('/customers', $this->payload)->assertForbidden();
     $this->get('/reports/customers.csv')->assertForbidden();

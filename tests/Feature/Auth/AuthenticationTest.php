@@ -19,6 +19,30 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_super_admin_login_has_its_own_design(): void
+    {
+        $this->get('/super-admin/login')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('auth/login')->where('portal', 'super_admin'));
+    }
+
+    public function test_super_admin_can_authenticate_from_admin_portal(): void
+    {
+        $user = User::factory()->create(['platform_role' => 'super_admin']);
+        $this->post(route('login.store'), [
+            'email' => $user->email, 'password' => 'password', 'portal' => 'super_admin',
+        ])->assertRedirect('/super-admin')->assertSessionHas('auth.password_confirmed_at');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_subscriber_cannot_authenticate_from_admin_portal(): void
+    {
+        $user = User::factory()->create();
+        $this->from('/super-admin/login')->post(route('login.store'), [
+            'email' => $user->email, 'password' => 'password', 'portal' => 'super_admin',
+        ])->assertRedirect('/super-admin/login')->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();
@@ -29,7 +53,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect('/billing');
     }
 
     public function test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge()

@@ -15,8 +15,10 @@ class GrantWorkspaceRole extends Command
 
     public function handle(): int
     {
-        $role = $this->argument('role');
-        if (! in_array($role, ['System Admin', 'HQ Admin', 'Branch Manager', 'Agent'], true)) {
+        $role = match ($this->argument('role')) {
+            'System Admin', 'HQ Admin' => 'organization_admin', 'Branch Manager' => 'branch_admin', 'Agent' => 'agent', default => $this->argument('role')
+        };
+        if (! in_array($role, ['organization_admin', 'branch_admin', 'agent'], true)) {
             $this->error('Unknown role.');
 
             return self::FAILURE;
@@ -37,7 +39,7 @@ class GrantWorkspaceRole extends Command
                 setPermissionsTeamId(null);
             }
         });
-        $this->info('Organisation role provisioned. Administrative accounts must complete TOTP setup.');
+        $this->info('Organisation role provisioned.');
 
         return self::SUCCESS;
     }
