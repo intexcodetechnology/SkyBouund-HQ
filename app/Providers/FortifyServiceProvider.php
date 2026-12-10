@@ -4,13 +4,19 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\PortalLoginResponse;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -21,7 +27,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(LoginResponse::class, PortalLoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, PortalLoginResponse::class);
     }
 
     /**
@@ -39,6 +46,19 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
+        Fortify::authenticateUsing(function (Request $request) {
+            $user = User::where(Fortify::username(), $request->input(Fortify::username()))->first();
+            if (! $user || ! Hash::check($request->input('password'), $user->password)) {
+                return null;
+            }
+            if ($request->input('portal') === 'super_admin' && ! $user->isSuperAdmin()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'This portal is restricted to authorized SkyBound HQ Super Admins. Use Subscriber Login for your workspace.',
+                ]);
+            }
+
+            return $user;
+        });
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
     }
@@ -71,9 +91,16 @@ class FortifyServiceProvider extends ServiceProvider
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
-        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
+        Fortify::confirmPasswordView(function (Request $request) {
+            $intended = parse_url($request->session()->get('url.intended', ''), PHP_URL_PATH);
+            if (in_array($intended, ['/super-admin', '/platform', '/dashboard'], true)) {
+                $request->session()->forget('url.intended');
 
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+                return redirect($request->user()->isSuperAdmin() ? '/super-admin' : '/dashboard');
+            }
+
+            return Inertia::render('auth/confirm-password');
+        });
     }
 
     /**

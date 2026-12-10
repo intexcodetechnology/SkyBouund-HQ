@@ -1,3 +1,5 @@
+import { UserRound, Mail, BriefcaseBusiness, Building2, ChevronDown } from 'lucide-react';
+import ProfileAvatar from '@/components/profile-avatar';
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -26,16 +28,38 @@ export default function Profile(
 ) {
     const { auth } = usePage<PageProps>().props;
 
+    const optional = (value: unknown) => typeof value === 'string' && value.trim() ? value : '—';
+    const information = [
+        { label: 'Full Name', value: auth.user.name, icon: UserRound },
+        { label: 'Email', value: auth.user.email, icon: Mail },
+        { label: 'Job Title', value: optional(auth.user.job_title), icon: BriefcaseBusiness },
+        { label: 'Department', value: optional(auth.user.department), icon: Building2 },
+    ];
     return (
         <>
             <Head title="Profile settings" />
 
             <h1 className="sr-only">Profile settings</h1>
 
+            <div className="profile-overview">
+                <h2>Profile</h2>
+                <div className="profile-avatar-area"><ProfileAvatar user={auth.user} className="settings-avatar-large" /></div>
+                <h3>Personal Information</h3>
+                <dl className="profile-information-card">
+                    {information.map(field => (
+                        <div key={field.label}>
+                            <field.icon size={20} aria-hidden="true" />
+                            <div><dt>{field.label}</dt><dd>{field.value}</dd></div>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+            <details className="settings-edit-card">
+                <summary>Edit profile <ChevronDown size={18} aria-hidden="true" /></summary>
             <div className="space-y-6">
                 <Heading
                     variant="small"
-                    title="Profile"
+                    title="Edit personal information"
                     description="Update your name and email address"
                 />
 
@@ -125,7 +149,8 @@ export default function Profile(
                 </Form>
             </div>
 
-            <DeleteUser />
+            </details>
+            <div className="settings-danger-card"><DeleteUser /></div>
         </>
     );
 }

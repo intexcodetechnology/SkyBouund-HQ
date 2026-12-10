@@ -1,0 +1,251 @@
+:root {
+    --public-navbar-height: 86px;
+}
+html:has(.public-navbar) {
+    scroll-padding-top: calc(var(--public-navbar-height) + 20px);
+    scroll-behavior: smooth;
+}
+.public-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    width: 100%;
+    background: var(--background);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-sans);
+    color: var(--foreground);
+    isolation: isolate;
+}
+.public-navbar__bar {
+    width: min(1180px, calc(100% - 48px));
+    height: var(--public-navbar-height);
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+}
+.public-navbar__brand {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+    width: 195px;
+    text-decoration: none;
+}
+.public-navbar__brand img {
+    width: 100%;
+    height: auto;
+}
+.public-navbar__subtitle {
+    color: var(--text-secondary);
+    font-size: 8px;
+    letter-spacing: 2.2px;
+    font-weight: 600;
+    padding-left: 1px;
+    line-height: 1;
+}
+.public-navbar__desktop {
+    display: flex;
+    align-items: center;
+    gap: 23px;
+}
+.public-navbar__link {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-height: 44px;
+    white-space: nowrap;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+        color 180ms ease,
+        background-color 180ms ease;
+}
+.public-navbar__link:hover,
+.public-navbar__link[aria-current],
+.public-navbar__login:hover,
+.public-navbar__login[aria-current] {
+    color: var(--primary);
+}
+.public-navbar__link[aria-current]::after {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--primary);
+}
+.public-navbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.public-navbar__login,
+.public-navbar__cta {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+        color 180ms ease,
+        background-color 180ms ease,
+        border-color 180ms ease,
+        transform 180ms ease;
+}
+.public-navbar__login {
+    color: var(--foreground);
+    background: var(--surface);
+}
+.public-navbar__login:hover {
+    border-color: var(--primary);
+}
+.public-navbar__cta {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+}
+.public-navbar__cta svg {
+    width: 16px;
+    height: 16px;
+}
+.public-navbar__cta:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    transform: translateY(-1px);
+}
+.public-navbar :is(a, button):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}
+.public-navbar__toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--foreground);
+    background: var(--surface);
+    cursor: pointer;
+}
+.public-navbar__toggle svg {
+    width: 21px;
+    height: 21px;
+}
+.public-navbar__mobile {
+    display: none;
+}
+.public-auth-layout {
+    min-height: calc(100svh - var(--public-navbar-height));
+}
+@media (max-width: 1023px) {
+    .public-navbar__desktop,
+    .public-navbar__actions {
+        display: none;
+    }
+    .public-navbar__toggle {
+        display: inline-flex;
+    }
+    .public-navbar__mobile {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        visibility: hidden;
+        background: var(--background);
+        border-bottom: 1px solid var(--border);
+        box-shadow: var(--panel-shadow);
+        transition:
+            grid-template-rows 180ms ease,
+            opacity 180ms ease,
+            visibility 180ms ease;
+    }
+    .public-navbar__mobile[data-open='true'] {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        visibility: visible;
+    }
+    .public-navbar__mobile-inner {
+        min-height: 0;
+        overflow: hidden;
+    }
+    .public-navbar__mobile nav {
+        width: min(1180px, calc(100% - 48px));
+        margin-inline: auto;
+        padding: 12px 0 20px;
+        max-height: calc(100dvh - var(--public-navbar-height));
+        overflow-y: auto;
+    }
+    .public-navbar__mobile .public-navbar__link {
+        padding: 10px 12px;
+        border-radius: 8px;
+    }
+    .public-navbar__mobile .public-navbar__link:hover,
+    .public-navbar__mobile .public-navbar__link[aria-current] {
+        background: var(--accent);
+    }
+    .public-navbar__mobile .public-navbar__link[aria-current]::after {
+        top: 12px;
+        bottom: 12px;
+        width: 2px;
+        right: auto;
+        height: auto;
+    }
+    .public-navbar__mobile-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding-top: 12px;
+        margin-top: 8px;
+        border-top: 1px solid var(--border);
+    }
+}
+@media (max-width: 600px) {
+    :root {
+        --public-navbar-height: 78px;
+    }
+    .public-navbar__bar,
+    .public-navbar__mobile nav {
+        width: calc(100% - 30px);
+    }
+    .public-navbar__brand {
+        width: 170px;
+    }
+    .public-navbar__subtitle {
+        font-size: 7px;
+        letter-spacing: 1.9px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:has(.public-navbar) {
+        scroll-behavior: auto;
+    }
+    .public-navbar * {
+        transition: none !important;
+    }
+    .public-navbar__cta:hover {
+        transform: none;
+    }
+}
+
+.public-billing-shell {
+    min-height: calc(100svh - var(--public-navbar-height));
+}

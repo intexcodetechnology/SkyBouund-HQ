@@ -1,347 +1,382 @@
-import AppLogo from '@/components/app-logo';
+import PublicNavbar from '@/components/public-navbar';
 import { Form, Head, Link } from '@inertiajs/react';
 import {
     ArrowRight,
-    Eye,
-    EyeOff,
-    LockKeyhole,
-    Mail,
+    ChartNoAxesCombined,
+    ListChecks,
     ShieldCheck,
+    Sparkles,
+    Users,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 import './login.css';
 
-function Brand() {
-    return <div className="sky-brand"><AppLogo className="max-w-[270px]" /><small>SMART CALLING & CRM</small></div>;
-}
+type Props = {
+    status?: string;
+    canResetPassword: boolean;
+    portal?: 'super_admin' | 'subscriber';
+};
 
-function Orbit() {
-    return (
-        <svg
-            className="sky-orbit"
-            viewBox="0 0 470 290"
-            fill="none"
-            aria-hidden="true"
-        >
-            <defs>
-                <radialGradient id="halo">
-                    <stop stopColor="#D4AF37" stopOpacity=".14" />
-                    <stop offset="1" stopColor="#D4AF37" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="orbit-line">
-                    <stop stopColor="#D4AF37" stopOpacity=".05" />
-                    <stop offset=".5" stopColor="#D4AF37" stopOpacity=".55" />
-                    <stop offset="1" stopColor="#D4AF37" stopOpacity=".05" />
-                </linearGradient>
-            </defs>
-            <ellipse cx="235" cy="145" rx="190" ry="135" fill="url(#halo)" />
-            {[80, 115, 150].map((r) => (
-                <circle
-                    key={r}
-                    cx="235"
-                    cy="145"
-                    r={r}
-                    stroke="#D4AF37"
-                    strokeOpacity=".13"
-                    strokeDasharray={r === 115 ? '3 6' : undefined}
-                />
-            ))}
-            <ellipse
-                cx="235"
-                cy="145"
-                rx="215"
-                ry="64"
-                transform="rotate(-24 235 145)"
-                stroke="url(#orbit-line)"
-            />
-            <path
-                d="M98 86 235 145 363 213M144 235 235 145 348 55"
-                stroke="#D4AF37"
-                strokeOpacity=".2"
-            />
-            {[
-                [98, 86],
-                [363, 213],
-                [144, 235],
-                [348, 55],
-            ].map(([x, y]) => (
-                <g key={x}>
-                    <circle
-                        cx={x}
-                        cy={y}
-                        r="13"
-                        fill="var(--card)"
-                        stroke="#D4AF37"
-                        strokeOpacity=".4"
-                    />
-                    <circle cx={x} cy={y} r="3" fill="#D4AF37" />
-                </g>
-            ))}
-            <rect
-                x="201"
-                y="111"
-                width="68"
-                height="68"
-                rx="21"
-                fill="var(--accent)"
-                stroke="#D4AF37"
-                strokeOpacity=".65"
-            />
-            <image href="/brand/skybound-symbol.svg?v=3" x="215" y="126" width="40" height="38" />
-            <text
-                x="235"
-                y="270"
-                textAnchor="middle"
-                fill="var(--muted-foreground)"
-                fontSize="8"
-                letterSpacing="3"
-            >
-                ONE CONNECTED WORKSPACE
-            </text>
-        </svg>
-    );
-}
-
-type Props = { status?: string; canResetPassword: boolean };
-
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({
+    status,
+    canResetPassword,
+    portal = 'subscriber',
+}: Props) {
+    const admin = portal === 'super_admin';
     const [showPassword, setShowPassword] = useState(false);
-    const [showHelp, setShowHelp] = useState(false);
+    const benefits = admin
+        ? ([
+              [
+                  Users,
+                  'Subscriber & organization management',
+                  'Oversee registered organizations and their subscription status.',
+              ],
+              [
+                  ListChecks,
+                  'Subscription & payment oversight',
+                  'Review subscription plans, pending payments, and billing activity.',
+              ],
+              [
+                  ShieldCheck,
+                  'Platform governance & security',
+                  'Manage system-level settings, roles, and audit trails.',
+              ],
+          ] as const)
+        : ([
+              [
+                  Users,
+                  'Customer relationships, connected',
+                  'Manage customer records, outreach and follow-ups in one place.',
+              ],
+              [
+                  ListChecks,
+                  'Team operations, simplified',
+                  'Organize tasks and stay aligned across headquarters and branches.',
+              ],
+              [
+                  ChartNoAxesCombined,
+                  'Insights at your fingertips',
+                  'Review performance, activity and reports with ease.',
+              ],
+          ] as const);
     return (
         <>
-            <Head title="Sign in — SKYBOUND HQ" />
-            <div className="sky-login">
-                <aside
-                    className="sky-story"
-                    aria-label="SKYBOUND HQ introduction"
-                >
-                    <Brand />
-                    <div className="sky-story-copy">
-                        <div className="sky-eyebrow">YOUR COMMAND CENTRE</div>
-                        <h1>
-                            Better connections.
-                            <br />
-                            <span>Greater possibilities.</span>
-                        </h1>
-                        <p>
-                            Bring your people, conversations and customer
-                            relationships into one focused workspace.
-                        </p>
-                    </div>
-                    <Orbit />
-                    <div className="sky-story-footer">
-                        <span>CONNECT. ENGAGE. GROW.</span>
-                        <span>BUILT FOR YOUR NEXT CHAPTER</span>
-                    </div>
-                </aside>
-                <main className="sky-access">
-                    <div className="sky-mobile-brand">
-                        <Brand />
-                    </div>
-                    <div className="sky-form-wrap">
-                        <div className="sky-lock" aria-hidden="true">
-                            <LockKeyhole size={21} strokeWidth={1.4} />
-                        </div>
-                        <p className="sky-kicker">WELCOME TO SKYBOUND HQ</p>
-                        <h2>Sign in to your workspace</h2>
-                        <p className="sky-subtitle">
-                            Your next great conversation starts here.
-                            <br />
-                            Enter your credentials to continue.
-                        </p>
-                        {status && (
-                            <div role="status" className="sky-status">
-                                {status}
-                            </div>
-                        )}
-                        <Form
-                            {...store.form()}
-                            resetOnSuccess={['password']}
-                            className="sky-form"
+            <PublicNavbar />
+            <Head title={admin ? 'Super Admin Login' : 'Subscriber Login'} />
+            <div className={`sky-portal${admin ? ' sky-portal-admin' : ''}`}>
+                <a href="#login-title" className="skip">
+                    Skip to login
+                </a>
+                <div className="wrap">
+                    <main className="main">
+                        <section
+                            className="intro"
+                            aria-label="Platform introduction"
                         >
-                            {({ processing, errors }) => (
-                                <>
-                                    <div className="sky-field">
-                                        <Label htmlFor="email">
-                                            Email address
-                                        </Label>
-                                        <div className="sky-input-wrap">
-                                            <Mail
-                                                className="sky-input-icon"
-                                                aria-hidden="true"
-                                            />
-                                            <Input
-                                                id="email"
-                                                name="email"
-                                                type="email"
-                                                required
-                                                autoComplete="username"
-                                                placeholder="you@company.com"
-                                                className="sky-input"
-                                                aria-invalid={!!errors.email}
-                                                aria-describedby={
-                                                    errors.email
-                                                        ? 'email-error'
-                                                        : undefined
-                                                }
-                                            />
+                            <div className="eyebrow">
+                                <i className="dot" aria-hidden="true" />
+                                {admin
+                                    ? 'Restricted platform access'
+                                    : 'Welcome back to SkyBound HQ'}
+                            </div>
+                            <h1>
+                                {admin ? (
+                                    <>
+                                        One platform.
+                                        <br />
+                                        Complete control.
+                                        <br />
+                                        <em>SkyBound HQ.</em>
+                                    </>
+                                ) : (
+                                    <>
+                                        Your workspace.
+                                        <br />
+                                        Your team.
+                                        <br />
+                                        <em>Your command centre.</em>
+                                    </>
+                                )}
+                            </h1>
+                            <p>
+                                {admin
+                                    ? 'Access the platform control centre to manage subscriber organizations, billing, plans, and SkyBound HQ operations.'
+                                    : 'Sign in to keep your customers, daily tasks and business operations moving — all from one connected workspace.'}
+                            </p>
+                            <div className="benefits">
+                                {benefits.map(([Icon, title, description]) => (
+                                    <div className="benefit" key={title}>
+                                        <div
+                                            className="benefiticon"
+                                            aria-hidden="true"
+                                        >
+                                            <Icon />
                                         </div>
-                                        {errors.email && (
-                                            <p
-                                                id="email-error"
-                                                className="sky-error"
-                                                role="alert"
-                                            >
-                                                {errors.email}
-                                            </p>
-                                        )}
+                                        <div>
+                                            <strong>{title}</strong>
+                                            <span>{description}</span>
+                                        </div>
                                     </div>
-                                    <div className="sky-field">
-                                        <Label htmlFor="password">
-                                            Password
-                                        </Label>
-                                        <div className="sky-input-wrap">
-                                            <LockKeyhole
-                                                className="sky-input-icon"
-                                                aria-hidden="true"
+                                ))}
+                            </div>
+                            <div className="note">
+                                {admin
+                                    ? 'This restricted portal is for authorized SkyBound HQ platform administrators only. Subscriber accounts must use the Subscriber Login portal.'
+                                    : 'Secure subscriber access for organization administrators, branch administrators and authorized staff.'}
+                            </div>
+                        </section>
+                        <section
+                            className="authshell"
+                            aria-labelledby="login-title"
+                        >
+                            <div className="authcard">
+                                <div className="pill">
+                                    <Sparkles size={13} aria-hidden="true" />
+                                    <span>
+                                        {admin
+                                            ? 'SUPER ADMIN PORTAL'
+                                            : 'SUBSCRIBER PORTAL'}
+                                    </span>
+                                </div>
+                                <h2 id="login-title" tabIndex={-1}>
+                                    {admin
+                                        ? 'Platform administrator login'
+                                        : 'Sign in to your account'}
+                                </h2>
+                                <p className="muted">
+                                    {admin
+                                        ? 'Sign in using your authorized platform administrator credentials.'
+                                        : 'Enter your registered email and password to continue to SkyBound HQ.'}
+                                </p>
+                                <Form
+                                    {...store.form()}
+                                    resetOnSuccess={['password']}
+                                    className="fields"
+                                >
+                                    {({ processing, errors }) => (
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="portal"
+                                                value={portal}
                                             />
-                                            <Input
-                                                id="password"
-                                                name="password"
-                                                type={
-                                                    showPassword
-                                                        ? 'text'
-                                                        : 'password'
-                                                }
-                                                required
-                                                autoComplete="current-password"
-                                                placeholder="Enter your password"
-                                                className="sky-input"
-                                                aria-invalid={!!errors.password}
-                                                aria-describedby={
-                                                    errors.password
-                                                        ? 'password-error'
-                                                        : undefined
-                                                }
-                                            />
-                                            <button
-                                                type="button"
-                                                className="sky-eye"
-                                                onClick={() =>
-                                                    setShowPassword(
-                                                        !showPassword,
-                                                    )
-                                                }
-                                                aria-label={
-                                                    showPassword
-                                                        ? 'Hide password'
-                                                        : 'Show password'
-                                                }
-                                                aria-pressed={showPassword}
-                                            >
-                                                {showPassword ? (
-                                                    <EyeOff size={17} />
+                                            {status && (
+                                                <div
+                                                    className="feedback info"
+                                                    role="status"
+                                                >
+                                                    {status}
+                                                </div>
+                                            )}
+                                            <div className="field">
+                                                <label htmlFor="email">
+                                                    Email address
+                                                </label>
+                                                <div className="inputwrap">
+                                                    <input
+                                                        id="email"
+                                                        name="email"
+                                                        type="email"
+                                                        inputMode="email"
+                                                        autoComplete="username"
+                                                        placeholder={
+                                                            admin
+                                                                ? 'admin@yourcompany.com'
+                                                                : 'you@company.com'
+                                                        }
+                                                        required
+                                                        maxLength={254}
+                                                        aria-invalid={
+                                                            !!errors.email
+                                                        }
+                                                        aria-describedby={
+                                                            errors.email
+                                                                ? 'email-error'
+                                                                : undefined
+                                                        }
+                                                    />
+                                                </div>
+                                                {errors.email && (
+                                                    <p
+                                                        id="email-error"
+                                                        className="field-error"
+                                                        role="alert"
+                                                    >
+                                                        {errors.email}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="field">
+                                                <label htmlFor="password">
+                                                    Password
+                                                </label>
+                                                <div className="inputwrap password">
+                                                    <input
+                                                        id="password"
+                                                        name="password"
+                                                        type={
+                                                            showPassword
+                                                                ? 'text'
+                                                                : 'password'
+                                                        }
+                                                        autoComplete="current-password"
+                                                        placeholder="Enter your password"
+                                                        required
+                                                        aria-invalid={
+                                                            !!errors.password
+                                                        }
+                                                        aria-describedby={
+                                                            errors.password
+                                                                ? 'password-error'
+                                                                : undefined
+                                                        }
+                                                    />
+                                                    <button
+                                                        className="showpass"
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setShowPassword(
+                                                                !showPassword,
+                                                            )
+                                                        }
+                                                        aria-label={
+                                                            showPassword
+                                                                ? 'Hide password'
+                                                                : 'Show password'
+                                                        }
+                                                        aria-pressed={
+                                                            showPassword
+                                                        }
+                                                    >
+                                                        {showPassword
+                                                            ? 'Hide'
+                                                            : 'Show'}
+                                                    </button>
+                                                </div>
+                                                {errors.password && (
+                                                    <p
+                                                        id="password-error"
+                                                        className="field-error"
+                                                        role="alert"
+                                                    >
+                                                        {errors.password}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="assists">
+                                                {admin ? (
+                                                    <span className="securehint">
+                                                        Protected administrator
+                                                        access
+                                                    </span>
                                                 ) : (
-                                                    <Eye size={17} />
+                                                    <label className="remember">
+                                                        <input
+                                                            id="remember"
+                                                            name="remember"
+                                                            type="checkbox"
+                                                            value="1"
+                                                        />{' '}
+                                                        Remember me
+                                                    </label>
+                                                )}
+                                                {canResetPassword && (
+                                                    <Link
+                                                        className="textlink"
+                                                        href={request()}
+                                                    >
+                                                        Forgot password?
+                                                    </Link>
+                                                )}
+                                            </div>
+                                            <button
+                                                className="loginbtn"
+                                                type="submit"
+                                                disabled={processing}
+                                                aria-busy={processing}
+                                                data-test="login-button"
+                                            >
+                                                {processing ? (
+                                                    <>
+                                                        <Spinner /> Signing in…
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        {admin
+                                                            ? 'Sign in to Admin Console'
+                                                            : 'Sign in to Workspace'}
+                                                        <ArrowRight
+                                                            size={17}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </>
                                                 )}
                                             </button>
+                                        </>
+                                    )}
+                                </Form>
+                                {admin ? (
+                                    <div className="admin-security">
+                                        <ShieldCheck
+                                            size={22}
+                                            aria-hidden="true"
+                                        />
+                                        <div>
+                                            <strong>Restricted access</strong>
+                                            <span>
+                                                Super Admin accounts must be
+                                                provisioned by authorized
+                                                platform operators. Access is
+                                                limited to authorized
+                                                administrators.
+                                            </span>
                                         </div>
-                                        {errors.password && (
-                                            <p
-                                                id="password-error"
-                                                className="sky-error"
-                                                role="alert"
-                                            >
-                                                {errors.password}
-                                            </p>
-                                        )}
                                     </div>
-                                    <div className="sky-options">
-                                        <div className="sky-remember">
-                                            <Checkbox
-                                                id="remember"
-                                                name="remember"
-                                                className="sky-checkbox"
-                                            />
-                                            <Label htmlFor="remember">
-                                                Remember me
-                                            </Label>
+                                ) : (
+                                    <>
+                                        <div className="separator">
+                                            NEW TO SKYBOUND HQ?
                                         </div>
-                                        {canResetPassword && (
-                                            <Link
-                                                className="sky-link"
-                                                href={request()}
-                                            >
-                                                Forgot password?
+                                        <div className="signup">
+                                            No subscription yet?{' '}
+                                            <Link href="/pricing">
+                                                Explore Plans →
                                             </Link>
-                                        )}
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        className="sky-submit"
-                                        disabled={processing}
-                                        aria-busy={processing}
-                                        data-test="login-button"
-                                    >
-                                        {processing ? (
-                                            <>
-                                                <Spinner />
-                                                Signing in…
-                                            </>
-                                        ) : (
-                                            <>
-                                                Sign in <ArrowRight size={16} />
-                                            </>
-                                        )}
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
-                        <div className="sky-security">
-                            <ShieldCheck size={15} />
-                            <span>
-                                Two-factor verification follows sign-in for
-                                accounts with an authenticator enabled.
-                            </span>
-                        </div>
-                        <p className="sky-contact">
-                            Need access?{' '}
-                            <button
-                                type="button"
-                                className="sky-link"
-                                aria-expanded={showHelp}
-                                aria-controls="admin-help"
-                                onClick={() => setShowHelp(!showHelp)}
-                            >
-                                Contact your administrator{' '}
-                                <span aria-hidden="true">↗</span>
-                            </button>
-                        </p>
-                        {showHelp && (
-                            <div
-                                id="admin-help"
-                                className="sky-admin-help"
-                                role="status"
-                            >
-                                Contact your organisation’s HQ administrator or
-                                branch manager through your internal support
-                                channel to request access or help with your
-                                account.
+                                        </div>
+                                    </>
+                                )}
                             </div>
-                        )}
-                    </div>
-                    <footer className="sky-bottom">
-                        © {new Date().getFullYear()} SKYBOUND HQ. All rights
-                        reserved.
+                            <div className="adminnote">
+                                {admin
+                                    ? 'Customer or team member?'
+                                    : 'Platform administrator?'}{' '}
+                                <Link
+                                    href={
+                                        admin ? '/login' : '/super-admin/login'
+                                    }
+                                >
+                                    {admin
+                                        ? 'Subscriber Login'
+                                        : 'Super Admin Login'}
+                                </Link>
+                            </div>
+                        </section>
+                    </main>
+                    <footer className="footer">
+                        <span>
+                            © {new Date().getFullYear()} SkyBound HQ. All rights
+                            reserved.
+                        </span>
+                        <div className="footerlinks">
+                            <Link href="/legal/terms">Terms</Link>
+                            <Link href="/legal/privacy">Privacy</Link>
+                            <Link href="/">Home</Link>
+                        </div>
                     </footer>
-                </main>
+                </div>
             </div>
         </>
     );

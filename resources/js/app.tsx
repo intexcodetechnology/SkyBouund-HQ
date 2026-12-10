@@ -5,6 +5,7 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import AppearanceLayout from '@/layouts/appearance-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -12,15 +13,19 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            case name.startsWith('public/'):
+            case name.startsWith('billing/'):
             case name === 'welcome':
             case name === 'auth/login':
-                return null;
+                return AppearanceLayout;
             case name.startsWith('auth/'):
-                return AuthLayout;
+                return [AppearanceLayout, AuthLayout];
+            case name.startsWith('platform/'):
+                return [AppearanceLayout, AppLayout];
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [AppearanceLayout, AppLayout, SettingsLayout];
             default:
-                return AppLayout;
+                return [AppearanceLayout, AppLayout];
         }
     },
     strictMode: true,
@@ -33,7 +38,7 @@ void createInertiaApp({
         );
     },
     progress: {
-        color: '#4B5563',
+        color: 'var(--brand-text)',
     },
 });
 

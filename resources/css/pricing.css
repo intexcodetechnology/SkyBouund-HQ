@@ -1,0 +1,581 @@
+.sky-pricing {
+    color-scheme: dark;
+    --bg: var(--background);
+    --panel: var(--surface);
+    --panel2: var(--accent);
+    --cyan: var(--primary);
+    --cyan2: var(--primary-hover);
+    --text: var(--foreground);
+    --gold: var(--primary);
+}
+.sky-pricing * {
+    box-sizing: border-box;
+}
+.sky-pricing {
+    scroll-behavior: smooth;
+}
+.sky-pricing {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+}
+.sky-pricing a {
+    color: inherit;
+    text-decoration: none;
+}
+.sky-pricing button {
+    font: inherit;
+}
+.sky-pricing {
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+    background: radial-gradient(
+        ellipse at 50% 0%,
+        var(--surface) 0%,
+        var(--background) 47%,
+        var(--background) 100%
+    );
+}
+.sky-pricing::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 680px;
+    background-image:
+        linear-gradient(
+            color-mix(in srgb, var(--primary) 3.1%, transparent) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--primary) 3.1%, transparent) 1px,
+            transparent 1px
+        );
+    background-size: 52px 52px;
+    mask-image: linear-gradient(180deg, black, transparent);
+}
+.sky-pricing .container {
+    width: min(1180px, calc(100% - 48px));
+    margin: auto;
+    position: relative;
+}
+.sky-pricing .button {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 18px;
+    font-size: 13px;
+    font-weight: 800;
+    transition: 0.22s ease;
+    background: var(--surface);
+    color: var(--foreground);
+    cursor: pointer;
+}
+.sky-pricing .button:hover {
+    border-color: var(--cyan);
+    transform: translateY(-2px);
+}
+.sky-pricing .button.cyan {
+    background: var(--cyan);
+    border-color: var(--cyan);
+    color: var(--primary-foreground);
+}
+.sky-pricing .button.cyan:hover {
+    background: var(--cyan2);
+}
+.sky-pricing .button.disabled {
+    background: var(--surface);
+    color: var(--text-secondary);
+    border-color: var(--border);
+    cursor: not-allowed;
+    transform: none;
+}
+.sky-pricing .button:focus-visible,
+.sky-pricing a:focus-visible,
+.sky-pricing input:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 4px;
+}
+.sky-pricing .hero {
+    text-align: center;
+    padding: 74px 0 30px;
+}
+.sky-pricing .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 40%, transparent);
+    border-radius: 30px;
+    padding: 8px 14px;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+    text-transform: uppercase;
+}
+.sky-pricing .eyebrow:before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    background: var(--primary);
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px
+        color-mix(in srgb, var(--background) 11.8%, transparent);
+}
+.sky-pricing h1,
+.sky-pricing h2,
+.sky-pricing h3 {
+    font-family: var(--font-sans);
+}
+.sky-pricing h1 {
+    font-size: clamp(37px, 5vw, 64px);
+    font-weight: 800;
+    letter-spacing: -2.6px;
+    line-height: 1.15;
+    margin: 22px 0 17px;
+}
+.sky-pricing h1 span {
+    color: var(--cyan);
+}
+.sky-pricing .intro {
+    max-width: 660px;
+    margin: 0 auto;
+    color: var(--text-secondary);
+    line-height: 1.8;
+    font-size: 15px;
+}
+.sky-pricing .billing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 31px auto 0;
+}
+.sky-pricing .switch {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 5px;
+    border-radius: 13px;
+    display: flex;
+    gap: 3px;
+}
+.sky-pricing .switch button {
+    padding: 11px 19px;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 9px;
+    font-weight: 800;
+    cursor: pointer;
+    font-size: 13px;
+}
+.sky-pricing .switch button[aria-pressed='true'] {
+    background: var(--cyan);
+    color: var(--primary-foreground);
+    box-shadow: 0 3px 12px
+        color-mix(in srgb, var(--background) 33.3%, transparent);
+}
+.sky-pricing .billing-note {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+.sky-pricing .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin: 42px 0 32px;
+}
+.sky-pricing .plan {
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: linear-gradient(160deg, var(--surface), var(--surface));
+    padding: 29px 27px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 464px;
+    transition:
+        transform 0.25s,
+        border-color 0.25s,
+        box-shadow 0.25s;
+}
+.sky-pricing .plan:hover,
+.sky-pricing .plan:focus-within {
+    transform: translateY(-5px);
+    border-color: var(--cyan);
+    box-shadow:
+        0 14px 46px color-mix(in srgb, var(--background) 60%, transparent),
+        0 0 0 1px color-mix(in srgb, var(--background) 14.5%, transparent);
+}
+.sky-pricing .plan.featured {
+    border-color: color-mix(in srgb, var(--border) 53.3%, transparent);
+    background: linear-gradient(
+        155deg,
+        var(--surface),
+        var(--surface) 56%,
+        var(--surface)
+    );
+    box-shadow: 0 0 0 1px
+        color-mix(in srgb, var(--background) 8.2%, transparent);
+}
+.sky-pricing .ribbon {
+    position: absolute;
+    right: 22px;
+    top: -15px;
+    background: var(--cyan);
+    color: var(--primary-foreground);
+    padding: 8px 13px;
+    border-radius: 7px;
+    font: 800 10px var(--font-sans);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+.sky-pricing .tier {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--primary);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+.sky-pricing .plan h3 {
+    font-size: 25px;
+    letter-spacing: -0.8px;
+    margin: 12px 0 10px;
+}
+.sky-pricing .description {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    min-height: 44px;
+    margin: 0;
+}
+.sky-pricing .price {
+    margin-top: 27px;
+    padding-bottom: 23px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+}
+.sky-pricing .price strong {
+    font: 800 27px var(--font-sans);
+    letter-spacing: -0.7px;
+    display: block;
+}
+.sky-pricing .price small {
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: block;
+    margin-top: 8px;
+}
+.sky-pricing .plan ul {
+    list-style: none;
+    margin: 23px 0 27px;
+    padding: 0;
+    display: grid;
+    gap: 14px;
+    flex: 1;
+}
+.sky-pricing .plan li {
+    display: flex;
+    gap: 11px;
+    font-size: 13px;
+    color: var(--foreground);
+    line-height: 1.4;
+}
+.sky-pricing .tick {
+    color: var(--cyan);
+    font-weight: 800;
+}
+.sky-pricing .plan .button {
+    width: 100%;
+}
+.sky-pricing .plan-note {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 10px;
+}
+.sky-pricing .notice {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    border-radius: 15px;
+    padding: 18px 22px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    font-size: 13px;
+}
+.sky-pricing .notice .notice-icon {
+    font-size: 22px;
+    color: var(--cyan);
+}
+.sky-pricing .notice strong {
+    color: var(--foreground);
+}
+.sky-pricing .section {
+    padding: 65px 0 55px;
+}
+.sky-pricing .section-title {
+    font: 800 29px var(--font-sans);
+    letter-spacing: -1px;
+    margin: 0 0 9px;
+}
+.sky-pricing .section-sub {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0 0 24px;
+}
+.sky-pricing .compare {
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    border-radius: 16px;
+    background: var(--surface);
+}
+.sky-pricing table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 650px;
+    text-align: left;
+}
+.sky-pricing th,
+.sky-pricing td {
+    padding: 17px 22px;
+    border-bottom: 1px solid
+        color-mix(in srgb, var(--border) 46.7%, transparent);
+    font-size: 13px;
+}
+.sky-pricing th {
+    color: var(--foreground);
+    background: var(--surface);
+}
+.sky-pricing th:not(:first-child),
+.sky-pricing td:not(:first-child) {
+    text-align: center;
+}
+.sky-pricing td {
+    color: var(--text-secondary);
+}
+.sky-pricing tbody tr:last-child td {
+    border-bottom: 0;
+}
+.sky-pricing .available {
+    color: var(--cyan);
+    font-weight: 800;
+}
+.sky-pricing .faq {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+}
+.sky-pricing details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 20px 22px;
+}
+.sky-pricing summary {
+    cursor: pointer;
+    font-weight: 800;
+    font-size: 14px;
+}
+.sky-pricing details p {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 13px 0 0;
+}
+.sky-pricing .cta {
+    margin: 17px 0 64px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            color-mix(in srgb, var(--primary) 26.7%, transparent),
+            transparent 48%
+        ),
+        var(--surface);
+    padding: 33px 36px;
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    align-items: center;
+}
+.sky-pricing .cta h2 {
+    font-size: 24px;
+    margin: 0 0 8px;
+}
+.sky-pricing .cta p {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0;
+}
+.sky-pricing .footer {
+    border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+    padding: 25px 0 34px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+}
+.sky-pricing .footer a {
+    margin-left: 18px;
+}
+.sky-pricing .footer a:hover {
+    color: var(--cyan);
+}
+.sky-pricing .muted-hint {
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: center;
+    margin-top: 20px;
+}
+@media (max-width: 960px) {
+    .sky-pricing .pricing-grid {
+        grid-template-columns: 1fr;
+        max-width: 570px;
+        margin-inline: auto;
+    }
+    .sky-pricing .plan {
+        min-height: auto;
+    }
+    .sky-pricing .faq {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 600px) {
+    .sky-pricing .container {
+        width: min(100% - 30px, 1180px);
+    }
+    .sky-pricing .hero {
+        padding: 55px 0 18px;
+    }
+    .sky-pricing h1 {
+        letter-spacing: -1.5px;
+    }
+    .sky-pricing .billing {
+        flex-direction: column;
+        gap: 8px;
+    }
+    .sky-pricing .pricing-grid {
+        margin-top: 32px;
+    }
+    .sky-pricing .plan {
+        padding: 25px;
+    }
+    .sky-pricing .section {
+        padding: 45px 0 20px;
+    }
+    .sky-pricing .cta {
+        padding: 26px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .sky-pricing .cta .button {
+        width: 100%;
+    }
+    .sky-pricing .footer {
+        flex-direction: column;
+    }
+    .sky-pricing .footer a {
+        margin: 0 17px 0 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sky-pricing *,
+    .sky-pricing *:before,
+    .sky-pricing *:after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}
+
+.sky-pricing {
+    line-height: normal;
+}
+.sky-pricing .container {
+    max-width: none;
+}
+.sky-pricing .plan.interactive-card {
+    background: var(--surface);
+}
+.sky-pricing .plan .price {
+    margin-top: auto;
+    padding-top: 27px;
+}
+.sky-pricing .plan ul {
+    flex: 0 0 auto;
+}
+.sky-pricing .plan .button {
+    margin-top: auto;
+}
+.sky-pricing .button:disabled {
+    cursor: not-allowed;
+}
+.sky-pricing .button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+.sky-pricing .tick {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.sky-pricing .notice-icon {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+}
+.sky-pricing .skip-link {
+    position: absolute;
+    top: -100px;
+    left: 16px;
+    z-index: 10;
+    background: var(--surface);
+    padding: 12px;
+}
+.sky-pricing .skip-link:focus {
+    top: 12px;
+}
+.sky-pricing .compare caption {
+    text-align: left;
+    padding: 16px 22px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+.sky-pricing .plan-name {
+    overflow-wrap: anywhere;
+}
+.sky-pricing .plan .price strong {
+    font-size: 32px;
+}
+.sky-pricing .plan ul {
+    min-height: 146px;
+}
+.sky-pricing .plan.featured {
+    border-color: var(--primary);
+}
+@media (prefers-reduced-motion: reduce) {
+    .sky-pricing .button:hover,
+    .sky-pricing .plan:hover {
+        transform: none !important;
+    }
+}
+
+.sky-pricing .plan h3,
+.sky-pricing .cta h2 {
+    font-weight: 700;
+}

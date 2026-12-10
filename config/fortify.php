@@ -161,14 +161,10 @@ return [
     */
 
     'features' => [
-        // Accounts are provisioned by authorised administrators; public registration is disabled.
+        // Public registration is handled by the pay-first billing routes.
         Features::resetPasswords(),
         Features::emailVerification(),
-        Features::twoFactorAuthentication([
-            'confirm' => true,
-            'confirmPassword' => true,
-            // 'window' => 0
-        ]),
+        // Two-step authentication is disabled for all account types.
         Features::passkeys([
             'confirmPassword' => true,
         ]),

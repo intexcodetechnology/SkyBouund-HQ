@@ -16,7 +16,7 @@ export default function Appearance() {
                 <Heading
                     variant="small"
                     title="Appearance settings"
-                    description="Choose a light, dark or device-matched theme. Your choice is saved in this browser."
+                    description="Choose Soft Light, Dark or System. Your choice is saved to your account and applies to authenticated pages."
                 />
                 <AppearanceTabs />
                 <p

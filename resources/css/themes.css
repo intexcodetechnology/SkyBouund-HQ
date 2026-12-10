@@ -1,103 +1,107 @@
-/* One palette for application content, shadcn portals, auth and native controls. */
+/* Shared reference palette. All pages use the resolved browser appearance. */
 :root {
     --radius: 0.625rem;
-    --background: #f8f6f0;
-    --foreground: #25231e;
-    --card: #fffefa;
-    --card-foreground: #25231e;
-    --popover: #fffefa;
-    --popover-foreground: #25231e;
-    --primary: #d4af37;
-    --primary-foreground: #16130a;
-    --secondary: #f0eadb;
-    --secondary-foreground: #574313;
-    --muted: #f0ede5;
-    --muted-foreground: #686052;
-    --accent: #f4edda;
-    --accent-foreground: #574313;
-    --destructive: #a52b23;
-    --destructive-foreground: #a52b23;
-    --error-text: #a52b23;
-    --border: #e0d7c3;
-    --border-strong: #bca56e;
-    --input: #9c8b68;
-    --ring: #92701c;
-    --brand-text: #795b0f;
-    --placeholder: #746b5d;
-    --brand-heading-gradient: linear-gradient(100deg, #795b0f, #a17b20);
-    --field-background: #fffefa;
-    --header-background: #fffefa;
-    --table-heading: #f1ead7;
-    --nav-active: #ede1bd;
-    --danger-background: #fff0eb;
-    --danger-border: #d6a49b;
-    --sidebar-gradient: linear-gradient(180deg, #fffefa, #f4eedf);
-    --banner-gradient: linear-gradient(110deg, #fffefa, #f6efd9, #ead79c);
-    --gold-gradient: linear-gradient(135deg, #f4df8a, #b58b1e);
-    --panel-shadow: 0 8px 24px #45361509;
-    --chart-1: #795b0f;
-    --chart-2: #a17b20;
-    --chart-3: #b59b59;
-    --chart-4: #635c4b;
-    --chart-5: #292720;
-    --sidebar: #fffefa;
-    --sidebar-foreground: #25231e;
-    --sidebar-primary: #d4af37;
-    --sidebar-primary-foreground: #16130a;
-    --sidebar-accent: #ede1bd;
-    --sidebar-accent-foreground: #574313;
-    --sidebar-border: #e0d7c3;
-    --sidebar-ring: #92701c;
-    color-scheme: light;
-}
-:root.dark {
-    --background: #101010;
-    --foreground: #f4f0e3;
-    --card: #181818;
-    --card-foreground: #f4f0e3;
-    --popover: #202020;
-    --popover-foreground: #f4f0e3;
-    --primary: #d4af37;
-    --primary-foreground: #16130a;
-    --secondary: #292414;
-    --secondary-foreground: #f4df8a;
-    --muted: #202020;
-    --muted-foreground: #bdb7a5;
-    --accent: #292414;
-    --accent-foreground: #f4df8a;
-    --destructive: #a52b23;
-    --destructive-foreground: #ffb3a3;
-    --error-text: #ffb3a3;
-    --border: #3c3522;
-    --border-strong: #806824;
-    --input: #857348;
-    --ring: #d4af37;
-    --brand-text: #f4df8a;
-    --placeholder: #999181;
-    --brand-heading-gradient: linear-gradient(100deg, #f4df8a, #d4af37);
-    --field-background: #111111;
-    --header-background: #171717;
-    --table-heading: #242116;
-    --nav-active: #3a3017;
-    --danger-background: #301e19;
-    --danger-border: #64352c;
-    --sidebar-gradient: linear-gradient(180deg, #090909, #17140b);
-    --banner-gradient: linear-gradient(110deg, #050505, #211b0b, #3a2c0b);
-    --panel-shadow: 0 8px 24px #00000024;
-    --chart-1: #f4df8a;
-    --chart-2: #d4af37;
-    --chart-3: #b59b59;
-    --chart-4: #a59d85;
-    --chart-5: #f4f0e3;
-    --sidebar: #101010;
-    --sidebar-foreground: #f4f0e3;
-    --sidebar-accent: #3a3017;
-    --sidebar-accent-foreground: #f4df8a;
-    --sidebar-border: #3c3522;
-    --sidebar-ring: #d4af37;
+    --background: #0b1d26;
+    --surface: #10232d;
+    --header: #0b1d26;
+    --sidebar: #0d2630;
+    --primary: #55d8e7;
+    --primary-hover: #36bfce;
+    --text-on-primary: #09232b;
+    --border: #294956;
+    --text-primary: #f3f7fa;
+    --text-secondary: #9eb8c8;
+    --disabled: #29414b;
+    --error-text: #ffb5aa;
+    --destructive: #b32f36;
+    --border-strong: #547482;
+    --accent: #173944;
+    --field-background: #0d1b2d;
+    --panel-shadow: 0 8px 24px #00000018;
+    --card-highlight: #12303b;
+    --navigation-header: #102f39;
+    --navigation-background: #0d2630;
+    --navigation-active: #19424e;
+    --navigation-text: #f3f7fa;
+    --navigation-muted: #a4bfc9;
+    --navigation-ring: #55d8e7;
+    --chart-2: #7dc8d7;
+    --chart-3: #81b5d6;
+    --chart-4: #b6c9d4;
+    --chart-5: #e0ebf0;
     color-scheme: dark;
 }
-
+:root:not(.dark)[data-appearance] {
+    --background: #c5d6da;
+    --surface: #e5eaf2;
+    --header: #e5eaf2;
+    --primary: #006371;
+    --primary-hover: #005562;
+    --text-on-primary: #ffffff;
+    --border: #b3c7d0;
+    --text-primary: #193c45;
+    --text-secondary: #3d5965;
+    --disabled: #b8cbd1;
+    --error-text: #a22530;
+    --destructive: #a22530;
+    --border-strong: #7896a3;
+    --accent: #d0e0e5;
+    --field-background: #dce6ed;
+    --panel-shadow: 0 6px 20px #193c450a;
+    --card-highlight: #d9e9ed;
+    --chart-2: #217c91;
+    --chart-3: #356f99;
+    --chart-4: #56727c;
+    --chart-5: #193c45;
+    color-scheme: light;
+}
+:root {
+    --primary-foreground: var(--text-on-primary);
+    --foreground: var(--text-primary);
+    --card: var(--surface);
+    --card-foreground: var(--text-primary);
+    --popover: var(--surface);
+    --popover-foreground: var(--text-primary);
+    --secondary: var(--accent);
+    --secondary-foreground: var(--text-primary);
+    --muted: var(--surface);
+    --muted-foreground: var(--text-secondary);
+    --accent-foreground: var(--text-primary);
+    --destructive-foreground: #ffffff;
+    --input: var(--border-strong);
+    --ring: var(--primary);
+    --brand-text: var(--primary);
+    --placeholder: var(--text-secondary);
+    --brand-heading-gradient: linear-gradient(
+        100deg,
+        var(--text-primary),
+        var(--primary)
+    );
+    --header-background: var(--header);
+    --table-heading: var(--accent);
+    --nav-active: var(--navigation-active);
+    --danger-background: color-mix(
+        in srgb,
+        var(--destructive) 12%,
+        var(--surface)
+    );
+    --danger-border: var(--error-text);
+    --sidebar-gradient: var(--sidebar);
+    --banner-gradient: linear-gradient(115deg, var(--surface), var(--accent));
+    --primary-gradient: linear-gradient(135deg, var(--primary), var(--primary));
+    --overlay: #000000aa;
+    --chart-1: var(--primary);
+    --sidebar-active: var(--navigation-active);
+    --sidebar-foreground: var(--navigation-text);
+    --sidebar-primary: var(--navigation-ring);
+    --sidebar-primary-foreground: #09232b;
+    --sidebar-accent: var(--navigation-active);
+    --sidebar-accent-foreground: var(--navigation-text);
+    --sidebar-border: #294956;
+    --sidebar-ring: var(--navigation-ring);
+    --qr-background: #ffffff;
+    --page-background: var(--background);
+}
 .appearance-control {
     display: inline-flex;
     align-items: center;
@@ -136,8 +140,8 @@
 }
 .appearance-option[aria-checked='true'] {
     font-weight: 600;
-    background: var(--card);
-    color: var(--brand-text);
+    background: var(--primary);
+    color: var(--primary-foreground);
     border-color: var(--ring);
     box-shadow: 0 2px 6px #0000000b;
 }
@@ -190,4 +194,127 @@
 .text-destructive,
 .text-destructive:hover {
     color: var(--error-text);
+}
+
+/* State colors shared by native controls and shadcn components. */
+button:disabled,
+[data-slot='button']:disabled,
+[data-slot='button'][data-disabled],
+[data-slot='checkbox']:disabled {
+    background: var(--disabled) !important;
+    color: var(--text-secondary) !important;
+    border-color: var(--disabled) !important;
+    opacity: 1;
+}
+input:disabled,
+textarea:disabled,
+select:disabled {
+    background: var(--disabled);
+    color: var(--text-secondary);
+}
+::selection {
+    background: var(--sidebar-active);
+    color: var(--text-primary);
+}
+.hq-nav a:hover {
+    background: var(--sidebar-active);
+}
+.hq-nav a[data-active='true'] {
+    color: var(--text-primary);
+}
+.hq-shell [data-slot='button'][data-variant='link'] {
+    color: var(--brand-text);
+}
+
+[data-slot='button'][data-variant='default']:hover:not(:disabled),
+.hq-gold-button:hover:not(:disabled) {
+    background: var(--primary-hover) !important;
+}
+.hq-header {
+    background: var(--header-background);
+    border-bottom: 1px solid var(--border);
+}
+.interactive-card.interactive-card {
+    position: relative;
+    isolation: isolate;
+    transition:
+        transform 250ms ease,
+        border-color 250ms ease,
+        box-shadow 250ms ease,
+        background-color 250ms ease;
+}
+.interactive-card.interactive-card::after {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    pointer-events: none;
+    opacity: 0;
+    background:
+        linear-gradient(var(--primary), var(--primary)) left top/22px 2px
+            no-repeat,
+        linear-gradient(var(--primary), var(--primary)) left top/2px 22px
+            no-repeat,
+        linear-gradient(var(--primary), var(--primary)) right bottom/22px 2px
+            no-repeat,
+        linear-gradient(var(--primary), var(--primary)) right bottom/2px 22px
+            no-repeat;
+    transition: opacity 250ms ease;
+    z-index: 1;
+}
+.interactive-card.interactive-card:focus-visible,
+.interactive-card.interactive-card:focus-within {
+    border-color: var(--primary);
+    background: var(--card-highlight);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.interactive-card.interactive-card:focus-visible::after,
+.interactive-card.interactive-card:focus-within::after {
+    opacity: 1;
+}
+@media (hover: hover) {
+    .interactive-card.interactive-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--primary);
+        background: var(--card-highlight);
+        box-shadow: 0 8px 24px
+            color-mix(in srgb, var(--primary) 14%, transparent);
+    }
+    .interactive-card.interactive-card:hover::after {
+        opacity: 1;
+    }
+    .interactive-card.interactive-card:hover :is(h2, h3),
+    .interactive-card.interactive-card:hover .card-action {
+        color: var(--primary);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .interactive-card.interactive-card,
+    .interactive-card.interactive-card::after {
+        transition: none !important;
+    }
+    .interactive-card.interactive-card:hover,
+    .interactive-card.interactive-card:focus-visible,
+    .interactive-card.interactive-card:focus-within {
+        transform: none !important;
+    }
+}
+
+:root:not(.dark)[data-appearance] .skybound-wordmark {
+    filter: brightness(0) saturate(100%);
+    opacity: 0.85;
+}
+:root:not(.dark)[data-appearance] .hq-sidebar .skybound-wordmark {
+    filter: none;
+    opacity: 1;
+}
+
+@media (max-width: 380px) {
+    .appearance-control {
+        gap: 2px;
+    }
+    .appearance-option {
+        padding: 8px 6px;
+        font-size: 11px;
+        gap: 4px;
+    }
 }

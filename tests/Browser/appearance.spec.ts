@@ -2,9 +2,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { login } from './support/login';
 
 async function choose(page: Page, mode: 'Light' | 'Dark' | 'System') {
-    await page.getByRole('radio', { name: mode, exact: true }).click();
+    await page
+        .getByRole('radiogroup', { name: 'Appearance', exact: true })
+        .getByRole('radio', { name: mode, exact: true })
+        .click();
     await expect(
-        page.getByRole('radio', { name: mode, exact: true }),
+        page
+            .getByRole('radiogroup', { name: 'Appearance', exact: true })
+            .getByRole('radio', { name: mode, exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
 }
 async function dark(page: Page, value: boolean) {
@@ -13,17 +18,17 @@ async function dark(page: Page, value: boolean) {
     );
 }
 
-test('appearance controls exist only in Account Settings and preserve global themes', async ({
+test('settings and sidebar appearance controls preserve global themes', async ({
     page,
 }, info) => {
     test.setTimeout(120000);
     await login(page);
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance' }),
+        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
     ).toHaveCount(0);
     await page.goto('/settings/appearance');
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance' }),
+        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
     ).toHaveCount(1);
     await choose(page, 'Dark');
     await page.goto('/dashboard');
@@ -46,7 +51,7 @@ test('appearance controls exist only in Account Settings and preserve global the
         await page.goto(url);
         await dark(page, true);
         await expect(
-            page.getByRole('radiogroup', { name: 'Appearance' }),
+            page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
         ).toHaveCount(0);
     }
     await page.goto('/settings/appearance');
@@ -70,16 +75,17 @@ test('appearance controls exist only in Account Settings and preserve global the
     await choose(page, 'Dark');
     await page.emulateMedia({ colorScheme: 'light' });
     await dark(page, true);
-    await page.getByRole('button', { name: 'Sign out' }).click();
-    await page.waitForURL('**/login');
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.waitForURL(/\/$/);
+    await page.goto('/login');
     await dark(page, true);
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance' }),
+        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
     ).toHaveCount(0);
     await page.goto('/forgot-password');
     await dark(page, true);
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance' }),
+        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
     ).toHaveCount(0);
     await login(page);
     await dark(page, true);
@@ -122,10 +128,10 @@ test('blocked storage does not prevent login rendering', async ({ page }) => {
     });
     await page.goto('/login');
     await expect(
-        page.getByRole('heading', { name: 'Sign in to your workspace' }),
+        page.getByRole('heading', { name: 'Sign in to your account' }),
     ).toBeVisible();
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance' }),
+        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
     ).toHaveCount(0);
     expect(errors).toEqual([]);
 });

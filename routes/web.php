@@ -1,16 +1,27 @@
 <?php
 
+use App\Http\Controllers\Billing\PublicController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Middleware\RequireActiveAccount;
+use App\Http\Middleware\RequireSubscriberAccount;
 use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Laravel\Fortify\Features;
 
-Route::redirect('/', '/dashboard')->name('home');
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::post('workspace/branch', [WorkspaceController::class, 'switchBranch'])->name('workspace.branch');
+Route::get('/', [PublicController::class, 'landing'])->name('home');
+Route::get('/super-admin/login', fn () => Inertia::render('auth/login', [
+    'portal' => 'super_admin',
+    'canResetPassword' => Features::enabled(Features::resetPasswords()),
+    'status' => session('status'),
+]))->middleware('guest')->name('super-admin.login');
+require __DIR__.'/billing.php';
+Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(function () {
+    Route::post('workspace/branch', [WorkspaceController::class, 'switchBranch'])->middleware(RequireSubscriberAccount::class)->name('workspace.branch');
     Route::middleware(UseTenantWorkspace::class)->group(function () {
         Route::get('dashboard', [WorkspaceController::class, 'dashboard'])->name('dashboard');
         Route::get('auto-dialing', [WorkspaceController::class, 'dialer'])->name('autodial');

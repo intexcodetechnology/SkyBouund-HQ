@@ -1,21 +1,24 @@
 import AppLogo from '@/components/app-logo';
+import AppearanceToggleTab from '@/components/appearance-tabs';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     ChartPie,
+    Building2,
+    CreditCard,
+    Receipt,
+    ShieldCheck,
     Headset,
     ListChecks,
     ContactRound,
     UsersRound,
     FileChartColumn,
     SlidersHorizontal,
-    Package,
     Menu,
     X,
     LogOut,
-    Settings,
-    PanelLeftClose,
-    PanelLeftOpen,
+    ChevronsLeft,
+    ChevronsRight,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
@@ -28,7 +31,8 @@ import { Button } from '@/components/ui/button';
 import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
 import '../../css/workspace.css';
-const navigation = [
+import '../../css/sidebar.css';
+const subscriberNavigation = [
     {
         title: 'Dashboard',
         url: '/dashboard',
@@ -71,11 +75,67 @@ const navigation = [
         icon: SlidersHorizontal,
         permission: 'settings.view',
     },
+];
+const platformNavigation = [
     {
-        title: 'Product Catalog',
-        url: '/products',
-        icon: Package,
-        permission: 'products.view',
+        title: 'Platform Overview',
+        url: '/platform',
+        icon: ChartPie,
+        permission: '',
+    },
+    {
+        title: 'Subscribers',
+        url: '/platform/subscribers',
+        icon: ContactRound,
+        permission: '',
+    },
+    {
+        title: 'Organizations',
+        url: '/platform/organizations',
+        icon: Building2,
+        permission: '',
+    },
+    {
+        title: 'Subscription Plans',
+        url: '/platform/plans',
+        icon: ListChecks,
+        permission: '',
+    },
+    {
+        title: 'Subscriptions',
+        url: '/platform/subscriptions',
+        icon: CreditCard,
+        permission: '',
+    },
+    {
+        title: 'Payments',
+        url: '/platform/payments',
+        icon: CreditCard,
+        permission: '',
+    },
+    {
+        title: 'Invoices',
+        url: '/platform/invoices',
+        icon: Receipt,
+        permission: '',
+    },
+    {
+        title: 'Users',
+        url: '/platform/users',
+        icon: UsersRound,
+        permission: '',
+    },
+    {
+        title: 'System Configuration',
+        url: '/platform/configuration',
+        icon: SlidersHorizontal,
+        permission: '',
+    },
+    {
+        title: 'Audit Logs',
+        url: '/platform/audit',
+        icon: ShieldCheck,
+        permission: '',
     },
 ];
 export default function AppLayout({
@@ -84,7 +144,7 @@ export default function AppLayout({
     children: ReactNode;
     breadcrumbs?: BreadcrumbItem[];
 }) {
-    const page = usePage<{ auth: { user: User } }>();
+    const page = usePage<{ auth: { user: User; platformAdmin?: boolean } }>();
     const { workspace, flash } = useWorkspace();
     const [open, setOpen] = useState(false);
     const { collapsed, mobile, toggle } = useSidebarCollapse();
@@ -106,7 +166,12 @@ export default function AppLayout({
         window.addEventListener('keydown', close);
         return () => window.removeEventListener('keydown', close);
     }, [mobile, open]);
-    const current = navigation.find((n) => page.url.split('?')[0] === n.url);
+    const isPlatform = Boolean(page.props.auth.platformAdmin);
+    const navigation = isPlatform ? platformNavigation : subscriberNavigation;
+    const path = page.url.split('?')[0];
+    const current = navigation.find(
+        (n) => (path === '/super-admin' ? '/platform' : path) === n.url,
+    );
     const user = page.props.auth.user;
     return (
         <div className="hq-shell">
@@ -125,14 +190,26 @@ export default function AppLayout({
             >
                 <div className="hq-brand-header">
                     <Link
-                        href="/dashboard"
+                        href={isPlatform ? '/platform' : '/dashboard'}
                         className="hq-brand"
-                        aria-label="SkyBound HQ dashboard"
+                        aria-label={
+                            isPlatform
+                                ? 'SkyBound HQ platform overview'
+                                : 'SkyBound HQ dashboard'
+                        }
                     >
-                        <div className="hq-logo"><AppLogoIcon className="size-10" /></div>
+                        <div className="hq-logo">
+                            <AppLogoIcon className="size-10" />
+                        </div>
                         <div>
-                            <strong><AppLogo /></strong>
-                            <small>Command Centre</small>
+                            <strong>
+                                <AppLogo />
+                            </strong>
+                            <small>
+                                {isPlatform
+                                    ? 'Super Admin Portal'
+                                    : 'Command Centre'}
+                            </small>
                         </div>
                     </Link>
                     <Button
@@ -154,19 +231,65 @@ export default function AppLayout({
                         {mobile ? (
                             <X size={17} />
                         ) : collapsed ? (
-                            <PanelLeftOpen size={17} />
+                            <ChevronsRight size={17} />
                         ) : (
-                            <PanelLeftClose size={17} />
+                            <ChevronsLeft size={17} />
                         )}
                     </Button>
                 </div>
-                <p className="hq-menu-label">Main menu</p>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Link
+                            className="hq-sidebar-profile"
+                            href="/settings/profile"
+                            aria-label="Account settings"
+                            onClick={() => setOpen(false)}
+                        >
+                            <span className="hq-avatar" aria-hidden="true">
+                                {user.name
+                                    .trim()
+                                    .split(/\s+/)
+                                    .filter(Boolean)
+                                    .map((part) => part[0])
+                                    .slice(0, 2)
+                                    .join('')
+                                    .toUpperCase()}
+                            </span>
+                            <span className="hq-sidebar-profile-copy">
+                                <strong>{user.name}</strong>
+                                <small>
+                                    {isPlatform
+                                        ? 'Super Admin'
+                                        : workspace?.roles
+                                              .map((role) =>
+                                                  role === 'organization_admin'
+                                                      ? 'Organization Administrator'
+                                                      : role === 'branch_admin'
+                                                        ? 'Branch Administrator'
+                                                        : role === 'agent'
+                                                          ? 'Agent'
+                                                          : role,
+                                              )
+                                              .join(', ') || 'Account settings'}
+                                </small>
+                            </span>
+                        </Link>
+                    </TooltipTrigger>
+                    {collapsed && !mobile && (
+                        <TooltipContent side="right">
+                            {user.name} · Account settings
+                        </TooltipContent>
+                    )}
+                </Tooltip>
+
                 <nav className="hq-nav" aria-label="Main navigation">
                     {navigation
-                        .filter((n) =>
-                            !workspace
-                                ? n.url === '/dashboard'
-                                : can(n.permission, workspace),
+                        .filter(
+                            (n) =>
+                                isPlatform ||
+                                (!workspace
+                                    ? n.url === '/dashboard'
+                                    : can(n.permission, workspace)),
                         )
                         .map((n) => (
                             <Tooltip key={n.url}>
@@ -200,28 +323,26 @@ export default function AppLayout({
                         ))}
                 </nav>
                 <div className="hq-sidebar-footer">
+                    <AppearanceToggleTab
+                        className="hq-sidebar-appearance"
+                        aria-label="Sidebar appearance"
+                    />
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Link
-                                href="/settings/profile"
-                                className="hq-account-link"
-                                aria-label="Account settings"
-                                onClick={() => setOpen(false)}
+                            <button
+                                type="button"
+                                className="hq-logout"
+                                aria-label="Logout"
+                                onClick={() => router.post('/logout')}
                             >
-                                <Settings size={18} aria-hidden="true" />
-                                <span>Account Settings</span>
-                            </Link>
+                                <LogOut size={20} aria-hidden="true" />
+                                <span>Logout</span>
+                            </button>
                         </TooltipTrigger>
                         {collapsed && !mobile && (
-                            <TooltipContent side="right">
-                                Account Settings
-                            </TooltipContent>
+                            <TooltipContent side="right">Logout</TooltipContent>
                         )}
                     </Tooltip>
-                    <div className="hq-sidebar-bottom">
-                        <span>● Workspace</span>
-                        <span>SKYBOUND HQ</span>
-                    </div>
                 </div>
             </aside>
             <div className="hq-main">
@@ -241,13 +362,20 @@ export default function AppLayout({
                         {open ? <X /> : <Menu />}
                     </Button>
                     <div>
-                        <h2>{current?.title ?? 'Account Settings'}</h2>
+                        <h2>
+                            {current?.title ??
+                                (isPlatform
+                                    ? 'Owner Account Settings'
+                                    : 'Account Settings')}
+                        </h2>
                         <p>
-                            {workspace
-                                ? workspace.organisation +
-                                  ' · ' +
-                                  workspace.branch
-                                : 'Smart Calling & Customer Relationship Management'}
+                            {isPlatform
+                                ? 'SkyBound HQ · Platform administration'
+                                : workspace
+                                  ? workspace.organisation +
+                                    ' · ' +
+                                    workspace.branch
+                                  : 'Smart Calling & Customer Relationship Management'}
                         </p>
                     </div>
                     <div className="hq-header-actions">
@@ -272,39 +400,6 @@ export default function AppLayout({
                                 ))}
                             </select>
                         )}
-                        <Link className="hq-profile" href="/settings/profile">
-                            <span className="hq-avatar">
-                                {user.name.slice(0, 1)}
-                            </span>
-                            <div>
-                                <strong>{user.name}</strong>
-                                <small>
-                                    {workspace?.roles.join(', ') ||
-                                        'Account settings'}
-                                </small>
-                            </div>
-                        </Link>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            asChild
-                            className="hq-account-button"
-                        >
-                            <Link
-                                href="/settings/security"
-                                aria-label="Security settings"
-                            >
-                                <Settings size={17} />
-                            </Link>
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Sign out"
-                            onClick={() => router.post('/logout')}
-                        >
-                            <LogOut size={17} />
-                        </Button>
                     </div>
                 </header>
                 <div className="hq-content">

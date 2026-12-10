@@ -1,0 +1,65 @@
+.platform-heading {
+    margin-bottom: 28px;
+}
+.platform-heading h1 {
+    font-size: clamp(26px, 3vw, 36px);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    margin: 6px 0 12px;
+}
+.platform-heading p {
+    color: var(--text-secondary);
+    line-height: 1.7;
+}
+.platform-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 20px;
+}
+.platform-metrics .billing-panel {
+    margin-bottom: 0;
+}
+.platform-metrics p {
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+    font-size: 13px;
+}
+.platform-metrics strong {
+    font-size: 30px;
+    font-weight: 600;
+    color: var(--brand-text);
+}
+.platform-portal > p {
+    margin: 18px 0 28px;
+}
+.platform-shortcuts {
+    display: grid;
+    gap: 8px;
+}
+.platform-shortcuts a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    border-radius: 8px;
+}
+.platform-shortcuts a:hover {
+    background: var(--accent);
+}
+.platform-search {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.platform-management.billing-main {
+    padding: 0;
+    max-width: none;
+}
+.platform-portal .billing-panel p {
+    line-height: 1.7;
+    margin-bottom: 12px;
+}
+.platform-portal a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}

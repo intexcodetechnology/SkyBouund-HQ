@@ -16,8 +16,17 @@ class HandleAppearance
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $appearance = $request->cookie('appearance');
-        View::share('appearance', in_array($appearance, ['light', 'dark', 'system'], true) ? $appearance : 'system');
+        // Public URLs retain their brand appearance even when a session is authenticated.
+        $public = ! $request->user() || $request->is('/', 'login', 'super-admin/login', 'register', 'pricing', 'pricing/*', 'legal/*', 'email/verify', 'email/verify/*', 'forgot-password', 'reset-password', 'reset-password/*');
+        $preference = $request->user()?->appearance;
+        $context = [
+            'scope' => $public ? 'public' : 'authenticated',
+            'userId' => $public ? null : $request->user()->id,
+            'preference' => ! $public && in_array($preference, ['light', 'dark', 'system'], true) ? $preference : 'dark',
+        ];
+        $request->attributes->set('theme', $context);
+        View::share('themeContext', $context);
+        View::share('appearance', $context['preference']);
 
         return $next($request);
     }
