@@ -2,9 +2,6 @@
 .sky-landing {
     line-height: normal;
 }
-.sky-landing .container {
-    max-width: none;
-}
 html:has(.sky-landing) {
     scroll-behavior: smooth;
 }
@@ -36,10 +33,6 @@ html:has(.sky-landing) {
 }
 .sky-landing button {
     font: inherit;
-}
-.sky-landing .container {
-    width: min(1160px, calc(100% - 44px));
-    margin-inline: auto;
 }
 .sky-landing .page {
     min-height: 100vh;
@@ -89,10 +82,16 @@ html:has(.sky-landing) {
 .sky-landing .hero {
     padding: 91px 0 70px;
     display: grid;
-    grid-template-columns: 1.04fr 0.96fr;
-    gap: 62px;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(24px, 3vw, 48px);
     align-items: center;
     position: relative;
+}
+.sky-landing .hero > * {
+    min-width: 0;
+}
+.sky-landing .hero .visual {
+    width: 100%;
 }
 .sky-landing .eyebrow {
     display: inline-flex;
@@ -453,18 +452,13 @@ html:has(.sky-landing) {
         padding-top: 60px;
     }
     .sky-landing .visual {
-        max-width: 620px;
         width: 100%;
-        margin: auto;
     }
     .sky-landing .features {
         grid-template-columns: 1fr;
     }
 }
 @media (max-width: 640px) {
-    .sky-landing .container {
-        width: min(100% - 30px, 1160px);
-    }
     .sky-landing .btn {
         font-size: 12px;
         padding: 12px;

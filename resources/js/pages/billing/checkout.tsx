@@ -123,7 +123,8 @@ export default function Checkout({
                     </p>
                     <ul className="billing-list">
                         <li>
-                            Subtotal<strong>{money(subtotal)}</strong>
+                            Subtotal
+                            <strong data-card-value>{money(subtotal)}</strong>
                         </li>
                         <li>
                             {configuration.tax_label || 'Tax'}

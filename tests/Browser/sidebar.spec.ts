@@ -1,38 +1,67 @@
 import { test, expect } from '@playwright/test';
 import { login } from './support/login';
 
-test('sidebar themes sync with settings, persist, and follow the system while collapsed', async ({ page }) => {
+test('sidebar themes sync with settings, persist, and ignore OS preferences while collapsed', async ({
+    page,
+}) => {
     await login(page);
-    const themes = page.getByRole('radiogroup', { name: 'Sidebar appearance', exact: true });
+    const themes = page.getByRole('radiogroup', {
+        name: 'Sidebar appearance',
+        exact: true,
+    });
     await themes.getByRole('radio', { name: 'Light', exact: true }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await page.reload();
-    await expect(themes.getByRole('radio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.goto('/settings/appearance');
-    await expect(page.getByRole('radiogroup', { name: 'Appearance', exact: true }).getByRole('radio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+    await expect(
+        themes.getByRole('radio', { name: 'Light', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await page.goto('/settings/profile');
+    await expect(
+        page
+            .getByRole('radiogroup', {
+                name: 'Sidebar appearance',
+                exact: true,
+            })
+            .getByRole('radio', { name: 'Light', exact: true }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await page
+        .getByRole('button', { name: 'Collapse sidebar', exact: true })
+        .click();
     await themes.getByRole('radio', { name: 'Dark', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await themes.getByRole('radio', { name: 'System', exact: true }).click();
     await page.emulateMedia({ colorScheme: 'light' });
-    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(page.locator('html')).toHaveClass(/dark/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveClass(/dark/);
 });
 
-test('sidebar profile opens settings and footer logout terminates the session', async ({ page }) => {
+test('sidebar profile opens settings and footer logout terminates the session', async ({
+    page,
+}) => {
     await login(page);
     await expect(page.locator('.hq-header .hq-profile')).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Active branch' })).toBeVisible();
-    await page.getByRole('link', { name: 'Account settings', exact: true }).click();
+    await expect(
+        page.getByRole('combobox', { name: 'Active branch' }),
+    ).toHaveCount(0);
+    await page
+        .getByRole('link', { name: 'Account settings', exact: true })
+        .click();
     await page.waitForURL('**/settings/profile');
-    await page.screenshot({ path: 'design/previews/sidebar-reference-expanded.png', fullPage: true });
-    await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
-    await expect(page.locator('.hq-sidebar-profile .hq-avatar')).toBeVisible();
-    await expect(page.locator('.hq-sidebar-profile-copy')).toBeHidden();
-    await page.screenshot({ path: 'design/previews/sidebar-reference-collapsed.png', fullPage: true });
+    await page.screenshot({
+        path: 'design/previews/sidebar-reference-expanded.png',
+        fullPage: true,
+    });
+    await page
+        .getByRole('button', { name: 'Collapse sidebar', exact: true })
+        .click();
+    await expect(page.locator('.hq-topbar-profile .hq-avatar')).toBeVisible();
+    await expect(page.locator('.hq-sidebar-profile')).toBeHidden();
+    await page.screenshot({
+        path: 'design/previews/sidebar-reference-collapsed.png',
+        fullPage: true,
+    });
     await page.getByRole('button', { name: 'Logout', exact: true }).click();
-    await page.waitForURL('**/login');
+    await page.waitForURL(/\/$/);
     await page.goto('/dashboard');
     await page.waitForURL('**/login');
 });
@@ -43,18 +72,21 @@ test('sidebar toggle persists, adjusts content and keeps navigation and tooltips
     await login(page);
     const sidebar = page.locator('#workspace-sidebar');
     const main = page.locator('.hq-main');
-    await expect(sidebar).toHaveCSS('width', '256px');
-    await expect(main).toHaveCSS('margin-left', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
+    await expect(main).toHaveCSS('margin-left', '290px');
     await page
         .getByRole('button', { name: 'Collapse sidebar', exact: true })
         .click();
-    await expect(sidebar).toHaveCSS('width', '72px');
-    await expect(main).toHaveCSS('margin-left', '72px');
+    await expect(sidebar).toHaveCSS('width', '80px');
+    await expect(main).toHaveCSS('margin-left', '80px');
     await expect(page.locator('.hq-logo')).toBeVisible();
     await expect(page.locator('.hq-brand strong')).toBeHidden();
     expect(
         await page.evaluate(() =>
-            localStorage.getItem('skybound.sidebar.collapsed'),
+            localStorage.getItem(
+                'skybound.sidebar.collapsed.user.' +
+                    document.documentElement.dataset.sidebarUser,
+            ),
         ),
     ).toBe('true');
     const customers = page.getByRole('link', {
@@ -71,7 +103,7 @@ test('sidebar toggle persists, adjusts content and keeps navigation and tooltips
     ).toBeVisible();
     await expect(customers).toHaveAttribute('aria-current', 'page');
     await page.reload();
-    await expect(sidebar).toHaveCSS('width', '72px');
+    await expect(sidebar).toHaveCSS('width', '80px');
     await page.screenshot({
         path: info.outputPath('sidebar-collapsed.png'),
         fullPage: true,
@@ -80,11 +112,11 @@ test('sidebar toggle persists, adjusts content and keeps navigation and tooltips
     await page
         .getByRole('button', { name: 'Expand sidebar', exact: true })
         .click();
-    await expect(sidebar).toHaveCSS('width', '256px');
-    await expect(main).toHaveCSS('margin-left', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
+    await expect(main).toHaveCSS('margin-left', '290px');
     await expect(page.locator('.hq-brand strong')).toBeVisible();
     await page.reload();
-    await expect(sidebar).toHaveCSS('width', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
     await expect(
         page.locator('.hq-sidebar').getByRole('radiogroup'),
     ).toHaveCount(1);
@@ -101,23 +133,26 @@ test('tablet and mobile remain responsive without resetting desktop or theme pre
     await page.setViewportSize({ width: 820, height: 1180 });
     await login(page);
     const sidebar = page.locator('#workspace-sidebar');
-    await expect(sidebar).toHaveCSS('width', '72px');
+    await expect(sidebar).toHaveCSS('width', '80px');
     await page
         .getByRole('button', { name: 'Expand sidebar', exact: true })
         .click();
-    await expect(sidebar).toHaveCSS('width', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
     await page.reload();
-    await expect(sidebar).toHaveCSS('width', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
     await page
         .getByRole('button', { name: 'Collapse sidebar', exact: true })
         .click();
-    await page.goto('/settings/appearance');
-    await page.getByRole('radiogroup', { name: 'Appearance', exact: true }).getByRole('radio', { name: 'Dark', exact: true }).click();
+    await page.goto('/settings/profile');
+    await page
+        .getByRole('radiogroup', { name: 'Sidebar appearance', exact: true })
+        .getByRole('radio', { name: 'Dark', exact: true })
+        .click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(sidebar).not.toBeInViewport();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(sidebar).toBeInViewport();
-    await expect(sidebar).toHaveCSS('width', '256px');
+    await expect(sidebar).toHaveCSS('width', '290px');
     await expect(page.locator('.hq-brand strong')).toBeVisible();
     await expect(sidebar.getByRole('radiogroup')).toHaveCount(1);
     await page.screenshot({
@@ -129,22 +164,33 @@ test('tablet and mobile remain responsive without resetting desktop or theme pre
         .getByRole('button', { name: 'Close sidebar', exact: true })
         .click();
     await expect(sidebar).not.toBeInViewport();
-    await page.getByRole('button', { name: 'Open navigation' }).click();
     await page
         .getByRole('link', { name: 'Account settings', exact: true })
         .click();
     await page.waitForURL('**/settings/profile');
     await expect(sidebar).not.toBeInViewport();
-    await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+    await page.getByRole('link', { name: 'Profile', exact: true }).click();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
+        page.getByRole('radiogroup', {
+            name: 'Sidebar appearance',
+            exact: true,
+        }),
     ).toHaveCount(1);
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }).getByRole('radio', { name: 'Dark', exact: true }),
+        page
+            .getByRole('radiogroup', {
+                name: 'Sidebar appearance',
+                exact: true,
+            })
+            .getByRole('radio', { name: 'Dark', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
     expect(
         await page.evaluate(() =>
-            localStorage.getItem('skybound.sidebar.collapsed'),
+            localStorage.getItem(
+                'skybound.sidebar.collapsed.user.' +
+                    document.documentElement.dataset.sidebarUser,
+            ),
         ),
     ).toBe('true');
     expect(
@@ -153,6 +199,6 @@ test('tablet and mobile remain responsive without resetting desktop or theme pre
         ),
     ).toBe(true);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await expect(sidebar).toHaveCSS('width', '72px');
+    await expect(sidebar).toHaveCSS('width', '80px');
     await expect(page.locator('html')).toHaveClass(/dark/);
 });

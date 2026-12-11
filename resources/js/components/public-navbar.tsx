@@ -107,7 +107,7 @@ export default function PublicNavbar() {
     );
     return (
         <header ref={header} className="public-navbar">
-            <div className="public-navbar__bar">
+            <div className="public-navbar__bar public-container">
                 <Link
                     href="/"
                     className="public-navbar__brand"

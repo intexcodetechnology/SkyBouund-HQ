@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
 body{font-family:"DejaVu Sans",sans-serif;color:#263238;font-size:11px;line-height:1.6}h1{color:#156f4e;font-size:26px}h2{font-size:15px}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:12px 8px;border-bottom:1px solid #e4e8e7;text-align:left}th{background:#e9f0ee}.total{font-size:16px;font-weight:bold}.meta{color:#536168}.box{white-space:pre-wrap}
 </style></head><body>
-<h1>SkyBound HQ</h1><h2>Invoice {{ $invoice->number }}</h2>
+<img src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('brand/skybound-logo-transparent.png'))) }}" alt="SkyBound HQ" style="background:#0B1D26;width:240px;height:auto;display:block;margin-bottom:16px"><h2>Invoice {{ $invoice->number }}</h2>
 <p class="meta">Issued {{ $invoice->issued_at->format('d M Y') }} · Paid · MYR</p>
 <h2>{{ $d['pricing']['issuer']['issuer_name'] }}</h2><div class="box">{{ $d['pricing']['issuer']['issuer_address'] }}</div>
 <p>Registration: {{ $d['pricing']['issuer']['issuer_registration'] }}<br>Tax ID: {{ $d['pricing']['issuer']['issuer_tax_id'] ?? '—' }}</p>

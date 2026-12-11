@@ -17,9 +17,7 @@ html:has(.public-navbar) {
     isolation: isolate;
 }
 .public-navbar__bar {
-    width: min(1180px, calc(100% - 48px));
     height: var(--public-navbar-height);
-    margin-inline: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -48,7 +46,19 @@ html:has(.public-navbar) {
 .public-navbar__desktop {
     display: flex;
     align-items: center;
-    gap: 23px;
+    gap: clamp(16px, 2vw, 32px);
+}
+@media (min-width: 1024px) {
+    .public-navbar__bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+    .public-navbar__brand {
+        justify-self: start;
+    }
+    .public-navbar__actions {
+        justify-self: end;
+    }
 }
 .public-navbar__link {
     display: flex;
@@ -188,9 +198,8 @@ html:has(.public-navbar) {
         overflow: hidden;
     }
     .public-navbar__mobile nav {
-        width: min(1180px, calc(100% - 48px));
-        margin-inline: auto;
-        padding: 12px 0 20px;
+        width: 100%;
+        padding: 12px var(--page-gutter) 20px;
         max-height: calc(100dvh - var(--public-navbar-height));
         overflow-y: auto;
     }
@@ -224,7 +233,7 @@ html:has(.public-navbar) {
     }
     .public-navbar__bar,
     .public-navbar__mobile nav {
-        width: calc(100% - 30px);
+        width: 100%;
     }
     .public-navbar__brand {
         width: 170px;

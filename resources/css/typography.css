@@ -1,0 +1,49 @@
+/* Local, variable-weight font shared by both portals and their UI overlays. */
+@font-face {
+    font-family: 'Raleway';
+    src: url('/fonts/raleway/raleway-variable.ttf') format('truetype');
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --font-primary: 'Raleway', 'Segoe UI', Arial, sans-serif;
+    --font-size-body: 14px;
+    --font-size-navigation: 14px;
+    --font-size-label: 12px;
+    --font-size-page-title: 20px;
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --line-height-body: 1.6;
+    --line-height-heading: 1.25;
+}
+
+@layer base {
+    body {
+        font-family: var(--font-primary);
+        font-weight: var(--font-weight-regular);
+        line-height: var(--line-height-body);
+        font-variant-numeric: lining-nums;
+    }
+
+    button,
+    input,
+    select,
+    textarea,
+    optgroup,
+    option {
+        font-family: inherit;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        line-height: var(--line-height-heading);
+    }
+}

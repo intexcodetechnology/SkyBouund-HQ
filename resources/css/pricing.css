@@ -58,8 +58,6 @@
     mask-image: linear-gradient(180deg, black, transparent);
 }
 .sky-pricing .container {
-    width: min(1180px, calc(100% - 48px));
-    margin: auto;
     position: relative;
 }
 .sky-pricing .button {
@@ -205,14 +203,6 @@
         transform 0.25s,
         border-color 0.25s,
         box-shadow 0.25s;
-}
-.sky-pricing .plan:hover,
-.sky-pricing .plan:focus-within {
-    transform: translateY(-5px);
-    border-color: var(--cyan);
-    box-shadow:
-        0 14px 46px color-mix(in srgb, var(--background) 60%, transparent),
-        0 0 0 1px color-mix(in srgb, var(--background) 14.5%, transparent);
 }
 .sky-pricing .plan.featured {
     border-color: color-mix(in srgb, var(--border) 53.3%, transparent);
@@ -443,8 +433,6 @@
 @media (max-width: 960px) {
     .sky-pricing .pricing-grid {
         grid-template-columns: 1fr;
-        max-width: 570px;
-        margin-inline: auto;
     }
     .sky-pricing .plan {
         min-height: auto;
@@ -454,9 +442,6 @@
     }
 }
 @media (max-width: 600px) {
-    .sky-pricing .container {
-        width: min(100% - 30px, 1180px);
-    }
     .sky-pricing .hero {
         padding: 55px 0 18px;
     }
@@ -502,9 +487,6 @@
 
 .sky-pricing {
     line-height: normal;
-}
-.sky-pricing .container {
-    max-width: none;
 }
 .sky-pricing .plan.interactive-card {
     background: var(--surface);
@@ -569,8 +551,7 @@
     border-color: var(--primary);
 }
 @media (prefers-reduced-motion: reduce) {
-    .sky-pricing .button:hover,
-    .sky-pricing .plan:hover {
+    .sky-pricing .button:hover {
         transform: none !important;
     }
 }

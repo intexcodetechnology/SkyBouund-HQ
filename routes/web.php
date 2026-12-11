@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Billing\PublicController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerImportController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
@@ -27,6 +28,12 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::get('auto-dialing', [WorkspaceController::class, 'dialer'])->name('autodial');
         Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
+        Route::get('customers/import-template', [CustomerImportController::class, 'template'])->name('customers.import-template');
+        Route::post('customers/import', [CustomerImportController::class, 'preview'])->middleware('throttle:6,1')->name('customers.import');
+        Route::get('customers/import/{batch}', [CustomerImportController::class, 'show'])->whereUuid('batch');
+        Route::post('customers/import/{batch}/confirm', [CustomerImportController::class, 'confirm'])->whereUuid('batch')->middleware('throttle:10,1');
+        Route::get('customers/import/{batch}/errors', [CustomerImportController::class, 'errors'])->whereUuid('batch');
+        Route::delete('customers/import/{batch}', [CustomerImportController::class, 'discard'])->whereUuid('batch');
         Route::patch('customers/{customer}', [CustomerController::class, 'update'])->whereUuid('customer')->name('customers.update');
         Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->whereUuid('customer')->name('customers.destroy');
         Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');

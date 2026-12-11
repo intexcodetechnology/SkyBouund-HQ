@@ -22,6 +22,9 @@ final class CustomerService
                 }
             }
             $customer->fill(collect($data)->only(['display_name', 'phone', 'address', 'legacy_hp_code', 'lifecycle_status', 'do_not_call'])->all());
+            if (! $id && ! array_key_exists('do_not_call', $data)) {
+                $customer->do_not_call = false;
+            }
             if (! empty($data['ic'])) {
                 $customer->ic = $data['ic'];
                 $customer->ic_last_four = substr($data['ic'], -4);
@@ -34,11 +37,11 @@ final class CustomerService
             $lead->version = $lead->exists ? $lead->version + 1 : 1;
             $lead->save();
             $installation = $customer->installations()->oldest()->first();
-            if ($installation && empty($data['existing_product'])) {
+            if ($installation?->legacy_product_name && empty($data['existing_product'])) {
                 throw ValidationException::withMessages(['existing_product' => 'An existing installation must retain its product name.']);
             }
-            if (! empty($data['existing_product'])) {
-                $values = ['legacy_product_name' => $data['existing_product'], 'installed_on' => $data['installed_on'] ?? null, 'expires_on' => $data['expires_on'] ?? null, 'contract_months' => $data['contract_months'] ?? null];
+            if (collect($data)->only(['existing_product', 'installed_on', 'expires_on', 'contract_months'])->filter(fn ($value) => $value !== null && $value !== '')->isNotEmpty()) {
+                $values = ['legacy_product_name' => $data['existing_product'] ?? null, 'installed_on' => $data['installed_on'] ?? null, 'expires_on' => $data['expires_on'] ?? null, 'contract_months' => $data['contract_months'] ?? null];
                 $installation ? $installation->update($values) : $customer->installations()->create($values);
             }
             app(AuditLog::class)->record($actorId, $id ? 'customer.updated' : 'customer.created', 'customer', $customer->id, ['fields' => array_keys($data)]);

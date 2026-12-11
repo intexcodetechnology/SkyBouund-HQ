@@ -5,11 +5,14 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * @property string $id
  * @property string $organisation_id
  * @property string $branch_id
+ * @property Carbon|null $installed_on
+ * @property Carbon|null $expires_on
  */
 class CustomerProduct extends Model
 {

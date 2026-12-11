@@ -97,7 +97,10 @@ export default function Products({
                 />
                 <div className="hq-agent-grid mt-6">
                     {products.data.map((product) => (
-                        <article className="hq-agent" key={product.id}>
+                        <article
+                            className="hq-agent animated-card"
+                            key={product.id}
+                        >
                             <div className="flex items-center justify-between">
                                 <Package className="hq-brand-text" />
                                 <span className="hq-badge">
@@ -108,7 +111,7 @@ export default function Products({
                             <p>
                                 {product.category.name} · {product.model_code}
                             </p>
-                            <div className="my-4 text-lg font-bold hq-brand-text">
+                            <div className="hq-brand-text my-4 text-lg font-bold">
                                 {product.currency}{' '}
                                 {Number(product.monthly_price).toFixed(2)}{' '}
                                 <span className="text-xs font-normal">

@@ -1,16 +1,41 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 
-const key = 'skybound.sidebar.collapsed';
+const preferenceKey = (userId: number) =>
+    'skybound.sidebar.collapsed.user.' + userId;
 const mobileQuery = '(max-width: 640px)';
 const defaultCollapsed = () =>
     window.matchMedia('(min-width: 641px) and (max-width: 1000px)').matches;
 
-function initialCollapsed(): boolean {
+function initialCollapsed(userId: number): boolean {
+    const key = preferenceKey(userId);
     if (typeof window === 'undefined') return false;
     const initial = document.documentElement.dataset.sidebarCollapsed;
-    if (initial === 'true' || initial === 'false') return initial === 'true';
+    if (
+        document.documentElement.dataset.sidebarUser === String(userId) &&
+        (initial === 'true' || initial === 'false')
+    )
+        return initial === 'true';
     try {
-        const value = localStorage.getItem(key);
+        let value = localStorage.getItem(key);
+        if (
+            value === null &&
+            !localStorage.getItem('skybound.sidebar.legacy-owner')
+        ) {
+            const legacy = localStorage.getItem('skybound.sidebar.collapsed');
+            if (legacy === 'true' || legacy === 'false') {
+                value = legacy;
+                localStorage.setItem(key, value);
+                localStorage.setItem(
+                    'skybound.sidebar.legacy-owner',
+                    String(userId),
+                );
+            }
+        }
         if (value === 'true' || value === 'false') return value === 'true';
     } catch {
         /* Keep the sidebar usable without browser storage. */
@@ -23,8 +48,13 @@ function subscribeMobile(listener: () => void) {
     return () => query.removeEventListener('change', listener);
 }
 
-export function useSidebarCollapse() {
-    const [collapsed, setCollapsed] = useState(initialCollapsed);
+export function useSidebarCollapse(userId: number) {
+    const key = preferenceKey(userId);
+    const [collapsed, setCollapsed] = useState(() => initialCollapsed(userId));
+    useLayoutEffect(() => {
+        setCollapsed(initialCollapsed(userId));
+        document.documentElement.dataset.sidebarUser = String(userId);
+    }, [userId]);
     const mobile = useSyncExternalStore(
         subscribeMobile,
         () => window.matchMedia(mobileQuery).matches,
@@ -44,7 +74,7 @@ export function useSidebarCollapse() {
         };
         window.addEventListener('storage', sync);
         return () => window.removeEventListener('storage', sync);
-    }, []);
+    }, [key]);
     function toggle() {
         const next = !collapsed;
         document.documentElement.dataset.sidebarCollapsed = String(next);

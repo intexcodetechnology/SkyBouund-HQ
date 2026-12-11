@@ -22,7 +22,7 @@ class HandleAppearance
         $context = [
             'scope' => $public ? 'public' : 'authenticated',
             'userId' => $public ? null : $request->user()->id,
-            'preference' => ! $public && in_array($preference, ['light', 'dark', 'system'], true) ? $preference : 'dark',
+            'preference' => ! $public && in_array($preference, ['light', 'dark'], true) ? $preference : 'dark',
         ];
         $request->attributes->set('theme', $context);
         View::share('themeContext', $context);

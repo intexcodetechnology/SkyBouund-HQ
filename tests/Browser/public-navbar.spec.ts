@@ -56,8 +56,9 @@ test('landing and pricing share identical desktop navigation, active links and w
     await page.waitForURL(/\/$/);
     await header.getByRole('link', { name: 'User Login', exact: true }).click();
     await page.waitForURL('**/login');
-    await expect(header).toHaveCount(1);
+    await expect(header).toHaveCount(0);
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await page.goto('/');
     await header
         .getByRole('link', { name: 'Get Started', exact: true })
         .click();
@@ -130,7 +131,7 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
     }
 });
 
-test('public login, recovery, verification, registration and legal views reuse the navbar', async ({
+test('recovery, registration and legal views keep the navbar while login portals exclude it', async ({
     page,
 }) => {
     for (const path of [
@@ -142,7 +143,9 @@ test('public login, recovery, verification, registration and legal views reuse t
         '/legal/privacy',
     ]) {
         await page.goto(path);
-        await expect(page.locator('.public-navbar')).toHaveCount(1);
+        await expect(page.locator('.public-navbar')).toHaveCount(
+            path === '/login' || path === '/super-admin/login' ? 0 : 1,
+        );
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'dark',
@@ -174,6 +177,10 @@ test('successful owner and active subscriber logins land on dashboards without p
         await page.goto(path);
         await page.locator('#email').fill(credentials.email);
         await page.locator('#password').fill(credentials.password);
+        if (path === '/login')
+            await page
+                .getByRole('checkbox', { name: 'Remember me', exact: true })
+                .check();
         await page.locator('[data-test=login-button]').click();
         await page.waitForURL((url) => url.pathname === destination);
         await expect(page.locator('.public-navbar')).toHaveCount(0);
@@ -184,6 +191,14 @@ test('successful owner and active subscriber logins land on dashboards without p
             }),
         ).toHaveCount(0);
         await expect(page.locator('.hq-shell')).toBeVisible();
+        if (path === '/login')
+            expect(
+                (await page.context().cookies()).some(
+                    (cookie) =>
+                        cookie.name.startsWith('remember_web_') &&
+                        cookie.expires > 0,
+                ),
+            ).toBe(true);
         await page.getByRole('button', { name: 'Logout', exact: true }).click();
         await page.waitForURL(/\/$/);
     }

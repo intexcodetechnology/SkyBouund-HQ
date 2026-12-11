@@ -95,7 +95,7 @@ export default function Pricing({
                 <a className="skip-link" href="#subscription-main">
                     Skip to subscription plans
                 </a>
-                <div className="container">
+                <div className="public-container container">
                     <main id="subscription-main">
                         <section
                             className="hero"

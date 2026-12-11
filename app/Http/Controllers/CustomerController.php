@@ -22,7 +22,23 @@ class CustomerController extends Controller
         Gate::authorize('viewAny', Customer::class);
         $filters = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:active,installation,pending']]);
         $customers = Customer::query()->with(['leads' => fn ($q) => $q->latest(), 'installations'])
-            ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(fn ($q) => $q->where('display_name', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('phone', 'like', '%'.addcslashes($search, '%_\\').'%')))
+            ->when($filters['search'] ?? null, function ($query, $search) {
+                $phoneSearch = $search;
+                if (preg_match('/^\+?[0-9\s().-]+$/D', $search)) {
+                    $digits = preg_replace('/\D/', '', $search);
+                    if (str_starts_with($digits, '00')) {
+                        $digits = substr($digits, 2);
+                    }
+                    if ($digits !== '') {
+                        $phoneSearch = $digits;
+                    }
+                }
+
+                // Keep this OR grouped inside the existing tenant/branch scope.
+                $query->where(fn ($match) => $match
+                    ->where('display_name', 'like', '%'.addcslashes($search, '%_\\').'%')
+                    ->orWhere('phone', 'like', '%'.addcslashes($phoneSearch, '%_\\').'%'));
+            })
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('lifecycle_status', $status))
             ->latest()->paginate(15)->withQueryString();
         app(AuditLog::class)->record($request->user()->id, 'customer.list_viewed', 'customer', metadata: ['count' => $customers->count()]);

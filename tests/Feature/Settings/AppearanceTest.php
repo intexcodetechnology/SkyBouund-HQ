@@ -46,11 +46,11 @@ class AppearanceTest extends TestCase
         $b = User::factory()->create();
         $this->assertSame('dark', $a->fresh()->appearance);
         $this->actingAs($a)->patchJson('/settings/appearance', ['appearance' => 'light', 'user_id' => $a->id])->assertOk();
-        $this->get('/settings/appearance')->assertInertia(fn ($page) => $page->where('theme.scope', 'authenticated')->where('theme.userId', $a->id)->where('theme.preference', 'light'));
-        $this->actingAs($b)->get('/settings/appearance')->assertInertia(fn ($page) => $page->where('theme.preference', 'dark')->where('theme.userId', $b->id));
-        $this->patchJson('/settings/appearance', ['appearance' => 'system', 'user_id' => $b->id])->assertOk();
+        $this->get('/settings/profile')->assertInertia(fn ($page) => $page->where('theme.scope', 'authenticated')->where('theme.userId', $a->id)->where('theme.preference', 'light'));
+        $this->actingAs($b)->get('/settings/profile')->assertInertia(fn ($page) => $page->where('theme.preference', 'dark')->where('theme.userId', $b->id));
+        $this->patchJson('/settings/appearance', ['appearance' => 'system', 'user_id' => $b->id])->assertUnprocessable();
         $this->assertSame('light', $a->fresh()->appearance);
-        $this->assertSame('system', $b->fresh()->appearance);
+        $this->assertSame('dark', $b->fresh()->appearance);
     }
 
     public function test_invalid_modes_and_stale_account_saves_are_rejected(): void
@@ -61,5 +61,19 @@ class AppearanceTest extends TestCase
         $this->patchJson('/settings/appearance', ['appearance' => 'light', 'user_id' => $b->id])->assertConflict();
         $this->assertSame('dark', $a->fresh()->appearance);
         $this->assertSame('dark', $b->fresh()->appearance);
+    }
+
+    public function test_legacy_system_preferences_become_dark_and_appearance_page_is_retired(): void
+    {
+        $legacy = User::factory()->create();
+        $legacy->forceFill(['appearance' => 'system'])->save();
+        $light = User::factory()->create();
+        $light->forceFill(['appearance' => 'light'])->save();
+        $this->actingAs($legacy)->get('/settings/profile')->assertInertia(fn ($page) => $page->where('theme.preference', 'dark'));
+        $this->get('/settings/appearance')->assertRedirect('/settings/profile');
+        $migration = require database_path('migrations/2026_12_10_000006_normalize_system_appearance.php');
+        $migration->up();
+        $this->assertSame('dark', $legacy->fresh()->appearance);
+        $this->assertSame('light', $light->fresh()->appearance);
     }
 }

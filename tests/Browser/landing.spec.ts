@@ -26,7 +26,7 @@ test('reference landing page is responsive and routes visitors through the exist
         await page.waitForURL('**/login');
         await expect(
             page.getByRole('button', {
-                name: /Sign in to (Workspace|Admin Console)/,
+                name: /Sign in to (Workspace|Admin Portal)/,
             }),
         ).toBeVisible();
         await page.goto('/');

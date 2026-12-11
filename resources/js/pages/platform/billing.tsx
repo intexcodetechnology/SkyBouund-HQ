@@ -218,8 +218,14 @@ export default function PlatformBilling(props: Props) {
     );
     return (
         <div className="billing-main platform-management">
-            <Head title={tab} />
-            <h1>{tab === 'History' ? 'Billing history' : tab}</h1>
+            <Head title={tab === 'Plans' ? 'Subscription Plans' : tab} />
+            <h1>
+                {tab === 'History'
+                    ? 'Billing history'
+                    : tab === 'Plans'
+                      ? 'Subscription Plans'
+                      : tab}
+            </h1>
             <p role="status" className="billing-notice">
                 Paid signup:{' '}
                 {props.ready

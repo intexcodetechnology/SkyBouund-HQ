@@ -2,12 +2,14 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+function Card({ className, animated = true, ...props }: React.ComponentProps<"div"> & {animated?: boolean}) {
   return (
     <div
       data-slot="card"
+      data-card-animation={animated ? undefined : 'none'}
       className={cn(
         "bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm",
+        animated && "animated-card",
         className
       )}
       {...props}

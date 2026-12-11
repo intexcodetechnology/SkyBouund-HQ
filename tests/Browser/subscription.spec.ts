@@ -10,6 +10,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
     test.setTimeout(180000);
     const email = `saas-${Date.now()}@example.test`;
     const password = 'Browser-Test!Subscription123';
+    const paymentReference = 'TEST-REFERENCE-' + Date.now();
     await page.goto('/');
     await expect(
         page.getByRole('heading', {
@@ -54,7 +55,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
     ).toBeVisible();
     await page
         .getByLabel('Bank transfer / payment reference')
-        .fill('TEST-REFERENCE-' + Date.now());
+        .fill(paymentReference);
     await page
         .getByRole('button', { name: 'Submit payment reference' })
         .click();
@@ -83,21 +84,24 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
             .getByRole('button', { name: 'Confirm password', exact: true })
             .click();
     }
-    await admin
+    const payment = admin
+        .locator('.billing-panel')
+        .filter({ hasText: paymentReference });
+    await payment
         .getByLabel('Decision after independent verification')
         .selectOption('paid');
-    await admin.getByLabel('Verified amount (MYR cents)').fill('10000');
-    await admin
+    await payment.getByLabel('Verified amount (MYR cents)').fill('10000');
+    await payment
         .getByLabel('Verified bank settlement reference (unique)')
         .fill('TEST-SETTLEMENT-' + Date.now());
-    await admin
+    await payment
         .getByLabel('Verification / rejection evidence note')
         .fill('TEST ONLY independently verified fixture payment');
-    await admin
+    await payment
         .getByRole('button', { name: 'Record payment decision' })
         .click();
     await expect(
-        admin.getByRole('heading', { name: 'paid · RM 100.00', exact: true }),
+        payment.getByRole('heading', { name: 'paid · RM 100.00', exact: true }),
     ).toBeVisible({ timeout: 20000 });
     await adminContext.close();
     await page.goto(orderUrl);
@@ -115,11 +119,28 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
         [1440, 'Dark'],
         [390, 'Light'],
     ] as const) {
-        await page.setViewportSize({ width, height: 1000 });
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await page.goto('/settings/profile');
+        const saved = page.waitForResponse(
+            (r) =>
+                r.url().endsWith('/settings/appearance') &&
+                r.request().method() === 'PATCH',
+        );
         await page
-            .getByRole('radiogroup', { name: 'Billing appearance' })
+            .getByRole('radiogroup', { name: 'Sidebar appearance' })
             .getByRole('radio', { name: mode, exact: true })
             .click();
+        await saved;
+        await page.goto('/billing');
+        await page.setViewportSize({ width, height: 1000 });
+        await expect(
+            page.locator('.settings-content').getByRole('radiogroup'),
+        ).toHaveCount(0);
+        await expect(
+            page
+                .getByRole('navigation', { name: 'Settings', exact: true })
+                .getByRole('link', { name: 'Billing', exact: true }),
+        ).toHaveAttribute('aria-current', 'page');
         expect(
             await page.evaluate(
                 () => document.documentElement.scrollWidth <= innerWidth,

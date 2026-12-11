@@ -56,7 +56,7 @@ export default function AutoDialing({
                     </p>
                     {customers.map((customer) => (
                         <Link
-                            className="hq-customer-card"
+                            className="hq-customer-card animated-card"
                             data-active={selected?.id === customer.id}
                             key={customer.id}
                             href={`/auto-dialing?customer=${customer.id}`}
@@ -85,7 +85,7 @@ export default function AutoDialing({
                 >
                     {selected ? (
                         <>
-                            <div className="mb-5 rounded-xl border hq-profile-highlight p-4">
+                            <div className="hq-profile-highlight animated-card mb-5 rounded-xl border p-4">
                                 <h2 className="text-lg font-bold">
                                     {selected.display_name}
                                 </h2>
@@ -158,7 +158,10 @@ export default function AutoDialing({
                     title="Product Recommendations"
                     action={<Package size={17} className="hq-brand-text" />}
                 >
-                    <label htmlFor="product" className="text-xs text-muted-foreground">
+                    <label
+                        htmlFor="product"
+                        className="text-xs text-muted-foreground"
+                    >
                         Select a model
                     </label>
                     <select
@@ -180,7 +183,7 @@ export default function AutoDialing({
                     {product ? (
                         <div className="mt-5">
                             <h3 className="font-bold">{product.name}</h3>
-                            <p className="mt-2 font-bold hq-brand-text">
+                            <p className="hq-brand-text mt-2 font-bold">
                                 MYR {product.monthly_price} / month
                             </p>
                             <p className="hq-subtitle mt-4 whitespace-pre-wrap">

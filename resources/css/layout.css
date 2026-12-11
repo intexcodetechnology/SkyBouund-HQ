@@ -1,0 +1,37 @@
+/* Shared page geometry. Individual forms and prose may keep readable width limits. */
+:root {
+    --page-gutter: clamp(16px, 2vw, 32px);
+}
+html,
+body,
+#app,
+#root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+}
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+.public-container,
+.page-container {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+    padding-inline: var(--page-gutter);
+}
+.sky-landing,
+.sky-pricing,
+.sky-portal,
+.billing-shell {
+    width: 100%;
+    min-width: 0;
+    min-height: 100dvh;
+}
+.public-auth-layout {
+    width: 100%;
+    padding-inline: var(--page-gutter);
+}

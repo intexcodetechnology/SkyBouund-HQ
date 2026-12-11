@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Plus, Search, Pencil, Archive, Headset } from 'lucide-react';
+import CustomerImportDialog from '@/components/customer-import-dialog';
+import { Plus, Search, Pencil, Archive, Headset, Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,7 @@ export type Customer = {
     version: number;
     leads: { id: string; action_status: string; remark: string | null }[];
     installations: {
-        legacy_product_name: string;
+        legacy_product_name: string | null;
         installed_on: string | null;
         expires_on: string | null;
         contract_months: number | null;
@@ -71,6 +72,7 @@ export default function Customers({
 }: Props) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const [editing, setEditing] = useState<Customer | null>(null);
     const [archive, setArchive] = useState<Customer | null>(null);
     const [archiveError, setArchiveError] = useState('');
@@ -128,13 +130,23 @@ export default function Customers({
                     description="Company-owned customer records, installations and lead outcomes."
                     action={
                         can('customers.create', workspace) && (
-                            <Button
-                                className="hq-gold-button"
-                                onClick={() => edit(null)}
-                            >
-                                <Plus size={15} />
-                                Add Customer
-                            </Button>
+                            <div className="flex flex-wrap gap-3">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        setImportOpen(true);
+                                    }}
+                                >
+                                    <Upload size={15} /> Import Customers
+                                </Button>
+                                <Button
+                                    className="hq-gold-button"
+                                    onClick={() => edit(null)}
+                                >
+                                    <Plus size={15} />
+                                    Add Customer
+                                </Button>
+                            </div>
                         )
                     }
                 />
@@ -162,13 +174,19 @@ export default function Customers({
                         Search
                     </Button>
                 </form>
-                <div className="hq-table-wrap">
+                <div
+                    className="hq-table-wrap"
+                    role="region"
+                    aria-label="Customer database table"
+                    tabIndex={0}
+                >
                     <table className="hq-table">
                         <thead>
                             <tr>
                                 {[
                                     'HP Code',
                                     'Customer',
+                                    'Phone Number',
                                     'IC Number',
                                     'Existing Product',
                                     'Address',
@@ -177,7 +195,9 @@ export default function Customers({
                                     'Lead Outcome',
                                     'Actions',
                                 ].map((label) => (
-                                    <th key={label}>{label}</th>
+                                    <th key={label} scope="col">
+                                        {label}
+                                    </th>
                                 ))}
                             </tr>
                         </thead>
@@ -189,9 +209,6 @@ export default function Customers({
                                         <span className="hq-name">
                                             {customer.display_name}
                                         </span>
-                                        <span className="hq-muted">
-                                            {customer.phone}
-                                        </span>
                                         {customer.do_not_call && (
                                             <div className="mt-2">
                                                 <span className="hq-badge hq-badge-danger">
@@ -199,6 +216,9 @@ export default function Customers({
                                                 </span>
                                             </div>
                                         )}
+                                    </td>
+                                    <td className="whitespace-nowrap tabular-nums">
+                                        {customer.phone}
                                     </td>
                                     <td className="whitespace-nowrap">
                                         {customer.masked_ic}
@@ -318,6 +338,19 @@ export default function Customers({
                     </div>
                 )}
             </Panel>
+            <CustomerImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                onImported={() => {
+                    setSearch('');
+                    setStatus('');
+                    router.get(
+                        '/customers',
+                        {},
+                        { preserveState: true, preserveScroll: true },
+                    );
+                }}
+            />
             <Dialog
                 open={open}
                 onOpenChange={(value) => {
@@ -339,6 +372,7 @@ export default function Customers({
                             <Field
                                 name="display_name"
                                 label="Customer name"
+                                required
                                 error={form.errors.display_name}
                             >
                                 <Input
@@ -357,11 +391,15 @@ export default function Customers({
                             <Field
                                 name="phone"
                                 label="Phone (international format)"
+                                required
                                 error={form.errors.phone}
                             >
                                 <Input
                                     id="phone"
                                     type="tel"
+                                    pattern="\+[1-9][0-9]{7,14}"
+                                    maxLength={16}
+                                    title="Use international format, for example +60123456789."
                                     placeholder="+60123456789"
                                     required
                                     value={form.data.phone}
@@ -393,7 +431,7 @@ export default function Customers({
                             </Field>
                             <Field
                                 name="legacy_hp_code"
-                                label="HP Code / source reference"
+                                label="HP Code / source reference (optional)"
                                 error={form.errors.legacy_hp_code}
                             >
                                 <Input
@@ -410,10 +448,12 @@ export default function Customers({
                             <Field
                                 name="lifecycle_status"
                                 label="Customer lifecycle"
+                                required
                                 error={form.errors.lifecycle_status}
                             >
                                 <select
                                     id="lifecycle_status"
+                                    required
                                     value={form.data.lifecycle_status}
                                     onChange={(e) =>
                                         form.setData(
@@ -434,10 +474,12 @@ export default function Customers({
                             <Field
                                 name="action_status"
                                 label="Lead outcome"
+                                required
                                 error={form.errors.action_status}
                             >
                                 <select
                                     id="action_status"
+                                    required
                                     value={form.data.action_status}
                                     onChange={(e) =>
                                         form.setData(
@@ -458,7 +500,7 @@ export default function Customers({
                             <div className="hq-span-2">
                                 <Field
                                     name="address"
-                                    label="Customer address"
+                                    label="Customer address (optional)"
                                     error={form.errors.address}
                                 >
                                     <Textarea
@@ -476,7 +518,7 @@ export default function Customers({
                             <div className="hq-span-2">
                                 <Field
                                     name="existing_product"
-                                    label="Existing product / model"
+                                    label="Existing product / model (optional)"
                                     error={form.errors.existing_product}
                                 >
                                     <Input
@@ -493,7 +535,7 @@ export default function Customers({
                             </div>
                             <Field
                                 name="installed_on"
-                                label="Installation date (if known)"
+                                label="Installation date (optional)"
                                 error={form.errors.installed_on}
                             >
                                 <Input
@@ -510,7 +552,7 @@ export default function Customers({
                             </Field>
                             <Field
                                 name="expires_on"
-                                label="Expiry date (if known)"
+                                label="Expiry date (optional)"
                                 error={form.errors.expires_on}
                             >
                                 <Input
@@ -527,7 +569,7 @@ export default function Customers({
                             </Field>
                             <Field
                                 name="contract_months"
-                                label="Contract length (months)"
+                                label="Contract length (months, optional)"
                                 error={form.errors.contract_months}
                             >
                                 <Input
@@ -559,13 +601,13 @@ export default function Customers({
                                     htmlFor="do_not_call"
                                     className="text-xs"
                                 >
-                                    Do Not Call
+                                    Do Not Call (optional)
                                 </label>
                             </div>
                             <div className="hq-span-2">
                                 <Field
                                     name="remark"
-                                    label="Latest lead remark"
+                                    label="Latest lead remark (optional)"
                                     error={form.errors.remark}
                                 >
                                     <Textarea
@@ -587,8 +629,9 @@ export default function Customers({
                             </p>
                         )}
                         <p className="hq-subtitle">
-                            Lifecycle and lead labels are draft business
-                            statuses. IC is always masked in the interface.
+                            Fields marked * are required. IC is encrypted and
+                            masked. Leaving Do Not Call unchecked does not
+                            establish consent or permission to call.
                         </p>
                         <div className="hq-form-footer">
                             <Button

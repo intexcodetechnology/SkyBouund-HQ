@@ -97,8 +97,10 @@ export default function Reports({
                 </form>
                 <div className="hq-three-col">
                     <Panel title="Customer CSV">
-                        <FileSpreadsheet className="mb-4 hq-brand-text" />
-                        <p className="text-2xl font-bold">{total}</p>
+                        <FileSpreadsheet className="hq-brand-text mb-4" />
+                        <p className="text-2xl font-bold" data-card-value>
+                            {total}
+                        </p>
                         <p className="hq-subtitle">
                             Customers matching the applied filters. IC numbers
                             are excluded.
@@ -110,7 +112,7 @@ export default function Reports({
                         )}
                     </Panel>
                     <Panel title="Lifecycle Summary">
-                        <ChartColumn className="mb-4 hq-brand-text" />
+                        <ChartColumn className="hq-brand-text mb-4" />
                         <div className="hq-summary">
                             {Object.entries(lifecycle).map(([key, label]) => (
                                 <div key={key}>
@@ -121,7 +123,7 @@ export default function Reports({
                         </div>
                     </Panel>
                     <Panel title="Report Scope">
-                        <ShieldCheck className="mb-4 hq-brand-text" />
+                        <ShieldCheck className="hq-brand-text mb-4" />
                         <p className="font-semibold">{workspace?.branch}</p>
                         <p className="hq-subtitle">
                             Authorised records in the selected branch only.

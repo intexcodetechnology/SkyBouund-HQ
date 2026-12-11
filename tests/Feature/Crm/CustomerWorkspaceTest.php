@@ -1,12 +1,18 @@
 <?php
 
 use App\Models\User;
+use App\Services\CustomerImport;
 use App\Services\Tenancy\TenantContext;
 use Database\Seeders\WorkspacePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Shuchkin\SimpleXLSX;
+use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\CustomerWorkbook;
+use Tests\Support\LegacyCustomerWorkbook;
 use Tests\Support\PaidWorkspace;
 
 uses(DatabaseMigrations::class);
@@ -53,6 +59,184 @@ it('creates an encrypted customer, installation and lead atomically', function (
     $response = $this->get('/customers')->assertOk();
     expect($response->getContent())->not->toContain('900101101234')->and(count($response->viewData('page')['props']['customers']['data']))->toBe(1);
     $this->assertDatabaseHas('audit_events', ['action' => 'customer.created', 'entity_id' => $stored->id]);
+});
+
+it('searches customer names and formatted phone strings without exposing other branches or raw IC', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    // Use the same number in foreign and sibling branches to exercise the grouped OR.
+    DB::table('customers')->whereIn('id', [$this->foreign, $this->sibling])->update(['phone' => $this->payload['phone']]);
+    foreach (['Example Customer', '+60123456789', '+60 (12) 345-6789', '0060123456789', '012-345 6789'] as $search) {
+        $this->get('/customers?'.http_build_query(['search' => $search]))->assertOk()->assertInertia(fn ($page) => $page
+            ->has('customers.data', 1)
+            ->where('customers.data.0.display_name', 'Example Customer')
+            ->where('customers.data.0.phone', '+60123456789')
+            ->where('customers.data.0.masked_ic', '••••••••1234')
+            ->missing('customers.data.0.ic'));
+    }
+    $this->get('/customers?search=0199988877')->assertOk()->assertInertia(fn ($page) => $page->has('customers.data', 0));
+    $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
+    $this->patch('/customers/'.$id, [...$this->payload, 'phone' => '+60198887766', 'version' => 1])->assertSessionHasNoErrors();
+    $this->get('/customers?search=019-888%207766')->assertOk()->assertInertia(fn ($page) => $page
+        ->has('customers.data', 1)->where('customers.data.0.phone', '+60198887766'));
+});
+
+it('creates customers with only mandatory fields and independently optional installation fields', function () {
+    foreach ([[], ['installed_on' => '2026-01-01'], ['expires_on' => '2027-01-01'], ['contract_months' => 12]] as $index => $optional) {
+        $name = 'Minimal customer '.$index;
+        $this->post('/customers', ['display_name' => $name, 'phone' => '+60123456789', 'lifecycle_status' => 'pending', 'action_status' => 'new', ...$optional])->assertSessionHasNoErrors();
+        $record = DB::table('customers')->where('display_name', $name)->first();
+        expect((bool) $record->do_not_call)->toBeFalse();
+        $this->assertDatabaseHas('leads', ['customer_id' => $record->id, 'action_status' => 'new']);
+        if ($optional) {
+            $this->assertDatabaseHas('customer_products', ['customer_id' => $record->id, 'legacy_product_name' => null, ...$optional]);
+        }
+    }
+});
+
+it('rejects missing mandatory fields and invalid optional values without exposing IC in old input', function () {
+    $minimal = ['display_name' => 'Required fields', 'phone' => '+60123456789', 'lifecycle_status' => 'pending', 'action_status' => 'new'];
+    foreach (array_keys($minimal) as $field) {
+        $data = $minimal;
+        unset($data[$field]);
+        $this->post('/customers', $data)->assertSessionHasErrors($field);
+    }
+    foreach (['0123456789', '+60 123456789', '+0123456789', '+60123', '6.01234E+11'] as $phone) {
+        $this->post('/customers', [...$minimal, 'phone' => $phone])->assertSessionHasErrors('phone');
+    }
+    $this->post('/customers', [...$minimal, 'ic' => 'sensitive-invalid-IC', 'installed_on' => '2027-01-01', 'expires_on' => '2026-01-01', 'contract_months' => 0, 'do_not_call' => 'yes'])->assertSessionHasErrors(['ic', 'expires_on', 'contract_months', 'do_not_call']);
+    expect(session()->getOldInput('ic'))->toBeNull();
+    expect(DB::table('customers')->where('display_name', 'Required fields')->exists())->toBeFalse();
+});
+
+it('imports Excel customers with status defaults encrypted IC and current branch ownership', function () {
+    $workbook = CustomerWorkbook::make([
+        CustomerImport::HEADERS,
+        ['Excel customer', '+60123456789', '', '', '900101101234', '', '', '', '', '2027-01-01', '', 'Yes', 'Private remark'],
+    ]);
+    $file = UploadedFile::fake()->createWithContent('customers.xlsx', $workbook);
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated();
+    $preview->assertJsonPath('summary.valid', 1)->assertJsonPath('summary.invalid', 0);
+    expect(DB::table('customers')->where('display_name', 'Excel customer')->exists())->toBeFalse();
+    expect($preview->getContent())->not->toContain('900101101234');
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
+    $record = DB::table('customers')->where('display_name', 'Excel customer')->first();
+    expect($record)->not->toBeNull();
+    expect($record->organisation_id)->toBe($this->org)->and($record->branch_id)->toBe($this->branch)->and($record->lifecycle_status)->toBe('pending')->and((bool) $record->do_not_call)->toBeTrue();
+    expect($record->ic)->not->toBe('900101101234');
+    $this->assertDatabaseHas('leads', ['customer_id' => $record->id, 'action_status' => 'new']);
+    $this->assertDatabaseHas('customer_products', ['customer_id' => $record->id, 'legacy_product_name' => null, 'expires_on' => '2027-01-01']);
+    expect($this->get('/customers')->getContent())->not->toContain('900101101234');
+});
+
+it('previews every import row and confirms only valid rows with a safe error report', function () {
+    $file = UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number,IC Number\nValid row,+60123456789,\nInvalid row,0199988877,PRIVATE-INVALID-IC\n");
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.invalid', 1)->assertJsonPath('summary.valid', 1);
+    $message = $this->get($preview->json('report_url'))->assertOk()->streamedContent();
+    expect($message)->toContain('3,invalid')->not->toContain('PRIVATE-INVALID-IC')->not->toContain('0199988877');
+    expect(DB::table('customers')->whereIn('display_name', ['Valid row', 'Invalid row'])->exists())->toBeFalse();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.failed', 1);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Valid row', 'lifecycle_status' => 'pending', 'do_not_call' => false]);
+    expect(DB::table('customers')->where('display_name', 'Invalid row')->exists())->toBeFalse();
+});
+
+it('rejects malformed workbooks and unauthorized imports without creating customers', function () {
+    $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('bad.xlsx', 'invalid')])->assertSessionHasErrors('file');
+    $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('bad.csv', "Customer Name,Phone Number,branch_id\nForeign,+60123456789,{$this->otherBranch}\n")])->assertSessionHasErrors('file');
+    setPermissionsTeamId($this->org);
+    $this->actor->syncRoles(['agent']);
+    setPermissionsTeamId(null);
+    $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number\nForbidden,+60123456789\n")])->assertForbidden();
+    $this->get('/customers/import-template')->assertForbidden();
+});
+
+it('requires explicit duplicate updates and preserves blank fields and suppression flags', function () {
+    $this->post('/customers', [...$this->payload, 'do_not_call' => true, 'address' => 'Keep this address', 'lifecycle_status' => 'active'])->assertSessionHasNoErrors();
+    $file = fn () => UploadedFile::fake()->createWithContent('duplicates.csv', "Name,Phone Number,Customer Address\nRenamed customer,+60123456789,\n");
+    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.duplicate', 1)->assertJsonPath('rows.0.can_update', true);
+    $raw = DB::table('customer_import_batches')->where('id', $preview->json('id'))->first();
+    expect($raw->payload)->not->toContain('Renamed customer')->not->toContain('+60123456789');
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.skipped', 1)->assertJsonPath('summary.updated', 0);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Example Customer', 'version' => 1]);
+    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $path = '/customers/import/'.$preview->json('id').'/confirm';
+    $this->postJson($path, ['updates' => [2]])->assertOk()->assertJsonPath('summary.updated', 1)->assertJsonPath('summary.imported', 0);
+    $this->postJson($path, ['updates' => [2]])->assertOk()->assertJsonPath('summary.updated', 1);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Renamed customer', 'address' => 'Keep this address', 'lifecycle_status' => 'active', 'do_not_call' => true, 'version' => 2]);
+    $this->assertDatabaseHas('leads', ['action_status' => 'follow_up', 'remark' => 'Follow up next week.']);
+    expect(DB::table('customer_import_batches')->where('id', $preview->json('id'))->value('payload'))->toBeNull();
+    $this->assertDatabaseHas('audit_events', ['action' => 'customer_import.completed', 'entity_id' => $preview->json('id')]);
+});
+
+it('skips file duplicates and blocks ambiguous or conflicting identity updates', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $file = UploadedFile::fake()->createWithContent('duplicates.csv', "Customer Name,Phone Number,IC Number\nConflicting IC,+60123456789,910101101234\nNew customer,+60193334444,\nRepeated row,+60193334444,\n");
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('summary.duplicate', 2)->assertJsonPath('rows.0.can_update', false)->assertJsonPath('rows.2.can_update', false);
+    $path = '/customers/import/'.$preview->json('id').'/confirm';
+    $this->postJson($path, ['updates' => [2]])->assertUnprocessable();
+    $this->postJson($path, ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.skipped', 2);
+    $this->postJson($path, ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
+    expect(DB::table('customers')->where('display_name', 'New customer')->count())->toBe(1);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Example Customer', 'version' => 1]);
+});
+
+it('rechecks changes after preview and binds previews and reports to their uploader and branch', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $file = UploadedFile::fake()->createWithContent('update.csv', "Customer Name,Phone Number\nStale overwrite,+60123456789\n");
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated();
+    $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
+    $this->patch('/customers/'.$id, [...$this->payload, 'version' => 1, 'display_name' => 'Changed after preview'])->assertSessionHasNoErrors();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => [2]])->assertOk()->assertJsonPath('summary.failed', 1)->assertJsonPath('summary.updated', 0);
+    $other = User::factory()->create();
+    DB::table('branch_memberships')->insert(['user_id' => $other->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
+    setPermissionsTeamId($this->org);
+    $other->assignRole('organization_admin');
+    setPermissionsTeamId(null);
+    $this->actingAs($other)->getJson($preview->json('report_url'))->assertNotFound();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertNotFound();
+    $this->actingAs($this->actor)->withSession(['active_branch_id' => $this->siblingBranch])->getJson($preview->json('report_url'))->assertForbidden();
+});
+
+it('provides a genuine text-formatted Excel template and reads legacy xls text identifiers', function () {
+    $template = $this->get('/customers/import-template')->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    $workbook = SimpleXLSX::parseData($template->getContent());
+    expect($workbook)->not->toBeFalse();
+    expect($workbook->rows()[0])->toBe(CustomerImport::HEADERS);
+    $xls = LegacyCustomerWorkbook::make([['Customer Name', 'Phone Number', 'IC Number', 'HP Code'], ['Legacy customer', '+60191112222', '010101101234', '000045']]);
+    $file = UploadedFile::fake()->createWithContent('legacy.xls', $xls);
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('rows.0.fields.legacy_hp_code', '000045')->assertJsonPath('rows.0.fields.ic', '••••••••1234');
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
+    $customer = DB::table('customers')->where('display_name', 'Legacy customer')->first();
+    expect(decrypt($customer->ic, false))->toBe('010101101234');
+    expect($customer->phone)->toBe('+60191112222')->and($customer->legacy_hp_code)->toBe('000045');
+});
+
+it('expires and cancels previews without saving customers and prunes staged personal data', function () {
+    $file = fn () => UploadedFile::fake()->createWithContent('new.csv', "Customer Name,Phone Number\nExpires safely,+60192223333\n");
+    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $this->deleteJson('/customers/import/'.$preview->json('id'))->assertNoContent();
+    $this->assertDatabaseHas('customer_import_batches', ['id' => $preview->json('id'), 'payload' => null, 'status' => 'cancelled']);
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertUnprocessable();
+    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    DB::table('customer_import_batches')->where('id', $preview->json('id'))->update(['expires_at' => now()->subMinute()]);
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertUnprocessable();
+    $this->artisan('customers:prune-imports')->assertSuccessful();
+    $this->assertDatabaseMissing('customer_import_batches', ['id' => $preview->json('id')]);
+    expect(DB::table('customers')->where('display_name', 'Expires safely')->exists())->toBeFalse();
+});
+
+it('enforces file and row limits and rechecks duplicate update permission at confirmation', function () {
+    $this->post('/customers/import', ['file' => UploadedFile::fake()->create('large.xlsx', 2049)], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('file');
+    $csv = "Customer Name,Phone Number\n".str_repeat("Too many,+60192223333\n", 501);
+    $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('too-many.csv', $csv)], ['Accept' => 'application/json'])->assertUnprocessable();
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $file = UploadedFile::fake()->createWithContent('update.csv', "Customer Name,Phone Number\nUnpermitted rename,+60123456789\n");
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('rows.0.can_update', true);
+    $permission = DB::table('permissions')->where('name', 'customers.update')->value('id');
+    $role = DB::table('roles')->where('organisation_id', $this->org)->where('name', 'organization_admin')->value('id');
+    DB::table('role_has_permissions')->where('role_id', $role)->where('permission_id', $permission)->delete();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => [2]])->assertForbidden();
+    $this->assertDatabaseHas('customers', ['display_name' => 'Example Customer', 'version' => 1]);
 });
 
 it('denies foreign and sibling branch IDs for reads, updates and archives', function () {

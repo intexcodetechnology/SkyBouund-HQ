@@ -105,7 +105,7 @@ export default function Landing() {
                     Skip to content
                 </a>
                 <div className="page">
-                    <div className="container">
+                    <div className="public-container container">
                         <main id="main-content">
                             <section className="hero" id="home">
                                 <div>
