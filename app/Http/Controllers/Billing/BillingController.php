@@ -35,7 +35,7 @@ final class BillingController extends Controller
         $offer = $r->session()->get('selected_offer', $registration ? ['plan_id' => $registration->plan_id, 'cycle' => $registration->cycle] : null);
         $plan = $offer ? Plan::whereKey($offer['plan_id'])->first() : null;
         if (! $plan) {
-            return redirect('/pricing');
+            return redirect('/plans');
         }
 
         return Inertia::render('billing/checkout', ['plan' => $plan, 'cycle' => $offer['cycle'], 'configurationReady' => app(BillingConfiguration::class)->ready() && app(BillingConfiguration::class)->available($plan, $offer['cycle']), 'configuration' => array_intersect_key(app(BillingConfiguration::class)->get(), array_flip(['tax_mode', 'tax_basis_points', 'tax_label', 'payment_instructions'])), 'registration' => $registration, 'organisations' => DB::connection('billing')->table('organisations')->whereIn('id', app(BillingAccess::class)->organisationIds($r->user()))->get()]);

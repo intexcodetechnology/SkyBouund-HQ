@@ -34,7 +34,7 @@ test('both login portals match references, retain authentication and fit every s
         await expect(
             page.getByRole('link', { name: 'Forgot password?' }),
         ).toHaveAttribute('href', /forgot-password$/);
-        await expect(page.locator('a[href="/pricing"]')).toHaveCount(
+        await expect(page.locator('a[href="/plans"]')).toHaveCount(
             admin ? 0 : 1,
         );
         if (!admin) {

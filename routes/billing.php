@@ -11,10 +11,13 @@ use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/pricing', [PublicController::class, 'pricing'])->name('pricing');
+Route::get('/features', [PublicController::class, 'features'])->name('features');
+Route::get('/plans', [PublicController::class, 'pricing'])->name('plans');
+Route::redirect('/pricing', '/plans', 301)->name('pricing');
 Route::get('/super-admin', [PlatformPortalController::class, 'overview'])->middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatformAdministrator::class]);
 Route::get('/access-restricted', fn () => Inertia::render('auth/access-restricted'))->middleware('auth');
 Route::post('/pricing/select', [PublicController::class, 'select'])->middleware('throttle:20,1');
+Route::post('/plans/select', [PublicController::class, 'select'])->middleware('throttle:20,1')->name('plans.select');
 Route::get('/legal/{policy}', [PublicController::class, 'legal'])->whereIn('policy', ['terms', 'privacy']);
 Route::middleware('guest')->group(function () {
     Route::get('/register', [PublicController::class, 'register'])->name('register');

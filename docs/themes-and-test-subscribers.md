@@ -41,6 +41,14 @@ The local migration is additive: `2026_12_10_000004_add_internal_test_entitlemen
 
 Use the existing isolated .env.e2e database configuration, then run php scripts/prepare-theme-browser-tests.php to prepare private browser-only credentials. This helper refuses databases without the _browser_testing suffix and uses --no-setup-links, so it cannot replace the local accounts' password setup file. Start the browser server in staging mode with --env=e2e --no-reload to preserve the isolated database variables; run npx playwright test tests/Browser/theme-reference.spec.ts. The fixtures are separate from the local development accounts.
 
+## Public navigation and dedicated pages
+
+PublicNavbar links to Home (`/`), Features (`/features`) and Plans (`/plans`), with User Login and Get Started actions on the right. Active styling follows the page path, including when viewing the comparison or FAQ section. The Features page shares the existing dark design, full-width containers and responsive navbar. Both login portals remain navbar-free.
+
+Plans reuses the existing configured offer, billing-cycle and registration selection logic. Comparison and FAQs live at `/plans#compare` and `/plans#faq`, with section links below the page introduction. Prices and limits come from configured plans; unavailable offers remain excluded. `/pricing` permanently redirects to `/plans` and browser anchors remain intact. Legacy POST `/pricing/select` remains compatible; new selections use POST `/plans/select` and the same session-backed selected offer.
+
+Public pages ignore authenticated theme preferences. Browser coverage in `public-navbar.spec.ts`, `public-pages.spec.ts`, `pricing-design.spec.ts` and `login-design.spec.ts` checks navigation, 320–2560px layouts, legacy anchors, fixed Dark appearance, configured prices and plan selection. `SubscriptionJourneyTest` covers route compatibility and session persistence through registration.
+
 ## Dedicated login layout
 
 Subscriber and Super Admin login pages use PortalLoginLayout with no PublicNavbar, sidebar, theme picker, footer navigation or cross-portal links. Both retain fixed Dark appearance, the approved transparent SB lockup, portal-specific introductions and the existing Fortify form. The layout fills 100dvh and the viewport width, uses 55/45 desktop columns and stacks below 900px; forms retain a readable 520px maximum width. Other public pages keep PublicNavbar, and authenticated dashboard layouts are unchanged by the login redesign. Tests cover 320–1920px widths, validation, password visibility, Remember Me cookies, portal role rejection and existing dashboard redirects.

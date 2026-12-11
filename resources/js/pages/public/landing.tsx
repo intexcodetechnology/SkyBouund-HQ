@@ -129,7 +129,7 @@ export default function Landing() {
                                     <div className="heroactions">
                                         <Link
                                             className="btn primary"
-                                            href="/pricing"
+                                            href="/plans"
                                         >
                                             Start with SkyBound HQ{' '}
                                             <ArrowRight aria-hidden="true" />
@@ -194,7 +194,7 @@ export default function Landing() {
                                         <div className="tiny">
                                             New here?{' '}
                                             <Link
-                                                href="/pricing"
+                                                href="/plans"
                                                 className="plans-link"
                                             >
                                                 View subscription plans
@@ -263,7 +263,7 @@ export default function Landing() {
                                         get started with SkyBound HQ.
                                     </p>
                                 </div>
-                                <Link className="btn primary" href="/pricing">
+                                <Link className="btn primary" href="/plans">
                                     Explore Subscription Plans{' '}
                                     <ArrowRight aria-hidden="true" />
                                 </Link>

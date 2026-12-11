@@ -32,7 +32,7 @@ test('reference landing page is responsive and routes visitors through the exist
         await page.goto('/');
     }
     await page.getByRole('link', { name: 'Start with SkyBound HQ' }).click();
-    await page.waitForURL('**/pricing');
+    await page.waitForURL('**/plans');
     await page.goto('/');
     await expect(
         page.getByRole('link', { name: 'Terms', exact: true }),

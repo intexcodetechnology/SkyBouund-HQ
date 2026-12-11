@@ -80,7 +80,7 @@ html:has(.public-navbar) {
 .public-navbar__login[aria-current] {
     color: var(--primary);
 }
-.public-navbar__link[aria-current]::after {
+.public-navbar__link::after {
     content: '';
     position: absolute;
     bottom: 2px;
@@ -89,6 +89,14 @@ html:has(.public-navbar) {
     height: 2px;
     border-radius: 2px;
     background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 180ms ease;
+}
+.public-navbar__link[aria-current]::after,
+.public-navbar__link:hover::after,
+.public-navbar__link:focus-visible::after {
+    transform: scaleX(1);
 }
 .public-navbar__actions {
     display: flex;
@@ -249,6 +257,9 @@ html:has(.public-navbar) {
     }
     .public-navbar * {
         transition: none !important;
+    }
+    .public-navbar__link::after {
+        transition: none;
     }
     .public-navbar__cta:hover {
         transform: none;

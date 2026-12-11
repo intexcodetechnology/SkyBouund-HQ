@@ -5,12 +5,21 @@
     --app-sidebar-item-height: 48px;
     --app-sidebar-padding: 22px;
     --app-sidebar-icon-size: 20px;
+    /* Shared in both themes: the only decorative marks are square grid lines. */
+    --sidebar-base: #0b2630;
+    --sidebar-teal: #07383c;
+    --sidebar-green: #156f4e;
+    --sidebar-cyan: #4ed5e5;
+    --sidebar-grid-size: 38px;
+    --sidebar-grid-line: rgb(130 210 205 / 1.8%);
 }
 .hq-shell {
     --sidebar-width: var(--app-sidebar-width);
     background: var(--page-background);
 }
 .hq-sidebar {
+    --navigation-active: #1f4c4f;
+    --navigation-ring: var(--sidebar-cyan);
     --header: var(--navigation-header);
     --sidebar: var(--navigation-background);
     --sidebar-active: var(--navigation-active);
@@ -39,11 +48,34 @@
     line-height: 20px;
     overflow: hidden;
     color: var(--navigation-text);
-    background: linear-gradient(
-        180deg,
-        var(--navigation-header),
-        var(--navigation-background)
-    );
+    background-color: var(--sidebar-base);
+    background-image:
+        linear-gradient(
+            var(--sidebar-grid-line) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            var(--sidebar-grid-line) 1px,
+            transparent 1px
+        ),
+        radial-gradient(
+            ellipse at 50% 100%,
+            color-mix(in srgb, var(--sidebar-green) 55%, transparent),
+            transparent 65%
+        ),
+        linear-gradient(
+            180deg,
+            var(--sidebar-base) 0%,
+            var(--sidebar-teal) 55%,
+            #104d45 100%
+        );
+    background-size:
+        var(--sidebar-grid-size) var(--sidebar-grid-size),
+        var(--sidebar-grid-size) var(--sidebar-grid-size),
+        100% 100%,
+        100% 100%;
+    background-position: 0 0;
     border-right: 1px solid var(--sidebar-border);
 }
 .hq-sidebar-top,

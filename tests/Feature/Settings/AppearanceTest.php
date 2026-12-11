@@ -21,7 +21,7 @@ class AppearanceTest extends TestCase
             'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->actingAs($user)->withCookie('appearance', 'light');
-        foreach (['/', '/pricing', '/legal/terms', '/legal/privacy', '/email/verify'] as $url) {
+        foreach (['/', '/features', '/plans', '/legal/terms', '/legal/privacy', '/email/verify'] as $url) {
             $response = $this->get($url);
             if ($response->isRedirect() || $response->status() === 503) {
                 continue;

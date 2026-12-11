@@ -6,34 +6,25 @@ import '../../css/public-navbar.css';
 
 const links = [
     { label: 'Home', href: '/' },
-    { label: 'Features', href: '/#features' },
-    { label: 'Pricing', href: '/pricing' },
-    { label: 'Compare Plans', href: '/pricing#compare' },
-    { label: 'FAQs', href: '/pricing#faq' },
+    { label: 'Features', href: '/features' },
+    { label: 'Plans', href: '/plans' },
 ];
 
 export default function PublicNavbar() {
     const { url } = usePage();
     const path = url.split(/[?#]/)[0];
-    const [hash, setHash] = useState(
-        typeof window === 'undefined' ? '' : window.location.hash,
-    );
     const [open, setOpen] = useState(false);
     const header = useRef<HTMLElement>(null);
     const toggle = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         setOpen(false);
-        const sync = () => setHash(window.location.hash);
-        sync();
         const frame = requestAnimationFrame(() => {
             const id = window.location.hash.slice(1);
             if (id)
                 document.getElementById(id)?.scrollIntoView({ block: 'start' });
         });
-        window.addEventListener('hashchange', sync);
         return () => {
             cancelAnimationFrame(frame);
-            window.removeEventListener('hashchange', sync);
         };
     }, [path]);
     useEffect(() => {
@@ -60,26 +51,14 @@ export default function PublicNavbar() {
             desktop.removeEventListener('change', resize);
         };
     }, [open]);
-    const current = (href: string) => {
-        const [target, section = ''] = href.split('#');
-        return path === target && hash === (section ? `#${section}` : '');
-    };
     const menuLinks = () =>
         links.map(({ label, href }) => {
             const props = {
                 className: 'public-navbar__link',
-                'aria-current': current(href)
-                    ? href.includes('#')
-                        ? ('location' as const)
-                        : ('page' as const)
-                    : undefined,
+                'aria-current': path === href ? ('page' as const) : undefined,
                 onClick: () => setOpen(false),
             };
-            return href.includes('#') ? (
-                <a key={href} href={href} {...props}>
-                    {label}
-                </a>
-            ) : (
+            return (
                 <Link key={href} href={href} {...props}>
                     {label}
                 </Link>
@@ -96,7 +75,7 @@ export default function PublicNavbar() {
                 User Login
             </Link>
             <Link
-                href="/pricing"
+                href="/plans"
                 className="public-navbar__cta"
                 onClick={() => setOpen(false)}
             >

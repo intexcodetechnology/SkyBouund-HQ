@@ -208,7 +208,7 @@ export default function Login({
                             <div className="separator">NEW TO SKYBOUND HQ?</div>
                             <div className="signup">
                                 No subscription yet?{' '}
-                                <Link href="/pricing">
+                                <Link href="/plans">
                                     Explore Subscription Plans →
                                 </Link>
                             </div>

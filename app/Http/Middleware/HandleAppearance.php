@@ -17,7 +17,7 @@ class HandleAppearance
     public function handle(Request $request, Closure $next): Response
     {
         // Public URLs retain their brand appearance even when a session is authenticated.
-        $public = ! $request->user() || $request->is('/', 'login', 'super-admin/login', 'register', 'pricing', 'pricing/*', 'legal/*', 'email/verify', 'email/verify/*', 'forgot-password', 'reset-password', 'reset-password/*');
+        $public = ! $request->user() || $request->is('/', 'features', 'plans', 'plans/*', 'login', 'super-admin/login', 'register', 'pricing', 'pricing/*', 'legal/*', 'email/verify', 'email/verify/*', 'forgot-password', 'reset-password', 'reset-password/*');
         $preference = $request->user()?->appearance;
         $context = [
             'scope' => $public ? 'public' : 'authenticated',

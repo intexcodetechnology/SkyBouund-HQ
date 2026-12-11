@@ -82,7 +82,7 @@ export default function Pricing({
     const select = (plan: Plan) => {
         setSelecting(plan.id);
         router.post(
-            '/pricing/select',
+            '/plans/select',
             { plan_id: plan.id, cycle },
             { onFinish: () => setSelecting(null) },
         );
@@ -146,6 +146,14 @@ export default function Pricing({
                                 </span>
                             </div>
                         </section>
+                        <nav
+                            className="plan-sections"
+                            aria-label="Plan sections"
+                        >
+                            <a href="#plans">Available plans</a>
+                            <a href="#compare">Compare Plans</a>
+                            <a href="#faq">FAQs</a>
+                        </nav>
                         <section id="plans" aria-label="Subscription plans">
                             <div className="pricing-grid">
                                 {plans.map((plan, index) => {
@@ -337,7 +345,7 @@ export default function Pricing({
                             aria-labelledby="compare-title"
                         >
                             <h2 className="section-title" id="compare-title">
-                                Built around the way you work.
+                                Compare Plans
                             </h2>
                             <p className="section-sub">
                                 Explore key platform capabilities. Actual
@@ -373,6 +381,32 @@ export default function Pricing({
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        {plans.length > 0 &&
+                                            (
+                                                ['monthly', 'yearly'] as const
+                                            ).map((billingCycle) => (
+                                                <tr key={billingCycle}>
+                                                    <th scope="row">
+                                                        {billingCycle ===
+                                                        'monthly'
+                                                            ? 'Monthly price (MYR)'
+                                                            : 'Yearly price (MYR)'}
+                                                    </th>
+                                                    {plans.map((plan) => (
+                                                        <td key={plan.id}>
+                                                            {plan[
+                                                                `${billingCycle}_amount`
+                                                            ]
+                                                                ? money(
+                                                                      plan[
+                                                                          `${billingCycle}_amount`
+                                                                      ]!,
+                                                                  )
+                                                                : 'Not offered'}
+                                                        </td>
+                                                    ))}
+                                                </tr>
+                                            ))}
                                         {Object.entries(features).map(
                                             ([key, label]) => (
                                                 <tr key={key}>

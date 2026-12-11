@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-const links = ['Home', 'Features', 'Pricing', 'Compare Plans', 'FAQs'];
+const links = ['Home', 'Features', 'Plans'];
 
-test('landing and pricing share identical desktop navigation, active links and working section routes', async ({
+test('Home Features and Plans share identical desktop navigation with dedicated routes and plan sections', async ({
     page,
 }) => {
     const errors: string[] = [];
@@ -32,26 +32,33 @@ test('landing and pricing share identical desktop navigation, active links and w
     await header.screenshot({
         path: 'design/previews/public-navbar-desktop.png',
     });
-    await nav.getByRole('link', { name: 'Pricing', exact: true }).click();
-    await page.waitForURL('**/pricing');
-    await expect(
-        nav.getByRole('link', { name: 'Pricing', exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
-    expect(await measure()).toEqual(landing);
-    await nav.getByRole('link', { name: 'Compare Plans', exact: true }).click();
-    await expect(page.locator('#compare')).toBeInViewport();
-    await expect(
-        nav.getByRole('link', { name: 'Compare Plans', exact: true }),
-    ).toHaveAttribute('aria-current', 'location');
-    expect((await header.boundingBox())?.y).toBe(0);
-    await nav.getByRole('link', { name: 'FAQs', exact: true }).click();
-    await expect(page.locator('#faq')).toBeInViewport();
     await nav.getByRole('link', { name: 'Features', exact: true }).click();
-    await page.waitForURL('**/#features');
-    await expect(page.locator('#features')).toBeInViewport();
+    await page.waitForURL('**/features');
+    await expect(page.locator('.features-grid article')).toHaveCount(6);
     await expect(
         nav.getByRole('link', { name: 'Features', exact: true }),
-    ).toHaveAttribute('aria-current', 'location');
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await measure()).toEqual(landing);
+    await nav.getByRole('link', { name: 'Plans', exact: true }).click();
+    await page.waitForURL('**/plans');
+    await expect(
+        nav.getByRole('link', { name: 'Plans', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await measure()).toEqual(landing);
+    const sections = page.getByRole('navigation', {
+        name: 'Plan sections',
+        exact: true,
+    });
+    await sections
+        .getByRole('link', { name: 'Compare Plans', exact: true })
+        .click();
+    await expect(page.locator('#compare')).toBeInViewport();
+    await expect(
+        nav.getByRole('link', { name: 'Plans', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect((await header.boundingBox())?.y).toBe(0);
+    await sections.getByRole('link', { name: 'FAQs', exact: true }).click();
+    await expect(page.locator('#faq')).toBeInViewport();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await page.waitForURL(/\/$/);
     await header.getByRole('link', { name: 'User Login', exact: true }).click();
@@ -62,7 +69,7 @@ test('landing and pricing share identical desktop navigation, active links and w
     await header
         .getByRole('link', { name: 'Get Started', exact: true })
         .click();
-    await page.waitForURL('**/pricing');
+    await page.waitForURL('**/plans');
     expect(errors).toEqual([]);
 });
 
@@ -113,8 +120,8 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
         await page
             .getByRole('button', { name: 'Open navigation', exact: true })
             .click();
-        await menu.getByRole('link', { name: 'Pricing', exact: true }).click();
-        await page.waitForURL('**/pricing');
+        await menu.getByRole('link', { name: 'Plans', exact: true }).click();
+        await page.waitForURL('**/plans');
         await expect(
             page.getByRole('button', { name: 'Open navigation', exact: true }),
         ).toHaveAttribute('aria-expanded', 'false');
