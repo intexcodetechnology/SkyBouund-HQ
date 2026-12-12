@@ -6,10 +6,14 @@ import {
     ContactRound,
     Headset,
     ListChecks,
-    ShieldCheck,
     UsersRound,
 } from 'lucide-react';
 import PublicNavbar from '@/components/public-navbar';
+import {
+    CardArt,
+    DialerDemo,
+    HowItWorks,
+} from '@/components/public/feature-visuals';
 import '../../../css/landing.css';
 import '../../../css/features.css';
 
@@ -17,63 +21,72 @@ const capabilities = [
     {
         Icon: Headset,
         title: 'Smart Calling / Auto Dialing',
+        featured: true,
         description:
-            'Prepare calling workflows with customer context, lead outcomes and follow-up history. Live telephony integration is in progress.',
+            'The core of SkyBound HQ. Load your customer list and the dialer calls through it for you, one customer after another, so your agents spend their time talking instead of dialing.',
         items: [
-            'Customer calling workspace',
-            'Lead outcomes and conversation context',
-            'Connected follow-up preparation',
+            'Automatic call queue that dials customers one by one',
+            'Unanswered calls skipped after 30 seconds',
+            'Customer profile, product and history shown the moment they answer',
+            'One-click outcome logging, then straight to the next call',
+            'WhatsApp follow-up from the same screen',
+            'Do Not Call customers kept out of the queue',
         ],
     },
     {
         Icon: ContactRound,
         title: 'Customer Database & CRM',
+        art: 'crm',
         description:
-            'Keep customer information organized, searchable and ready for your next conversation.',
+            'Your call list, organized and ready to dial. Import customers from Excel and keep every record up to date after each call.',
         items: [
-            'Excel customer import with validation',
-            'Customer lifecycle and lead tracking',
+            'Excel customer import with auto-correction',
+            'Customer lifecycle and lead outcome tracking',
             'Encrypted and masked IC details',
         ],
     },
     {
         Icon: ListChecks,
         title: 'Task Management',
+        art: 'tasks',
         description:
-            'Turn the next customer action into clear, assigned work that your team can follow through.',
+            'Never miss a callback. Turn every "call me later" into an assigned follow-up with a due date.',
         items: [
-            'Assigned follow-up tasks',
+            'Callback and follow-up tasks',
             'Due dates and task status',
-            'Customer-linked responsibilities',
+            'Linked to the customer and their last call',
         ],
     },
     {
         Icon: UsersRound,
         title: 'Agent Management',
+        art: 'agents',
         description:
-            'Understand who belongs to each branch and keep team responsibilities visible.',
+            'Organize your calling team by branch and give each agent the access they need, nothing more.',
         items: [
-            'Branch membership visibility',
+            'Agents grouped by branch',
             'Role-based access',
-            'A shared operational workspace',
+            'One shared calling workspace',
         ],
     },
     {
         Icon: ChartNoAxesCombined,
         title: 'Reports & Analytics',
+        art: 'reports',
         description:
-            'Review customer and lead activity, filter operational reports and export the data you need.',
+            'See how your calling is converting: lead outcomes, pipeline and customer activity in one place.',
         items: [
-            'Customer and lead summaries',
+            'Lead pipeline and outcome summaries',
             'Filters for focused reporting',
-            'Operational data exports',
+            'CSV exports',
         ],
     },
     {
         Icon: Building2,
         title: 'Headquarters & Branch Management',
+        art: 'branches',
         description:
-            'Keep work organized across headquarters and branches, with access scoped to each authorized workspace.',
+            'Run calling teams across headquarters and branches, with each team seeing only its own customers.',
         items: [
             'Organization and branch structure',
             'Branch-scoped customer records',
@@ -85,7 +98,7 @@ const capabilities = [
 export default function Features() {
     return (
         <>
-            <Head title="Features" />
+            <Head title="Auto-Dialing Features" />
             <PublicNavbar />
             <div className="sky-landing sky-features">
                 <div className="page">
@@ -97,19 +110,22 @@ export default function Features() {
                             >
                                 <div>
                                     <p className="features-eyebrow">
-                                        One connected workspace
+                                        Auto-dialing CRM
                                     </p>
                                     <h1 id="features-title">
-                                        Your customers.
+                                        Your call list.
                                         <br />
-                                        Your team.
+                                        Dialed for you.
                                         <br />
-                                        <span>A clearer way forward.</span>
+                                        <span>More time selling.</span>
                                     </h1>
                                     <p className="features-intro">
-                                        Bring customer information, calling
-                                        preparation, follow-ups and team
-                                        visibility together in SkyBound HQ.
+                                        SkyBound HQ dials your customers
+                                        automatically, shows who is on the line
+                                        and keeps every outcome, callback and
+                                        WhatsApp follow-up in one place, so your
+                                        agents only spend time on real
+                                        conversations.
                                     </p>
                                     <div className="features-actions">
                                         <Link
@@ -120,69 +136,31 @@ export default function Features() {
                                             <ArrowRight aria-hidden="true" />
                                         </Link>
                                         <a
-                                            href="#capabilities"
+                                            href="#demo"
                                             className="btn secondary"
                                         >
-                                            Explore Features
+                                            Try the Demo
                                         </a>
                                     </div>
                                 </div>
-                                <figure
-                                    className="features-workflow"
-                                    aria-label="Customer profiles connect to follow-up tasks, team responsibilities and reporting."
-                                >
-                                    <div className="features-workflow-heading">
-                                        <span>SkyBound HQ</span>
-                                        <ShieldCheck
-                                            size={20}
-                                            aria-hidden="true"
-                                        />
-                                    </div>
-                                    <h2>From information to action.</h2>
-                                    <div className="features-flow-nodes">
-                                        {[
-                                            {
-                                                Icon: ContactRound,
-                                                label: 'Customer profiles',
-                                            },
-                                            {
-                                                Icon: ListChecks,
-                                                label: 'Follow-up tasks',
-                                            },
-                                            {
-                                                Icon: UsersRound,
-                                                label: 'Your team',
-                                            },
-                                        ].map(({ Icon, label }) => (
-                                            <div
-                                                className="features-flow-node"
-                                                key={label}
-                                            >
-                                                <Icon
-                                                    size={26}
-                                                    aria-hidden="true"
-                                                />
-                                                <strong>{label}</strong>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    <div className="features-flow-insights">
-                                        <ChartNoAxesCombined aria-hidden="true" />
-                                        <div>
-                                            <strong>
-                                                Shared operational visibility
-                                            </strong>
-                                            <span>
-                                                Customer activity · Team
-                                                responsibilities · Next steps
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <figcaption>
-                                        A connected workflow, with access scoped
-                                        to your organization and branch.
-                                    </figcaption>
-                                </figure>
+                                <HowItWorks />
+                            </section>
+                            <section
+                                id="demo"
+                                className="fv-demo-section"
+                                aria-labelledby="demo-title"
+                            >
+                                <p className="features-eyebrow">
+                                    Try it yourself
+                                </p>
+                                <h2 id="demo-title">
+                                    See the dialer work through a call list.
+                                </h2>
+                                <p className="features-intro">
+                                    An interactive demo with sample customers.
+                                    No real calls are made.
+                                </p>
+                                <DialerDemo />
                             </section>
                             <section
                                 id="capabilities"
@@ -190,15 +168,16 @@ export default function Features() {
                                 aria-labelledby="capabilities-title"
                             >
                                 <p className="features-eyebrow">
-                                    Built around your daily work
+                                    Built around every call
                                 </p>
                                 <h2 id="capabilities-title">
-                                    The capabilities behind your command centre.
+                                    Everything your calling team needs.
                                 </h2>
                                 <p className="features-intro">
-                                    Explore the platform. Available feature
-                                    access and usage limits depend on your
-                                    configured subscription plan.
+                                    Auto-dialing at the centre, with your
+                                    customers, follow-ups, team and reports
+                                    around it. Available features and usage
+                                    limits depend on your subscription plan.
                                 </p>
                                 <div className="features-grid">
                                     {capabilities.map(
@@ -207,14 +186,22 @@ export default function Features() {
                                             title,
                                             description,
                                             items,
+                                            featured,
+                                            art,
                                         }) => (
                                             <article
-                                                className="features-card"
+                                                className={`features-card${featured ? ' features-card-featured' : ''}`}
                                                 key={title}
                                             >
                                                 <div className="features-icon">
                                                     <Icon aria-hidden="true" />
                                                 </div>
+                                                {featured && (
+                                                    <span className="features-core">
+                                                        Core feature
+                                                    </span>
+                                                )}
+                                                {art && <CardArt kind={art} />}
                                                 <h3>{title}</h3>
                                                 <p>{description}</p>
                                                 <ul>
@@ -232,13 +219,12 @@ export default function Features() {
                             <section className="cta">
                                 <div>
                                     <h2>
-                                        Find the right fit for your
-                                        organization.
+                                        Ready to put your call list on
+                                        autopilot?
                                     </h2>
                                     <p>
-                                        Review available plans, configured
-                                        features and limits before getting
-                                        started.
+                                        Pick a plan for your calling team and
+                                        start auto-dialing your customers.
                                     </p>
                                 </div>
                                 <Link href="/plans" className="btn primary">
