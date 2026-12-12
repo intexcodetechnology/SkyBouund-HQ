@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\CustomerImport;
+use App\Services\CustomerImportNormalizer;
 use App\Services\Tenancy\TenantContext;
 use Database\Seeders\WorkspacePermissionSeeder;
 use Illuminate\Database\QueryException;
@@ -129,14 +130,78 @@ it('imports Excel customers with status defaults encrypted IC and current branch
 });
 
 it('previews every import row and confirms only valid rows with a safe error report', function () {
-    $file = UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number,IC Number\nValid row,+60123456789,\nInvalid row,0199988877,PRIVATE-INVALID-IC\n");
+    $file = UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number,IC Number\nValid row,+60123456789,\nInvalid row,6.01999E+10,PRIVATE-INVALID-IC\n");
     $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.invalid', 1)->assertJsonPath('summary.valid', 1);
     $message = $this->get($preview->json('report_url'))->assertOk()->streamedContent();
-    expect($message)->toContain('3,invalid')->not->toContain('PRIVATE-INVALID-IC')->not->toContain('0199988877');
+    expect($message)->toContain('3,invalid')->not->toContain('PRIVATE-INVALID-IC')->not->toContain('6.01999E+10');
     expect(DB::table('customers')->whereIn('display_name', ['Valid row', 'Invalid row'])->exists())->toBeFalse();
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.failed', 1);
     $this->assertDatabaseHas('customers', ['display_name' => 'Valid row', 'lifecycle_status' => 'pending', 'do_not_call' => false]);
     expect(DB::table('customers')->where('display_name', 'Invalid row')->exists())->toBeFalse();
+});
+
+it('auto-corrects non-template headers, local phone numbers, status wording and day-first dates', function () {
+    $csv = "Nama,No Telefon,Status Pelanggan,Outcome,Remarks,Install Date,DNC\n"
+        ."Local number,012-345 6789,,callback,First,31/12/2025,Y\n"
+        ."Missing plus,60198887766,,follow-up,,,\n"
+        ."Excel lost zero,1123456789,,NO ANSWER,,,no\n"
+        ."Unknown wording,+60177776655,,maybe later,,,\n";
+    $file = UploadedFile::fake()->createWithContent('customers.csv', $csv);
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()
+        ->assertJsonPath('summary.valid', 3)->assertJsonPath('summary.invalid', 1)
+        ->assertJsonPath('rows.0.fields.phone', '+60123456789')->assertJsonPath('rows.0.fields.action_status', 'callback')->assertJsonPath('rows.0.fields.installed_on', '2025-12-31')->assertJsonPath('rows.0.fields.do_not_call', true)
+        ->assertJsonPath('rows.1.fields.phone', '+60198887766')->assertJsonPath('rows.1.fields.action_status', 'follow_up')
+        ->assertJsonPath('rows.2.fields.phone', '+601123456789')->assertJsonPath('rows.2.fields.action_status', 'no_answer');
+    expect($preview->json('rows.0.corrections'))->toContain('Phone number converted to international format.')
+        ->and($preview->json('rows.3.errors.0'))->toContain('No Answer, Call Back, Follow Up');
+    expect(collect($preview->json('mapping'))->pluck('field')->all())->toBe(['Customer Name', 'Phone Number', 'Ignored', 'Lead Outcome', 'Latest Lead Remark', 'Installation Date', 'Do Not Call']);
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 3)->assertJsonPath('summary.failed', 1);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Local number', 'phone' => '+60123456789', 'lifecycle_status' => 'pending', 'do_not_call' => true]);
+});
+
+it('imports the client sheet wording for lifecycle and lead outcome', function () {
+    $csv = "Customer Name,Phone Number,Customer Lifecycle,Lead Outcome,IC Number,HP Code / Source Reference\n"
+        ."NUR BINTI SALLEH,0133186091,Existing Customer,Callback,630227052542,HP334083\n"
+        ."KHAIRUL BIN OSMAN,01110497465,Expired,Interested,951026146572,HP123658\n"
+        ."FARID BIN OSMAN,0131311440,Expiring Soon,New Lead,830111058514,HP916838\n";
+    $preview = $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('customers.csv', $csv)], ['Accept' => 'application/json'])->assertCreated()
+        ->assertJsonPath('summary.valid', 3)
+        ->assertJsonPath('rows.0.fields.lifecycle_status', 'active')->assertJsonPath('rows.0.fields.phone', '+60133186091')
+        ->assertJsonPath('rows.1.fields.lifecycle_status', 'expired')->assertJsonPath('rows.1.fields.phone', '+601110497465')
+        ->assertJsonPath('rows.2.fields.lifecycle_status', 'expiring_soon')->assertJsonPath('rows.2.fields.action_status', 'new');
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 3);
+    $this->get('/customers?status=expiring_soon')->assertOk()->assertInertia(fn ($page) => $page->has('customers.data', 1)->where('customers.data.0.display_name', 'FARID BIN OSMAN'));
+});
+
+it('updates only the action status inline with version and tenant checks', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
+    $this->patch('/customers/'.$id.'/outcome', ['action_status' => 'interested', 'version' => 1])->assertSessionHasNoErrors()->assertRedirect();
+    $this->assertDatabaseHas('leads', ['customer_id' => $id, 'action_status' => 'interested', 'remark' => 'Follow up next week.']);
+    $this->assertDatabaseHas('customers', ['id' => $id, 'version' => 2, 'lifecycle_status' => 'pending']);
+    $this->assertDatabaseHas('audit_events', ['action' => 'customer.outcome_updated', 'entity_id' => $id]);
+    $this->patch('/customers/'.$id.'/outcome', ['action_status' => 'closed', 'version' => 1])->assertSessionHasErrors('version');
+    $this->patch('/customers/'.$id.'/outcome', ['action_status' => 'maybe', 'version' => 2])->assertSessionHasErrors('action_status');
+    $this->patch('/customers/'.$this->foreign.'/outcome', ['action_status' => 'closed', 'version' => 1])->assertNotFound();
+    $this->patch('/customers/'.$this->sibling.'/outcome', ['action_status' => 'closed', 'version' => 1])->assertNotFound();
+    $this->assertDatabaseMissing('leads', ['customer_id' => $this->foreign]);
+});
+
+it('counts the dashboard call queue from real callable branch customers only', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Blocked', 'phone' => '+60120000001', 'ic' => null, 'do_not_call' => true])->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Done', 'phone' => '+60120000002', 'ic' => null, 'action_status' => 'closed'])->assertSessionHasNoErrors();
+    $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('callQueue.ready', 1)->where('callQueue.connected', false)
+        ->where('outcomes.follow_up', 2)->where('outcomes.closed', 1));
+});
+
+it('leaves ambiguous phone numbers for the user to fix', function () {
+    $normalizer = app(CustomerImportNormalizer::class);
+    foreach (['6.01234E+11', '12345', 'call me', '+60 12-345 6789'] as $input) {
+        expect($normalizer->phone($input))->toBe($input === '+60 12-345 6789' ? '+60123456789' : $input);
+    }
+    expect($normalizer->date('31/02/2025'))->toBe('31/02/2025')->and($normalizer->vocabulary('Customer', 'lifecycle'))->toBeNull();
 });
 
 it('rejects malformed workbooks and unauthorized imports without creating customers', function () {

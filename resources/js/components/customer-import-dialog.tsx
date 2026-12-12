@@ -16,6 +16,7 @@ type PreviewRow = {
     fields: Record<string, string | number | boolean | null>;
     status: 'valid' | 'invalid' | 'duplicate';
     errors: string[];
+    corrections?: string[];
     can_update: boolean;
     existing_name: string | null;
 };
@@ -345,6 +346,20 @@ export default function CustomerImportDialog({
                                                                 index,
                                                             ) => (
                                                                 <p key={index}>
+                                                                    {message}
+                                                                </p>
+                                                            ),
+                                                        )}
+                                                        {row.corrections?.map(
+                                                            (
+                                                                message,
+                                                                index,
+                                                            ) => (
+                                                                <p
+                                                                    key={`c${index}`}
+                                                                    className="customer-import-correction"
+                                                                >
+                                                                    Auto-corrected:{' '}
                                                                     {message}
                                                                 </p>
                                                             ),

@@ -34,6 +34,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('customers/import/{batch}/confirm', [CustomerImportController::class, 'confirm'])->whereUuid('batch')->middleware('throttle:10,1');
         Route::get('customers/import/{batch}/errors', [CustomerImportController::class, 'errors'])->whereUuid('batch');
         Route::delete('customers/import/{batch}', [CustomerImportController::class, 'discard'])->whereUuid('batch');
+        Route::patch('customers/{customer}/outcome', [CustomerController::class, 'outcome'])->whereUuid('customer')->middleware('throttle:60,1')->name('customers.outcome');
         Route::patch('customers/{customer}', [CustomerController::class, 'update'])->whereUuid('customer')->name('customers.update');
         Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->whereUuid('customer')->name('customers.destroy');
         Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');

@@ -579,3 +579,156 @@
 }
 
 /* Shared SkyBound identity; transparent artwork supports both appearances. */
+
+/* Customer table — prototype layout: coloured lifecycle status, inline action status, quick actions. */
+.hq-customer-table td {
+    vertical-align: middle;
+}
+.hq-customer-table td small {
+    display: block;
+    margin-top: 2px;
+}
+.hq-status {
+    --status: #64748b;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--status) 75%, var(--foreground));
+    background: color-mix(in srgb, var(--status) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status) 35%, transparent);
+}
+.hq-status-active {
+    --status: #10b981;
+}
+.hq-status-installation {
+    --status: #3b82f6;
+}
+.hq-status-pending {
+    --status: #d4a017;
+}
+.hq-status-expiring_soon {
+    --status: #f97316;
+}
+.hq-status-expired {
+    --status: #ef4444;
+}
+.hq-inline-select {
+    min-width: 128px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 12px;
+    padding: 5px 8px;
+}
+.hq-inline-select:disabled {
+    opacity: 0.6;
+}
+.hq-quick-actions {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+.hq-quick-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: var(--brand-text);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background 0.15s;
+}
+.hq-quick-action:hover {
+    background: var(--accent);
+}
+.hq-quick-action:first-child svg {
+    color: #e11d48;
+}
+
+/* Dashboard: lead pipeline and call queue */
+.hq-dashboard-pipeline {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin: 24px 0;
+}
+@media (max-width: 900px) {
+    .hq-dashboard-pipeline {
+        grid-template-columns: 1fr;
+    }
+}
+.hq-pipeline-bar {
+    display: flex;
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--muted);
+}
+.hq-pipeline-bar span {
+    height: 100%;
+}
+.hq-pipeline-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+.hq-pipeline-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.hq-pipeline-legend i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+.hq-pipeline-legend b {
+    color: var(--foreground);
+}
+.hq-outcome-new {
+    background: #3b4566;
+}
+.hq-outcome-no_answer {
+    background: #94a3b8;
+}
+.hq-outcome-callback {
+    background: #f2b84b;
+}
+.hq-outcome-follow_up {
+    background: #d4901a;
+}
+.hq-outcome-interested {
+    background: #34c48b;
+}
+.hq-outcome-not_interested {
+    background: #f87171;
+}
+.hq-outcome-closed {
+    background: #166c45;
+}
+.hq-queue-state {
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f2b84b;
+    background: color-mix(in srgb, #f2b84b 15%, transparent);
+}
+.hq-queue-note {
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+.hq-queue-note b {
+    color: var(--foreground);
+}

@@ -24,11 +24,7 @@ final class CustomerImport
         Gate::authorize('create', Customer::class);
         Gate::authorize('viewAny', Customer::class);
         $source = app(CustomerSpreadsheetReader::class)->read($file);
-        $aliases = ['name' => 'display_name', 'customer' => 'display_name', 'phone_number' => 'phone', 'mobile_number' => 'phone', 'mobile' => 'phone', 'ic_no' => 'ic', 'ic_number' => 'ic', 'hp_code' => 'legacy_hp_code', 'source_reference' => 'legacy_hp_code', 'lifecycle' => 'lifecycle_status', 'lead_status' => 'action_status', 'product' => 'existing_product', 'model' => 'existing_product'];
-        foreach (self::FIELDS as $index => $field) {
-            $aliases[$this->key(self::HEADERS[$index])] = $field;
-            $aliases[$field] = $field;
-        }
+        $normalizer = app(CustomerImportNormalizer::class);
         $headers = [];
         $mapping = [];
         foreach (array_shift($source) ?? [] as $column => $name) {
@@ -36,7 +32,7 @@ final class CustomerImport
             if (in_array($key, ['organisation_id', 'organization_id', 'branch_id', 'user_id', 'id', 'version'], true)) {
                 $this->fail('Organization, branch and record identifiers cannot be imported.');
             }
-            $field = $aliases[$key] ?? null;
+            $field = $normalizer->field((string) $name);
             $headers[$column] = $field;
             $mapping[] = ['column' => mb_substr((string) $name, 0, 100), 'field' => $field ? self::HEADERS[array_search($field, self::FIELDS, true)] : 'Ignored'];
         }
@@ -58,19 +54,16 @@ final class CustomerImport
                 }
             }
             $provided = array_keys(array_filter($data, fn ($value) => $value !== null));
-            foreach (['lifecycle_status' => ['lifecycle', 'pending'], 'action_status' => ['outcomes', 'new']] as $field => [$vocabulary, $default]) {
-                $value = strtolower($data[$field] ?? $default);
-                $labels = array_map('strtolower', config('crm.'.$vocabulary));
-                $matched = array_search($value, $labels, true);
-                $data[$field] = is_string($matched) ? $matched : $value;
-            }
-            $data['do_not_call'] = match (strtolower($data['do_not_call'] ?? 'false')) {
-                '1', 'true', 'yes' => true,
-                '0', 'false', 'no' => false,
+            [$data, $corrections] = $normalizer->normalize($data);
+            $data['lifecycle_status'] ??= 'pending';
+            $data['action_status'] ??= 'new';
+            $data['do_not_call'] = match (strtolower(trim((string) ($data['do_not_call'] ?? 'false')))) {
+                '1', 'true', 'yes', 'y', 'ya' => true,
+                '0', 'false', 'no', 'n', 'tidak' => false,
                 default => $data['do_not_call'] ?? null,
             };
             $validator = $this->validator($data);
-            $row = ['row' => $index + 2, 'data' => $data, 'provided' => $provided, 'status' => 'valid', 'errors' => [], 'can_update' => false];
+            $row = ['row' => $index + 2, 'data' => $data, 'provided' => $provided, 'status' => 'valid', 'errors' => [], 'corrections' => $corrections, 'can_update' => false];
             if ($validator->fails()) {
                 $row['status'] = 'invalid';
                 $row['errors'] = $validator->errors()->all();
@@ -144,7 +137,7 @@ final class CustomerImport
             foreach ($payload['rows'] as $row) {
                 $fields = $row['data'];
                 $fields['ic'] = preg_match('/^[0-9]{12}$/D', $fields['ic'] ?? '') ? '••••••••'.substr($fields['ic'], -4) : (! empty($fields['ic']) ? 'Invalid IC (hidden)' : '—');
-                $result['rows'][] = ['row' => $row['row'], 'fields' => $fields, 'status' => $row['status'], 'errors' => $row['errors'], 'can_update' => $row['can_update'], 'existing_name' => $row['existing_name'] ?? null];
+                $result['rows'][] = ['row' => $row['row'], 'fields' => $fields, 'status' => $row['status'], 'errors' => $row['errors'], 'corrections' => $row['corrections'] ?? [], 'can_update' => $row['can_update'], 'existing_name' => $row['existing_name'] ?? null];
             }
         }
 

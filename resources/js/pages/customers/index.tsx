@@ -1,7 +1,16 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import CustomerImportDialog from '@/components/customer-import-dialog';
-import { Plus, Search, Pencil, Archive, Headset, Upload } from 'lucide-react';
+import {
+    Plus,
+    Search,
+    Pencil,
+    Archive,
+    Upload,
+    Phone,
+    MessageCircle,
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -58,6 +67,21 @@ const defaults = {
     contract_months: '',
     version: 1,
 };
+/** "2021-01-15" → "Jan 2021", matching the prototype's Installation column. */
+function monthYear(date: string | null | undefined): string {
+    if (!date) {
+        return '—';
+    }
+    const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+
+    return Number.isNaN(parsed.getTime())
+        ? date
+        : parsed.toLocaleDateString('en-GB', {
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'UTC',
+          });
+}
 type Props = {
     customers: Paginated<Customer>;
     filters: { search?: string; status?: string };
@@ -78,7 +102,25 @@ export default function Customers({
     const [archiveError, setArchiveError] = useState('');
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
+    const [savingOutcome, setSavingOutcome] = useState<string | null>(null);
     const form = useForm(defaults);
+    function changeOutcome(customer: Customer, actionStatus: string) {
+        setSavingOutcome(customer.id);
+        router.patch(
+            `/customers/${customer.id}/outcome`,
+            { action_status: actionStatus, version: customer.version },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onError: (errors) =>
+                    toast.error(
+                        Object.values(errors)[0] ??
+                            'Action status could not be saved.',
+                    ),
+                onFinish: () => setSavingOutcome(null),
+            },
+        );
+    }
     function edit(customer: Customer | null) {
         setEditing(customer);
         form.clearErrors();
@@ -180,20 +222,19 @@ export default function Customers({
                     aria-label="Customer database table"
                     tabIndex={0}
                 >
-                    <table className="hq-table">
+                    <table className="hq-table hq-customer-table">
                         <thead>
                             <tr>
                                 {[
                                     'HP Code',
-                                    'Customer',
-                                    'Phone Number',
-                                    'IC Number',
-                                    'Existing Product',
+                                    'Customer Name',
+                                    'Customer IC',
+                                    'Product Name',
                                     'Address',
-                                    'Lifecycle',
+                                    'Status',
                                     'Installation',
-                                    'Lead Outcome',
-                                    'Actions',
+                                    'Action Status',
+                                    'Quick Actions',
                                 ].map((label) => (
                                     <th key={label} scope="col">
                                         {label}
@@ -202,100 +243,138 @@ export default function Customers({
                             </tr>
                         </thead>
                         <tbody>
-                            {customers.data.map((customer) => (
-                                <tr key={customer.id}>
-                                    <td>{customer.legacy_hp_code || '—'}</td>
-                                    <td>
-                                        <span className="hq-name">
-                                            {customer.display_name}
-                                        </span>
-                                        {customer.do_not_call && (
-                                            <div className="mt-2">
-                                                <span className="hq-badge hq-badge-danger">
-                                                    Do Not Call
-                                                </span>
-                                            </div>
-                                        )}
-                                    </td>
-                                    <td className="whitespace-nowrap tabular-nums">
-                                        {customer.phone}
-                                    </td>
-                                    <td className="whitespace-nowrap">
-                                        {customer.masked_ic}
-                                    </td>
-                                    <td>
-                                        {customer.installations[0]
-                                            ?.legacy_product_name || '—'}
-                                    </td>
-                                    <td className="max-w-60 min-w-40">
-                                        {customer.address || '—'}
-                                    </td>
-                                    <td>
-                                        <span className="hq-badge">
-                                            {lifecycle[
-                                                customer.lifecycle_status
-                                            ] ?? customer.lifecycle_status}
-                                        </span>
-                                    </td>
-                                    <td className="whitespace-nowrap">
-                                        {customer.installations[0]
-                                            ?.installed_on || '—'}
-                                    </td>
-                                    <td>
-                                        {outcomes[
-                                            customer.leads[0]?.action_status
-                                        ] ?? 'New'}
-                                    </td>
-                                    <td>
-                                        <div className="hq-actions">
-                                            {can(
-                                                'customers.update',
-                                                workspace,
-                                            ) && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    aria-label={`Edit ${customer.display_name}`}
-                                                    onClick={() =>
-                                                        edit(customer)
+                            {customers.data.map((customer) => {
+                                const installation = customer.installations[0];
+                                const outcome =
+                                    customer.leads[0]?.action_status ?? 'new';
+                                const canUpdate = can(
+                                    'customers.update',
+                                    workspace,
+                                );
+
+                                return (
+                                    <tr key={customer.id}>
+                                        <td className="font-mono whitespace-nowrap">
+                                            {customer.legacy_hp_code || '—'}
+                                        </td>
+                                        <td>
+                                            <span className="hq-name">
+                                                {customer.display_name}
+                                            </span>
+                                            <small className="hq-muted whitespace-nowrap tabular-nums">
+                                                {customer.phone}
+                                            </small>
+                                            {customer.do_not_call && (
+                                                <div className="mt-2">
+                                                    <span className="hq-badge hq-badge-danger">
+                                                        Do Not Call
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </td>
+                                        <td className="whitespace-nowrap">
+                                            {customer.masked_ic}
+                                        </td>
+                                        <td>
+                                            {installation?.legacy_product_name ||
+                                                '—'}
+                                        </td>
+                                        <td className="max-w-60 min-w-40">
+                                            {customer.address || '—'}
+                                        </td>
+                                        <td>
+                                            <span
+                                                className={`hq-status hq-status-${customer.lifecycle_status}`}
+                                            >
+                                                {lifecycle[
+                                                    customer.lifecycle_status
+                                                ] ?? customer.lifecycle_status}
+                                            </span>
+                                        </td>
+                                        <td className="whitespace-nowrap">
+                                            {monthYear(
+                                                installation?.installed_on,
+                                            )}
+                                        </td>
+                                        <td>
+                                            {canUpdate ? (
+                                                <select
+                                                    className="hq-inline-select"
+                                                    aria-label={`Action status for ${customer.display_name}`}
+                                                    value={outcome}
+                                                    disabled={
+                                                        savingOutcome ===
+                                                        customer.id
+                                                    }
+                                                    onChange={(e) =>
+                                                        changeOutcome(
+                                                            customer,
+                                                            e.target.value,
+                                                        )
                                                     }
                                                 >
-                                                    <Pencil size={13} />
-                                                    Edit
-                                                </Button>
+                                                    {Object.entries(
+                                                        outcomes,
+                                                    ).map(([key, label]) => (
+                                                        <option
+                                                            key={key}
+                                                            value={key}
+                                                        >
+                                                            {label}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                (outcomes[outcome] ?? 'New')
                                             )}
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                asChild
-                                            >
-                                                <Link
-                                                    href={`/auto-dialing?customer=${customer.id}`}
-                                                >
-                                                    <Headset size={13} />
-                                                    Profile
-                                                </Link>
-                                            </Button>
-                                            {can(
-                                                'customers.archive',
-                                                workspace,
-                                            ) && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    aria-label={`Archive ${customer.display_name}`}
-                                                    onClick={() => {
-                                                        setArchive(customer);
-                                                        setArchiveError('');
-                                                    }}
-                                                >
-                                                    <Archive size={14} />
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
+                                        </td>
+                                        <td>
+                                            <div className="hq-actions hq-quick-actions">
+                                                {customer.do_not_call ? (
+                                                    <span className="hq-muted text-xs">
+                                                        Calls &amp; messages
+                                                        blocked
+                                                    </span>
+                                                ) : (
+                                                    <>
+                                                        <a
+                                                            className="hq-quick-action"
+                                                            href={`tel:${customer.phone}`}
+                                                        >
+                                                            <Phone size={13} />
+                                                            Call now
+                                                        </a>
+                                                        <a
+                                                            className="hq-quick-action"
+                                                            href={`https://wa.me/${customer.phone.replace(/\D/g, '')}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                        >
+                                                            <MessageCircle
+                                                                size={13}
+                                                            />
+                                                            WhatsApp
+                                                        </a>
+                                                    </>
+                                                )}
+                                                {canUpdate && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        title="Edit"
+                                                        aria-label={`Edit ${customer.display_name}`}
+                                                        onClick={() =>
+                                                            edit(customer)
+                                                        }
+                                                    >
+                                                        <Pencil size={13} />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
                         </tbody>
                     </table>
                 </div>
@@ -634,6 +713,33 @@ export default function Customers({
                             establish consent or permission to call.
                         </p>
                         <div className="hq-form-footer">
+                            {editing && can('customers.archive', workspace) && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="mr-auto"
+                                    disabled={form.processing}
+                                    onClick={() => {
+                                        setArchive(editing);
+                                        setArchiveError('');
+                                        setOpen(false);
+                                        // The confirmation sits below the table; bring it into view.
+                                        setTimeout(() =>
+                                            document
+                                                .querySelector(
+                                                    '.hq-modal-confirm',
+                                                )
+                                                ?.scrollIntoView({
+                                                    behavior: 'smooth',
+                                                    block: 'center',
+                                                }),
+                                        );
+                                    }}
+                                >
+                                    <Archive size={14} />
+                                    Archive customer
+                                </Button>
+                            )}
                             <Button
                                 type="button"
                                 variant="outline"

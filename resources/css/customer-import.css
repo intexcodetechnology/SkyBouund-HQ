@@ -73,3 +73,8 @@
     padding: 12px 0;
     font-size: 12px;
 }
+
+.customer-import-correction {
+    color: var(--text-secondary);
+    font-size: 0.85em;
+}

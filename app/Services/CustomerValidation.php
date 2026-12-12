@@ -39,7 +39,12 @@ final class CustomerValidation
 
     public static function messages(): array
     {
-        return ['phone.regex' => 'Use international format, for example +60123456789.', 'ic.regex' => 'Use 12 digits for a Malaysian IC, or leave it blank.'];
+        return [
+            'phone.regex' => 'Use international format, for example +60123456789.',
+            'ic.regex' => 'Use 12 digits for a Malaysian IC, or leave it blank.',
+            'lifecycle_status.in' => 'The customer lifecycle must be one of: '.implode(', ', config('crm.lifecycle')).'.',
+            'action_status.in' => 'The lead outcome must be one of: '.implode(', ', config('crm.outcomes')).'.',
+        ];
     }
 
     public static function attributes(): array
