@@ -35,7 +35,7 @@ export default function SystemSettings({
                     </div>
                     <div>
                         <span>WhatsApp handoff</span>
-                        <b>Pending integration</b>
+                        <b>Branch template + click-to-chat</b>
                     </div>
                     <div>
                         <span>Automated reminders</span>

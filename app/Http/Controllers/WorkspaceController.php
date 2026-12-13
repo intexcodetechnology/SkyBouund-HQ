@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\ProductModel;
 use App\Models\Task;
+use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -76,7 +77,7 @@ class WorkspaceController extends Controller
             app(AuditLog::class)->record($request->user()->id, 'customer.viewed', 'customer', $selected->id);
         }
 
-        return Inertia::render('auto-dialing/index', ['customers' => Customer::select('id', 'display_name', 'phone', 'do_not_call')->orderBy('display_name')->limit(100)->get(), 'selected' => $selected, 'products' => ProductModel::with('category')->where('is_active', true)->limit(100)->get()]);
+        return Inertia::render('auto-dialing/index', ['customers' => Customer::select('id', 'display_name', 'phone', 'do_not_call')->orderBy('display_name')->limit(100)->get(), 'selected' => $selected, 'products' => ProductModel::with('category')->where('is_active', true)->limit(100)->get(), 'whatsapp' => WhatsAppTemplate::payloadFor($request->user())]);
     }
 
     public function settings(Request $request): Response

@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
+import { SystemPopup } from '@/components/system-popup';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
@@ -21,7 +22,13 @@ void createInertiaApp({
             case name === 'auth/login':
                 return AppearanceLayout;
             case name.startsWith('auth/'):
-                if (['auth/forgot-password', 'auth/reset-password', 'auth/verify-email'].includes(name)) {
+                if (
+                    [
+                        'auth/forgot-password',
+                        'auth/reset-password',
+                        'auth/verify-email',
+                    ].includes(name)
+                ) {
                     return [AppearanceLayout, RecoveryLayout];
                 }
                 return [AppearanceLayout, AuthLayout];
@@ -39,6 +46,7 @@ void createInertiaApp({
             <TooltipProvider delayDuration={0}>
                 {app}
                 <Toaster />
+                <SystemPopup />
             </TooltipProvider>
         );
     },

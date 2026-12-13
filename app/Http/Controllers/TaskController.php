@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SaveTaskRequest;
 use App\Models\Customer;
 use App\Models\Lead;
+use App\Models\ProductCategory;
 use App\Models\Task;
+use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +31,11 @@ class TaskController extends Controller
 
         app(AuditLog::class)->record($request->user()->id, 'task.list_viewed', 'task', metadata: ['count' => $tasks->count()]);
 
-        return Inertia::render('tasks/index', ['tasks' => $tasks, 'leads' => $choices, 'agents' => $agents, 'statuses' => config('crm.task_statuses')]);
+        return Inertia::render('tasks/index', [
+            'tasks' => $tasks, 'leads' => $choices, 'agents' => $agents, 'statuses' => config('crm.task_statuses'),
+            'categories' => $request->user()->can('products.manage') ? ProductCategory::orderBy('name')->pluck('name') : [],
+            'whatsapp' => WhatsAppTemplate::payloadFor($request->user()),
+        ]);
     }
 
     public function store(SaveTaskRequest $request): RedirectResponse
@@ -49,7 +55,7 @@ class TaskController extends Controller
             $task = Task::create($data);
             app(AuditLog::class)->record($request->user()->id, 'task.created', 'task', $task->id);
 
-            return back()->with('success', 'Follow-up task created.');
+            return back()->with(['success' => 'Follow-up task created and assigned.', 'flash_title' => 'Task assigned']);
         });
     }
 

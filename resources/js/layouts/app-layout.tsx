@@ -9,6 +9,10 @@ import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
 import '../../css/workspace.css';
 import '../../css/sidebar.css';
+// Workspace pages reached from other screens rather than the sidebar.
+const pageTitles: Record<string, string> = {
+    '/products': 'Product Catalog',
+};
 export default function AppLayout({
     children,
 }: {
@@ -113,6 +117,7 @@ export default function AppLayout({
                     <div className="hq-header-title">
                         <h2>
                             {current?.title ??
+                                pageTitles[path] ??
                                 (isPlatform
                                     ? 'Owner Account Settings'
                                     : 'Account Settings')}
@@ -136,11 +141,6 @@ export default function AppLayout({
                     )}
                 </header>
                 <div className="hq-content">
-                    {flash?.success && (
-                        <div className="hq-notice" role="status">
-                            {flash.success}
-                        </div>
-                    )}
                     {flash?.notice && (
                         <div className="hq-notice" role="status">
                             {flash.notice}

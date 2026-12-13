@@ -53,14 +53,14 @@ class CustomerController extends Controller
     {
         app(CustomerService::class)->save(null, $request->validated(), $request->user()->id);
 
-        return to_route('customers.index')->with('success', 'Customer created.');
+        return to_route('customers.index')->with(['success' => 'The customer profile was created.', 'flash_title' => 'Customer created']);
     }
 
     public function update(SaveCustomerRequest $request, string $customer): RedirectResponse
     {
         app(CustomerService::class)->save($customer, $request->validated(), $request->user()->id);
 
-        return to_route('customers.index')->with('success', 'Customer saved.');
+        return to_route('customers.index')->with(['success' => 'The customer profile was updated.', 'flash_title' => 'Customer saved']);
     }
 
     /** Inline "Action Status" change from the customer table: updates only the current lead outcome. */
@@ -107,7 +107,7 @@ class CustomerController extends Controller
             $record->delete();
             app(AuditLog::class)->record($request->user()->id, 'customer.archived', 'customer', $record->id);
 
-            return back()->with('success', 'Customer archived. Historical records retained.');
+            return back()->with(['success' => 'Customer archived. Historical records retained.', 'flash_title' => 'Customer archived']);
         });
     }
 }

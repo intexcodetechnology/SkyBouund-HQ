@@ -21,6 +21,11 @@ import {
     useWorkspace,
     type Paginated,
 } from '@/components/workspace';
+import {
+    ProductQuickAdd,
+    WhatsAppTemplateCard,
+    type WhatsAppTemplate,
+} from '@/components/task-tools';
 export type TaskRecord = {
     id: string;
     title: string;
@@ -36,11 +41,15 @@ export default function Tasks({
     leads,
     agents,
     statuses,
+    categories,
+    whatsapp,
 }: {
     tasks: Paginated<TaskRecord>;
     leads: { id: string; name: string }[];
     agents: { id: number; name: string }[];
     statuses: Record<string, string>;
+    categories: string[];
+    whatsapp: WhatsAppTemplate;
 }) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
@@ -173,6 +182,16 @@ export default function Tasks({
                     delivery is not connected yet.
                 </p>
             </Panel>
+            <div
+                className={
+                    can('products.manage', workspace) ? 'hq-two-col' : 'grid'
+                }
+            >
+                {can('products.manage', workspace) && (
+                    <ProductQuickAdd categories={categories} />
+                )}
+                <WhatsAppTemplateCard template={whatsapp} members={agents} />
+            </div>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="hq-dialog">
                     <DialogHeader>

@@ -1,14 +1,22 @@
 import { Head, Link } from '@inertiajs/react';
-import { Headset, ContactRound, Package, ShieldAlert } from 'lucide-react';
+import {
+    Headset,
+    ContactRound,
+    Package,
+    ShieldAlert,
+    MessageCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Panel, Empty } from '@/components/workspace';
 import type { Customer } from '@/pages/customers';
+import type { WhatsAppTemplate } from '@/components/task-tools';
 import type { Product } from '@/pages/products';
 export default function AutoDialing({
     customers,
     selected,
     products,
+    whatsapp,
 }: {
     customers: Pick<
         Customer,
@@ -16,10 +24,23 @@ export default function AutoDialing({
     >[];
     selected: Customer | null;
     products: Product[];
+    whatsapp: WhatsAppTemplate;
 }) {
     const [model, setModel] = useState('');
     const [copied, setCopied] = useState('');
     const product = products.find((p) => p.id === model);
+    const message = product
+        ? `${whatsapp.body}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
+        : whatsapp.body;
+    const waPhone = selected?.phone.replace(/\D/g, '');
+    async function copyMessage() {
+        try {
+            await navigator.clipboard.writeText(message);
+            setCopied('WhatsApp message copied.');
+        } catch {
+            setCopied('Clipboard access failed. Select and copy the message.');
+        }
+    }
     async function copyProduct() {
         if (!product) return;
         try {
@@ -208,13 +229,56 @@ export default function AutoDialing({
                                 : 'No active products in the catalog.'}
                         </Empty>
                     )}
-                    <div className="hq-notice mt-6">
-                        <strong>WhatsApp workflow pending</strong>
-                        <p>
-                            Customer-specific templates, permission-controlled
-                            editing and audited message handoff will be
-                            connected in the messaging phase.
-                        </p>
+                    <div className="hq-wa-access mt-6">
+                        <div className="hq-wa-access-head mb-3">
+                            <strong>
+                                <MessageCircle size={14} /> WhatsApp follow-up
+                            </strong>
+                            <Link
+                                href="/tasks"
+                                className="hq-muted text-[11px] underline-offset-2 hover:underline"
+                            >
+                                {whatsapp.can_edit
+                                    ? 'Edit template'
+                                    : 'View template'}
+                            </Link>
+                        </div>
+                        <div className="hq-wa-bubble">{message}</div>
+                        <div className="mt-4 grid gap-2">
+                            <Button
+                                variant="outline"
+                                className="w-full"
+                                onClick={copyMessage}
+                            >
+                                Copy WhatsApp Message
+                            </Button>
+                            {copied && !product && (
+                                <p role="status" className="hq-subtitle">
+                                    {copied}
+                                </p>
+                            )}
+                            {selected && waPhone && !selected.do_not_call ? (
+                                <Button
+                                    asChild
+                                    className="hq-gold-button w-full"
+                                >
+                                    <a
+                                        href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Open WhatsApp for{' '}
+                                        {selected.display_name}
+                                    </a>
+                                </Button>
+                            ) : (
+                                <p className="hq-subtitle">
+                                    {selected?.do_not_call
+                                        ? 'This customer is marked Do Not Call.'
+                                        : 'Select a customer to open WhatsApp with this message.'}
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </Panel>
             </div>

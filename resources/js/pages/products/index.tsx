@@ -1,6 +1,17 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Plus, Package, Pencil } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
+import {
+    Plus,
+    Pencil,
+    Trash2,
+    Search,
+    LayoutGrid,
+    List as ListIcon,
+    Rows3,
+    ChevronDown,
+    Check,
+    SlidersHorizontal,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,6 +24,13 @@ import {
     DialogDescription,
 } from '@/components/ui/dialog';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     Panel,
     PageHeading,
     Field,
@@ -22,6 +40,11 @@ import {
     useWorkspace,
     type Paginated,
 } from '@/components/workspace';
+import {
+    ProductCategoryPicker,
+    categoryOptions,
+} from '@/components/product-category-picker';
+import { CategoryIcon, StatusBadge } from '@/components/product-visuals';
 export type Product = {
     id: string;
     name: string;
@@ -33,6 +56,41 @@ export type Product = {
     is_active: boolean;
     version: number;
 };
+type Filters = {
+    search: string;
+    category: string;
+    status: string;
+    sort: string;
+};
+type Layout = 'tiles' | 'list' | 'details';
+const LAYOUTS: {
+    value: Layout;
+    label: string;
+    hint: string;
+    icon: typeof LayoutGrid;
+}[] = [
+    {
+        value: 'tiles',
+        label: 'Tiles',
+        hint: 'Cards with description',
+        icon: LayoutGrid,
+    },
+    { value: 'list', label: 'List', hint: 'Compact rows', icon: ListIcon },
+    {
+        value: 'details',
+        label: 'Details',
+        hint: 'Table with every field',
+        icon: Rows3,
+    },
+];
+const SORTS: Record<string, string> = {
+    newest: 'Newest first',
+    oldest: 'Oldest first',
+    name: 'Name (A–Z)',
+    price_asc: 'Price: low to high',
+    price_desc: 'Price: high to low',
+};
+const LAYOUT_KEY = 'skybound.catalog-layout';
 const defaults = {
     name: '',
     model_code: '',
@@ -42,15 +100,69 @@ const defaults = {
     is_active: true,
     version: 1,
 };
+function price(product: Product) {
+    return `${product.currency} ${Number(product.monthly_price).toFixed(2)}`;
+}
 export default function Products({
     products,
+    categories,
+    filters,
 }: {
     products: Paginated<Product>;
+    categories: string[];
+    filters: Filters;
 }) {
     const { workspace } = useWorkspace();
+    const manage = can('products.manage', workspace);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
+    const [removing, setRemoving] = useState<Product | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [search, setSearch] = useState(filters.search);
+    const [layout, setLayout] = useState<Layout>(() => {
+        const saved =
+            typeof window !== 'undefined'
+                ? window.localStorage.getItem(LAYOUT_KEY)
+                : null;
+        return saved === 'list' || saved === 'details' ? saved : 'tiles';
+    });
     const form = useForm(defaults);
+    const first = useRef(true);
+
+    function applyFilters(next: Partial<Filters>) {
+        const merged = { ...filters, search, ...next };
+        const query = Object.fromEntries(
+            Object.entries(merged).filter(
+                ([key, value]) =>
+                    value !== '' && !(key === 'sort' && value === 'newest'),
+            ),
+        );
+        router.get('/products', query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    }
+    // Search as the user types, without a request per keystroke.
+    useEffect(() => {
+        if (first.current) {
+            first.current = false;
+            return;
+        }
+        const timer = setTimeout(() => applyFilters({ search }), 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+    function chooseLayout(next: Layout) {
+        setLayout(next);
+        window.localStorage.setItem(LAYOUT_KEY, next);
+    }
+    const filtered =
+        filters.search !== '' ||
+        filters.category !== '' ||
+        filters.status !== '';
+
     function edit(product?: Product) {
         setEditing(product?.id ?? null);
         form.clearErrors();
@@ -76,6 +188,53 @@ export default function Products({
             ? form.patch(`/products/${editing}`, options)
             : form.post('/products', options);
     }
+    function confirmDelete() {
+        if (!removing) return;
+        setDeleting(true);
+        setRemoveError('');
+        router.delete(`/products/${removing.id}`, {
+            data: { version: removing.version },
+            preserveScroll: true,
+            onSuccess: () => setRemoving(null),
+            onError: (errors) =>
+                setRemoveError(
+                    Object.values(errors)[0] ??
+                        'The product could not be deleted.',
+                ),
+            onFinish: () => setDeleting(false),
+        });
+    }
+    function actions(product: Product, compact = false) {
+        if (!manage) return null;
+        return (
+            <div className="hq-product-actions">
+                <Button
+                    size="sm"
+                    className="hq-edit-button"
+                    onClick={() => edit(product)}
+                    aria-label={compact ? `Edit ${product.name}` : undefined}
+                >
+                    <Pencil size={13} />
+                    {!compact && 'Edit Product'}
+                </Button>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="hq-delete-button"
+                    onClick={() => {
+                        setRemoveError('');
+                        setRemoving(product);
+                    }}
+                    aria-label={`Delete ${product.name}`}
+                    title="Delete product"
+                >
+                    <Trash2 size={13} />
+                </Button>
+            </div>
+        );
+    }
+    const current = LAYOUTS.find((l) => l.value === layout) ?? LAYOUTS[0];
+
     return (
         <>
             <Head title="Product Catalog" />
@@ -84,7 +243,7 @@ export default function Products({
                     title="Product Catalog"
                     description="Organisation-wide models and monthly pricing for customer recommendations."
                     action={
-                        can('products.manage', workspace) && (
+                        manage && (
                             <Button
                                 className="hq-gold-button"
                                 onClick={() => edit()}
@@ -95,55 +254,286 @@ export default function Products({
                         )
                     }
                 />
-                <div className="hq-agent-grid mt-6">
-                    {products.data.map((product) => (
-                        <article
-                            className="hq-agent animated-card"
-                            key={product.id}
+                <div className="hq-catalog-toolbar mt-6">
+                    <span className="hq-toolbar-label">
+                        <SlidersHorizontal size={14} aria-hidden="true" />
+                        Filter
+                    </span>
+                    <label className="hq-search">
+                        <Search size={14} aria-hidden="true" />
+                        <span className="sr-only">Search products</span>
+                        <input
+                            type="search"
+                            placeholder="Search name, model code or category"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                    </label>
+                    <select
+                        aria-label="Filter by category"
+                        value={filters.category}
+                        onChange={(e) =>
+                            applyFilters({ category: e.target.value })
+                        }
+                    >
+                        <option value="">All categories</option>
+                        {categoryOptions(categories).map((name) => (
+                            <option key={name} value={name}>
+                                {name}
+                            </option>
+                        ))}
+                    </select>
+                    <select
+                        aria-label="Filter by status"
+                        value={filters.status}
+                        onChange={(e) =>
+                            applyFilters({ status: e.target.value })
+                        }
+                    >
+                        <option value="">All statuses</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                    <select
+                        aria-label="Sort products"
+                        value={filters.sort}
+                        onChange={(e) => applyFilters({ sort: e.target.value })}
+                    >
+                        {Object.entries(SORTS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                Sort: {label}
+                            </option>
+                        ))}
+                    </select>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="outline"
+                                className="hq-toolbar-button"
+                            >
+                                <current.icon size={14} />
+                                View: {current.label}
+                                <ChevronDown size={13} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            className="hq-view-menu w-56"
                         >
-                            <div className="flex items-center justify-between">
-                                <Package className="hq-brand-text" />
-                                <span className="hq-badge">
-                                    {product.is_active ? 'Active' : 'Inactive'}
-                                </span>
-                            </div>
-                            <h3>{product.name}</h3>
-                            <p>
-                                {product.category.name} · {product.model_code}
-                            </p>
-                            <div className="hq-brand-text my-4 text-lg font-bold">
-                                {product.currency}{' '}
-                                {Number(product.monthly_price).toFixed(2)}{' '}
-                                <span className="text-xs font-normal">
-                                    / month
-                                </span>
-                            </div>
-                            <p>
-                                {product.description ||
-                                    'No description provided.'}
-                            </p>
-                            {can('products.manage', workspace) && (
-                                <Button
-                                    className="mt-4"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => edit(product)}
+                            <DropdownMenuLabel>
+                                Catalog layout
+                            </DropdownMenuLabel>
+                            {LAYOUTS.map((option) => (
+                                <DropdownMenuItem
+                                    key={option.value}
+                                    onSelect={() => chooseLayout(option.value)}
+                                    data-active={layout === option.value}
                                 >
-                                    <Pencil size={13} />
-                                    Edit Product
-                                </Button>
-                            )}
-                        </article>
-                    ))}
+                                    <option.icon size={15} />
+                                    <span className="grid">
+                                        <span>{option.label}</span>
+                                        <small className="hq-muted">
+                                            {option.hint}
+                                        </small>
+                                    </span>
+                                    {layout === option.value && (
+                                        <Check size={14} className="ml-auto" />
+                                    )}
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    {filtered && (
+                        <Button
+                            variant="ghost"
+                            className="hq-toolbar-button"
+                            onClick={() => {
+                                setSearch('');
+                                applyFilters({
+                                    search: '',
+                                    category: '',
+                                    status: '',
+                                });
+                            }}
+                        >
+                            Clear filters
+                        </Button>
+                    )}
                 </div>
+
+                {layout === 'tiles' && (
+                    <div className="hq-agent-grid mt-5">
+                        {products.data.map((product) => (
+                            <article
+                                className="hq-agent hq-product-tile animated-card"
+                                data-active={product.is_active}
+                                key={product.id}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <CategoryIcon
+                                        category={product.category.name}
+                                    />
+                                    <StatusBadge active={product.is_active} />
+                                </div>
+                                <h3>{product.name}</h3>
+                                <p>
+                                    {product.category.name} ·{' '}
+                                    {product.model_code}
+                                </p>
+                                <div className="hq-brand-text my-4 text-lg font-bold">
+                                    {price(product)}{' '}
+                                    <span className="text-xs font-normal">
+                                        / month
+                                    </span>
+                                </div>
+                                <p>
+                                    {product.description ||
+                                        'No description provided.'}
+                                </p>
+                                {actions(product)}
+                            </article>
+                        ))}
+                    </div>
+                )}
+
+                {layout === 'list' && (
+                    <ul className="hq-product-list mt-5">
+                        {products.data.map((product) => (
+                            <li
+                                key={product.id}
+                                data-active={product.is_active}
+                            >
+                                <CategoryIcon
+                                    category={product.category.name}
+                                    size="sm"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <strong>{product.name}</strong>
+                                    <small>
+                                        {product.category.name} ·{' '}
+                                        {product.model_code}
+                                    </small>
+                                </div>
+                                <span className="hq-brand-text text-sm font-bold whitespace-nowrap">
+                                    {price(product)}
+                                </span>
+                                <StatusBadge active={product.is_active} />
+                                {actions(product, true)}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {layout === 'details' && products.data.length > 0 && (
+                    <div className="hq-table-wrap mt-5">
+                        <table className="hq-table">
+                            <thead>
+                                <tr>
+                                    {[
+                                        'Product',
+                                        'Category',
+                                        'Model code',
+                                        'Price / month',
+                                        'Status',
+                                        'Description',
+                                        ...(manage ? ['Actions'] : []),
+                                    ].map((label) => (
+                                        <th key={label}>{label}</th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {products.data.map((product) => (
+                                    <tr key={product.id}>
+                                        <td>
+                                            <div className="flex items-center gap-3">
+                                                <CategoryIcon
+                                                    category={
+                                                        product.category.name
+                                                    }
+                                                    size="sm"
+                                                />
+                                                <span className="hq-name">
+                                                    {product.name}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td>{product.category.name}</td>
+                                        <td className="whitespace-nowrap">
+                                            {product.model_code}
+                                        </td>
+                                        <td className="hq-brand-text font-semibold whitespace-nowrap">
+                                            {price(product)}
+                                        </td>
+                                        <td>
+                                            <StatusBadge
+                                                active={product.is_active}
+                                            />
+                                        </td>
+                                        <td className="hq-muted max-w-xs">
+                                            {product.description || '—'}
+                                        </td>
+                                        {manage && (
+                                            <td>{actions(product, true)}</td>
+                                        )}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
                 {products.data.length === 0 && (
                     <Empty>
-                        No products in this organisation’s catalog. Add the
-                        first model to get started.
+                        {filtered
+                            ? 'No products match these filters.'
+                            : 'No products in this organisation’s catalog. Add the first model to get started.'}
                     </Empty>
                 )}
                 <Pagination page={products} />
             </Panel>
+            <Dialog
+                open={removing !== null}
+                onOpenChange={(value) => !value && setRemoving(null)}
+            >
+                <DialogContent className="hq-dialog hq-result-dialog">
+                    <DialogHeader>
+                        <Trash2
+                            size={36}
+                            className="hq-result-icon hq-result-fail"
+                            aria-hidden="true"
+                        />
+                        <DialogTitle>Delete {removing?.name}?</DialogTitle>
+                        <DialogDescription>
+                            This removes {removing?.model_code} from the catalog
+                            for every branch. Agents will no longer see it on
+                            Auto Dialing. This cannot be undone. To hide it for
+                            now, edit the product and untick Active instead.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {removeError && (
+                        <p role="alert" className="hq-error">
+                            {removeError}
+                        </p>
+                    )}
+                    <div className="hq-form-footer">
+                        <Button
+                            variant="outline"
+                            onClick={() => setRemoving(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={confirmDelete}
+                        >
+                            <Trash2 size={14} />
+                            {deleting ? 'Deleting…' : 'Delete Product'}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="hq-dialog">
                     <DialogHeader>
@@ -157,20 +547,30 @@ export default function Products({
                     </DialogHeader>
                     <form onSubmit={submit}>
                         <div className="hq-grid-form">
+                            <Field
+                                name="category"
+                                label="Category"
+                                error={form.errors.category}
+                                required
+                            >
+                                <ProductCategoryPicker
+                                    key={editing ?? 'new'}
+                                    id="category"
+                                    categories={categories}
+                                    value={form.data.category}
+                                    onChange={(value) =>
+                                        form.setData('category', value)
+                                    }
+                                />
+                            </Field>
                             {(
-                                [
-                                    'category',
-                                    'name',
-                                    'model_code',
-                                    'monthly_price',
-                                ] as const
+                                ['name', 'model_code', 'monthly_price'] as const
                             ).map((key) => (
                                 <Field
                                     key={key}
                                     name={key}
                                     label={
                                         {
-                                            category: 'Category',
                                             name: 'Model name',
                                             model_code: 'Model code',
                                             monthly_price:

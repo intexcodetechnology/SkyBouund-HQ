@@ -365,6 +365,34 @@ it('rejects task assignment across branches and permits a valid follow up', func
     $this->assertDatabaseHas('tasks', ['id' => $id, 'status' => 'completed', 'version' => 2]);
 });
 
+it('lets managers set the branch WhatsApp template and approved editors', function () {
+    $this->get('/tasks')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('whatsapp.version', null)->where('whatsapp.can_manage', true)->has('categories'));
+    $agent = User::factory()->create();
+    $outsider = User::factory()->create();
+    DB::table('branch_memberships')->insert(['user_id' => $agent->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
+    $save = ['body' => 'Hello from the branch.', 'editor_limit' => 1, 'editor_ids' => [$agent->id], 'version' => null];
+    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$agent->id, $this->actor->id]])->assertSessionHasErrors('editor_ids');
+    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$outsider->id]])->assertSessionHasErrors('editor_ids');
+    $this->assertDatabaseCount('whatsapp_templates', 0);
+    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('whatsapp_templates', ['organisation_id' => $this->org, 'branch_id' => $this->branch, 'body' => 'Hello from the branch.', 'version' => 1]);
+    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
+    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasErrors('version');
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('whatsapp.body', 'Hello from the branch.'));
+
+    setPermissionsTeamId($this->org);
+    $agent->assignRole('agent');
+    setPermissionsTeamId(null);
+    $this->actingAs($agent);
+    $this->put('/tasks/whatsapp-template', ['body' => 'Agent wording', 'version' => 1, 'editor_limit' => 9, 'editor_ids' => []])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('whatsapp_templates', ['body' => 'Agent wording', 'editor_limit' => 1, 'version' => 2]);
+    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
+
+    DB::table('whatsapp_template_editors')->delete();
+    $this->put('/tasks/whatsapp-template', ['body' => 'Not allowed', 'version' => 2])->assertForbidden();
+});
+
 it('keeps the product catalog within its organisation and rejects foreign product IDs', function () {
     $data = ['category' => 'Water', 'name' => 'Example Model', 'model_code' => 'EXAMPLE-1', 'monthly_price' => '77.00', 'is_active' => true];
     $this->post('/products', $data)->assertSessionHasNoErrors();
@@ -375,6 +403,31 @@ it('keeps the product catalog within its organisation and rejects foreign produc
     $this->patch('/products/'.$foreignProduct, [...$data, 'model_code' => 'OTHER', 'version' => 1])->assertNotFound();
     $response = $this->get('/products')->assertOk();
     expect($response->getContent())->not->toContain('Hidden Product');
+    $this->delete('/products/'.$foreignProduct, ['version' => 1])->assertNotFound();
+    $this->assertDatabaseHas('product_models', ['id' => $foreignProduct]);
+});
+
+it('filters, sorts and deletes catalog products', function () {
+    $base = ['monthly_price' => '50.00', 'is_active' => true];
+    $this->post('/products', [...$base, 'category' => 'Water Filter', 'name' => 'Aqua One', 'model_code' => 'AQ-1', 'monthly_price' => '120.00'])->assertSessionHasNoErrors();
+    $this->post('/products', [...$base, 'category' => 'Mattress', 'name' => 'Sleep Lite', 'model_code' => 'SL-1', 'is_active' => false])->assertSessionHasNoErrors();
+    $this->get('/products?search=aq')->assertOk()->assertInertia(fn ($page) => $page->has('products.data', 1)->where('products.data.0.name', 'Aqua One'));
+    $this->get('/products?category=Mattress')->assertInertia(fn ($page) => $page->has('products.data', 1)->where('products.data.0.model_code', 'SL-1'));
+    $this->get('/products?status=inactive')->assertInertia(fn ($page) => $page->has('products.data', 1)->where('filters.status', 'inactive'));
+    $this->get('/products?sort=price_asc')->assertInertia(fn ($page) => $page->where('products.data.0.name', 'Sleep Lite'));
+    $this->get('/products?sort=bogus')->assertSessionHasErrors('sort');
+
+    $id = DB::table('product_models')->where('model_code', 'AQ-1')->value('id');
+    $this->delete('/products/'.$id, ['version' => 2])->assertSessionHasErrors('version');
+    $this->delete('/products/'.$id, ['version' => 1])->assertSessionHasNoErrors();
+    $this->assertDatabaseMissing('product_models', ['id' => $id]);
+    $this->assertDatabaseHas('audit_events', ['action' => 'product.deleted', 'entity_id' => $id]);
+
+    setPermissionsTeamId($this->org);
+    $this->actor->syncRoles(['agent']);
+    setPermissionsTeamId(null);
+    $other = DB::table('product_models')->where('model_code', 'SL-1')->value('id');
+    $this->delete('/products/'.$other, ['version' => 1])->assertForbidden();
 });
 
 it('clears tenant state and permission scope after a failed request', function () {
