@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         VerifyEmail::toMailUsing(fn ($user, $url) => (new MailMessage)->subject('Verify your SkyBound HQ email')->view('billing.email', ['heading' => 'Verify your email address', 'details' => ['message' => 'Welcome to SkyBound HQ. Verify your email using this expiring secure link before continuing to checkout.', 'action_url' => $url, 'action_label' => 'Verify email']]));
-        ResetPassword::toMailUsing(fn ($user, $token) => (new MailMessage)->subject('Reset your SkyBound HQ password')->view('billing.email', ['heading' => 'Reset your password', 'details' => ['message' => 'Use this expiring secure link to reset your password. If you did not request this, no action is needed.', 'action_url' => url(route('password.reset', ['token' => $token, 'email' => $user->email], false)), 'action_label' => 'Reset password']]));
+        ResetPassword::toMailUsing(fn ($user, $token) => (new MailMessage)->subject('Reset your SkyBound HQ password')->view('billing.email', ['heading' => 'Reset your password', 'details' => ['message' => 'Use this expiring secure link to reset your password. If you did not request this, no action is needed.', 'action_url' => url(route('password.reset', ['token' => $token, 'email' => $user->email, 'portal' => $user->isSuperAdmin() ? 'super_admin' : 'subscriber'], false)), 'action_label' => 'Reset password']]));
     }
 
     /**

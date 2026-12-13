@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import PortalLoginLayout from '@/layouts/portal-login-layout';
 import { store } from '@/routes/login';
-import { request } from '@/routes/password';
 
 type Props = {
     status?: string;
@@ -159,7 +158,7 @@ export default function Login({
                                     {canResetPassword && (
                                         <Link
                                             className="textlink"
-                                            href={request()}
+                                            href={admin ? '/forgot-password?portal=super_admin' : '/forgot-password?portal=subscriber'}
                                         >
                                             Forgot password?
                                         </Link>

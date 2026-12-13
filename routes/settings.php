@@ -26,8 +26,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    // Preserve old bookmarks without retaining a separate appearance screen.
-    Route::get('settings/appearance', fn () => redirect('/settings/profile'));
+    Route::get('settings/appearance', [AppearanceController::class, 'edit'])
+        ->middleware(UseTenantWorkspace::class.':navigation')
+        ->name('appearance.edit');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

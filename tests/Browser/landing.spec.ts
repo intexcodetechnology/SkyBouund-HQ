@@ -10,7 +10,7 @@ test('reference landing page is responsive and routes visitors through the exist
         'Auto-dial your customer list.Close more sales.',
     );
     await expect(
-        page.getByRole('img', { name: 'SkyBound HQ', exact: true }),
+        page.locator('.public-navbar').getByRole('img', { name: 'SkyBound HQ', exact: true }),
     ).toBeVisible();
     await expect(
         page.getByText('Illustrative auto-dialer preview — sample data'),
@@ -41,10 +41,10 @@ test('reference landing page is responsive and routes visitors through the exist
     await page.waitForURL('**/plans');
     await page.goto('/');
     await expect(
-        page.getByRole('link', { name: 'Terms', exact: true }),
+        page.getByRole('link', { name: 'Terms & Conditions', exact: true }),
     ).toHaveAttribute('href', '/legal/terms');
     await expect(
-        page.getByRole('link', { name: 'Privacy', exact: true }),
+        page.getByRole('link', { name: 'Privacy Policy', exact: true }),
     ).toHaveAttribute('href', '/legal/privacy');
     for (const [width, height] of [
         [820, 1180],

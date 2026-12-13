@@ -190,7 +190,7 @@ export default function Features() {
                                             art,
                                         }) => (
                                             <article
-                                                className={`features-card${featured ? ' features-card-featured' : ''}`}
+                                                className={`features-card animated-card${featured ? ' features-card-featured' : ''}`}
                                                 key={title}
                                             >
                                                 <div className="features-icon">
@@ -232,17 +232,6 @@ export default function Features() {
                                 </Link>
                             </section>
                         </main>
-                        <footer>
-                            <span>
-                                © {new Date().getFullYear()} SkyBound HQ. All
-                                rights reserved.
-                            </span>
-                            <div>
-                                <Link href="/legal/terms">Terms</Link>
-                                <Link href="/legal/privacy">Privacy</Link>
-                                <a href="/plans#faq">FAQs</a>
-                            </div>
-                        </footer>
                     </div>
                 </div>
             </div>

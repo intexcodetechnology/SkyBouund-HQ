@@ -63,10 +63,10 @@ test('unconfigured subscription design has no invented offers and stays responsi
         });
     }
     await expect(
-        page.getByRole('link', { name: 'Terms', exact: true }),
+        page.getByRole('link', { name: 'Terms & Conditions', exact: true }),
     ).toHaveAttribute('href', '/legal/terms');
     await expect(
-        page.getByRole('link', { name: 'Privacy', exact: true }),
+        page.getByRole('link', { name: 'Privacy Policy', exact: true }),
     ).toHaveAttribute('href', '/legal/privacy');
     expect(errors).toEqual([]);
 });

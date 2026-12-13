@@ -161,7 +161,7 @@ export default function Pricing({
                                     const enabled = signupAvailable && !!amount;
                                     return (
                                         <article
-                                            className={`plan${index === 1 ? ' featured' : ''}${enabled ? ' interactive-card' : ''}`}
+                                            className={`plan animated-card${index === 1 ? ' featured' : ''}`}
                                             key={plan.id}
                                             aria-labelledby={`plan-${plan.id}`}
                                         >
@@ -264,7 +264,7 @@ export default function Pricing({
                                             items,
                                         }) => (
                                             <article
-                                                className="plan"
+                                                className="plan animated-card"
                                                 key={title}
                                             >
                                                 <div className="tier">
@@ -344,6 +344,7 @@ export default function Pricing({
                             id="compare"
                             aria-labelledby="compare-title"
                         >
+                            <span id="compare-plans" className="plan-section-anchor" aria-hidden="true" />
                             <h2 className="section-title" id="compare-title">
                                 Compare Plans
                             </h2>
@@ -547,17 +548,6 @@ export default function Pricing({
                             </Link>
                         </section>
                     </main>
-                    <footer className="footer">
-                        <span>
-                            © {new Date().getFullYear()} SkyBound HQ. All rights
-                            reserved.
-                        </span>
-                        <span>
-                            <Link href="/legal/terms">Terms</Link>
-                            <Link href="/legal/privacy">Privacy</Link>
-                            <Link href="/login">Subscriber Login</Link>
-                        </span>
-                    </footer>
                 </div>
             </div>
         </>

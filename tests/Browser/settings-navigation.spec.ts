@@ -29,7 +29,7 @@ test('role-specific account settings preserve the complete main navigation, them
         for (const theme of ['Light', 'Dark']) {
             await page.getByRole('radio', { name: theme, exact: true }).click();
             await page
-                .getByRole('link', { name: 'Account settings', exact: true })
+                .getByRole('link', { name: 'My Profile', exact: true })
                 .click();
             await page.waitForURL('**/settings/profile');
             const header = page.locator('.hq-header');
@@ -39,14 +39,7 @@ test('role-specific account settings preserve the complete main navigation, them
                     ? 'Owner Account Settings'
                     : 'Account Settings',
             );
-            await expect(
-                header.locator('.hq-topbar-profile strong'),
-            ).toBeVisible();
-            await expect(header.locator('.hq-topbar-profile small')).toHaveText(
-                portal === 'admin'
-                    ? 'Super Admin'
-                    : 'Organization Administrator',
-            );
+            await expect(header.locator('.hq-topbar-profile')).toHaveCount(0);
             await header.screenshot({
                 path: `design/previews/header-clean-${portal}-${theme.toLowerCase()}.png`,
             });
@@ -65,8 +58,8 @@ test('role-specific account settings preserve the complete main navigation, them
             });
             await expect(settings.getByRole('link')).toHaveText(
                 portal === 'admin'
-                    ? ['Profile', 'Security']
-                    : ['Profile', 'Billing', 'Security'],
+                    ? ['Profile', 'Security', 'Appearance']
+                    : ['Profile', 'Billing', 'Security', 'Appearance'],
             );
             if (portal === 'subscriber') {
                 await settings

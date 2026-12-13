@@ -33,7 +33,7 @@ test('both login portals match references, retain authentication and fit every s
         ).toHaveAttribute('src', '/brand/skybound-logo-transparent.png?v=sb-5');
         await expect(
             page.getByRole('link', { name: 'Forgot password?' }),
-        ).toHaveAttribute('href', /forgot-password$/);
+        ).toHaveAttribute('href', /forgot-password\?portal=(super_admin|subscriber)$/);
         await expect(page.locator('a[href="/plans"]')).toHaveCount(
             admin ? 0 : 1,
         );

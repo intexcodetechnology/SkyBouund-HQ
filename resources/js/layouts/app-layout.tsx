@@ -42,6 +42,7 @@ export default function AppLayout({
     const isPlatform = Boolean(page.props.auth.platformAdmin);
     const navigation = isPlatform ? platformNavigation : subscriberNavigation;
     const path = page.url.split('?')[0];
+    const accountSettings = /^\/(settings|billing)(\/|$)/.test(path);
     const current = navigation.find(
         (n) => (path === '/super-admin' ? '/platform' : path) === n.url,
     );
@@ -86,6 +87,7 @@ export default function AppLayout({
                             : can(n.permission, workspace)),
                 )}
                 currentUrl={current?.url}
+                accountSettings={accountSettings}
                 collapsed={collapsed}
                 mobile={mobile}
                 open={open}
@@ -116,20 +118,22 @@ export default function AppLayout({
                                     : 'Account Settings')}
                         </h2>
                     </div>
-                    <Link
-                        href="/settings/profile"
-                        className="hq-topbar-profile"
-                        aria-label="Account settings"
-                        title={user.name + ' · Account Settings'}
-                    >
-                        <span className="hq-avatar" aria-hidden="true">
-                            {initials}
-                        </span>
-                        <span className="hq-topbar-profile-copy">
-                            <strong>{user.name}</strong>
-                            <small>{roleLabel}</small>
-                        </span>
-                    </Link>
+                    {!accountSettings && (
+                        <Link
+                            href="/settings/profile"
+                            className="hq-topbar-profile"
+                            aria-label="Account settings"
+                            title={user.name + ' · Account Settings'}
+                        >
+                            <span className="hq-avatar" aria-hidden="true">
+                                {initials}
+                            </span>
+                            <span className="hq-topbar-profile-copy">
+                                <strong>{user.name}</strong>
+                                <small>{roleLabel}</small>
+                            </span>
+                        </Link>
+                    )}
                 </header>
                 <div className="hq-content">
                     {flash?.success && (

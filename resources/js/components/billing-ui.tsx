@@ -34,9 +34,11 @@ export const date = (value?: string | null) =>
 export function BillingLayout({
     title,
     children,
+    showFooter = true,
 }: {
     title: string;
     children: ReactNode;
+    showFooter?: boolean;
 }) {
     const { flash, theme } = usePage<{
         flash: { success?: string; notice?: string };
@@ -74,13 +76,13 @@ export function BillingLayout({
                     <h1>{title}</h1>
                     {children}
                 </main>
-                <footer className="billing-footer page-container">
+                {showFooter && <footer className="billing-footer page-container">
                     <span>SkyBound HQ · Smart Calling & CRM</span>
                     <div>
                         <Link href="/legal/terms">Terms & Conditions</Link>
                         <Link href="/legal/privacy">Privacy Policy</Link>
                     </div>
-                </footer>
+                </footer>}
             </div>
         </>
     );
@@ -96,11 +98,7 @@ export function Panel({
     interactive?: boolean;
     animated?: boolean;
 }) {
-    const { theme } = usePage<{
-        theme: { scope: 'public' | 'authenticated' };
-    }>().props;
-    const animate =
-        animated ?? (interactive || theme.scope === 'authenticated');
+    const animate = animated ?? true;
     return (
         <section
             className={`billing-panel${animate ? ' animated-card' : ''}${interactive ? ' interactive-card' : ''}`}

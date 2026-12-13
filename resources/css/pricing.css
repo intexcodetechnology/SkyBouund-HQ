@@ -287,6 +287,10 @@
 .sky-pricing .section {
     padding: 65px 0 55px;
 }
+.plan-section-anchor {
+    display: block;
+    height: 0;
+}
 .sky-pricing .section-title {
     font: 800 29px var(--font-sans);
     letter-spacing: -1px;
