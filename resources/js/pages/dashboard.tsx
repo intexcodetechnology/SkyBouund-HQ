@@ -51,6 +51,12 @@ export default function Dashboard({
             </div>
             <div className="hq-dashboard-middle">
                 <Panel className="hq-banner interactive-card">
+                    <div className="hq-banner-signal" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <Headset />
+                    </div>
                     <span className="hq-badge">SMART CALLING & CRM</span>
                     <h2>Make every customer conversation count.</h2>
                     <p>

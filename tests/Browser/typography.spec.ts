@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { login } from './support/login';
 
-test('both portals load the local reference font across navigation, settings, forms and tables', async ({
+test('both portals load the self-hosted workspace font across navigation, settings, forms and tables', async ({
     page,
 }) => {
     test.setTimeout(120000);
@@ -47,11 +47,12 @@ test('both portals load the local reference font across navigation, settings, fo
                             (face) =>
                                 face.family
                                     .replaceAll('"', '')
-                                    .replaceAll("'", '') === 'Raleway' &&
+                                    .replaceAll("'", '') ===
+                                    'Manrope Variable' &&
                                 face.status === 'loaded',
                         ) &&
-                        document.fonts.check('400 14px Raleway') &&
-                        document.fonts.check('700 24px Raleway')
+                        document.fonts.check("400 14px 'Manrope Variable'") &&
+                        document.fonts.check("700 24px 'Manrope Variable'")
                     );
                 }),
             ).toBe(true);
@@ -63,9 +64,9 @@ test('both portals load the local reference font across navigation, settings, fo
                     elements
                         .filter(
                             (element) =>
-                                !getComputedStyle(
-                                    element,
-                                ).fontFamily.startsWith('Raleway'),
+                                !getComputedStyle(element)
+                                    .fontFamily.replaceAll('"', '')
+                                    .startsWith('Manrope Variable'),
                         )
                         .map(
                             (element) =>
@@ -97,8 +98,8 @@ test('both portals load the local reference font across navigation, settings, fo
                 performance
                     .getEntriesByType('resource')
                     .some((resource) =>
-                        resource.name.includes(
-                            '/fonts/raleway/raleway-variable.ttf',
+                        /manrope-latin-wght-normal.*\.woff2/.test(
+                            resource.name,
                         ),
                     ),
             ),

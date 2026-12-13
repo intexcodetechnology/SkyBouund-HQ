@@ -9,6 +9,7 @@ import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
 import '../../css/workspace.css';
 import '../../css/sidebar.css';
+import '../../css/console.css';
 // Workspace pages reached from other screens rather than the sidebar.
 const pageTitles: Record<string, string> = {
     '/products': 'Product Catalog',

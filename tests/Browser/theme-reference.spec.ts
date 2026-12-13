@@ -126,25 +126,27 @@ test('active test subscriber has isolated paid-feature access in both themes wit
     }
     await page.goto('/dashboard');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // Banner hover: the card stays put, its border firms up and the signal rings spread.
     const card = page.locator('.hq-banner.interactive-card');
+    const ring = card.locator('.hq-banner-signal i').last();
+    const restingBorder = await card.evaluate(
+        (el) => getComputedStyle(el).borderTopColor,
+    );
     await card.hover();
     await expect
-        .poll(() => card.evaluate((el) => getComputedStyle(el).transform))
+        .poll(() => ring.evaluate((el) => getComputedStyle(el).transform))
         .not.toBe('none');
     await expect
-        .poll(() =>
-            card.evaluate((el) => getComputedStyle(el, '::after').opacity),
-        )
-        .toBe('1');
+        .poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor))
+        .not.toBe(restingBorder);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(card).toHaveCSS('transform', 'none');
+    await expect(ring).toHaveCSS('transform', 'none');
     await page.mouse.move(0, 0);
     await card.getByRole('link').focus();
     await expect
-        .poll(() =>
-            card.evaluate((el) => getComputedStyle(el, '::after').opacity),
-        )
-        .toBe('1');
+        .poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor))
+        .not.toBe(restingBorder);
     await expect(page.locator('.hq-stat').first()).toHaveClass(/animated-card/);
     await page.goto('/billing');
     await expect(
