@@ -1,10 +1,8 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
-import AppLogo from '@/components/app-logo';
 import PublicNavbar from '@/components/public-navbar';
-import AppearanceTabs from '@/components/appearance-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import '../../css/billing.css';
@@ -40,11 +38,21 @@ export function BillingLayout({
     title: string;
     children: ReactNode;
 }) {
-    const { auth, flash, theme } = usePage<{
-        auth: { user: { name: string } | null; platformAdmin?: boolean };
+    const { flash, theme } = usePage<{
         flash: { success?: string; notice?: string };
         theme: { scope: 'public' | 'authenticated' };
     }>().props;
+    if (theme.scope === 'authenticated') {
+        return (
+            <>
+                <Head title={title} />
+                <div className="account-billing">
+                    <h2 className="account-billing-title">{title}</h2>
+                    {children}
+                </div>
+            </>
+        );
+    }
     return (
         <>
             {theme.scope === 'public' && <PublicNavbar />}
@@ -52,38 +60,7 @@ export function BillingLayout({
                 className={`billing-shell${theme.scope === 'public' ? ' public-billing-shell' : ''}`}
             >
                 <Head title={title} />
-                {theme.scope === 'authenticated' && (
-                    <header className="billing-header">
-                        <Link href="/" aria-label="SkyBound HQ home">
-                            <AppLogo />
-                        </Link>
-                        <nav aria-label="Public and billing navigation">
-                            <Link href="/pricing">Pricing</Link>
-                            {auth.user ? (
-                                <>
-                                    <Link href="/billing">Billing</Link>
-                                    <Link href="/settings/profile">
-                                        My profile
-                                    </Link>
-                                    <Link href="/dashboard">Workspace</Link>
-                                    {auth.platformAdmin && (
-                                        <Link href="/platform">
-                                            Administration
-                                        </Link>
-                                    )}
-                                    <button
-                                        onClick={() => router.post('/logout')}
-                                    >
-                                        Logout
-                                    </button>
-                                </>
-                            ) : (
-                                <Link href="/login">Login</Link>
-                            )}
-                        </nav>
-                    </header>
-                )}
-                <main className="billing-main">
+                <main className="billing-main page-container">
                     {flash?.success && (
                         <p role="status" className="billing-notice">
                             {flash.success}
@@ -97,15 +74,12 @@ export function BillingLayout({
                     <h1>{title}</h1>
                     {children}
                 </main>
-                <footer className="billing-footer">
+                <footer className="billing-footer page-container">
                     <span>SkyBound HQ · Smart Calling & CRM</span>
                     <div>
                         <Link href="/legal/terms">Terms & Conditions</Link>
                         <Link href="/legal/privacy">Privacy Policy</Link>
                     </div>
-                    {theme.scope === 'authenticated' && (
-                        <AppearanceTabs aria-label="Billing appearance" />
-                    )}
                 </footer>
             </div>
         </>
@@ -115,14 +89,22 @@ export function Panel({
     title,
     children,
     interactive = false,
+    animated,
 }: {
     title?: string;
     children: ReactNode;
     interactive?: boolean;
+    animated?: boolean;
 }) {
+    const { theme } = usePage<{
+        theme: { scope: 'public' | 'authenticated' };
+    }>().props;
+    const animate =
+        animated ?? (interactive || theme.scope === 'authenticated');
     return (
         <section
-            className={`billing-panel${interactive ? ' interactive-card' : ''}`}
+            className={`billing-panel${animate ? ' animated-card' : ''}${interactive ? ' interactive-card' : ''}`}
+            data-card-animation={animated === false ? 'none' : undefined}
         >
             {title && <h2>{title}</h2>}
             {children}

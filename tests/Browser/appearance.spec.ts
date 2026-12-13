@@ -1,93 +1,49 @@
 import { test, expect, type Page } from '@playwright/test';
 import { login } from './support/login';
 
-async function choose(page: Page, mode: 'Light' | 'Dark' | 'System') {
-    await page
-        .getByRole('radiogroup', { name: 'Appearance', exact: true })
-        .getByRole('radio', { name: mode, exact: true })
-        .click();
-    await expect(
-        page
-            .getByRole('radiogroup', { name: 'Appearance', exact: true })
-            .getByRole('radio', { name: mode, exact: true }),
-    ).toHaveAttribute('aria-checked', 'true');
-}
 async function dark(page: Page, value: boolean) {
-    await expect(page.locator('html')).toHaveClass(
-        value ? /dark/ : /^(?!.*\bdark\b)/,
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        value ? 'dark' : 'light',
     );
 }
-
-test('settings and sidebar appearance controls preserve global themes', async ({
+test('sidebar is the only Light/Dark picker and profile settings keep Billing, Profile and Security', async ({
     page,
-}, info) => {
-    test.setTimeout(120000);
+}) => {
     await login(page);
+    await page.goto('/settings/profile');
+    const themes = page.getByRole('radiogroup', {
+        name: 'Sidebar appearance',
+        exact: true,
+    });
+    await expect(themes.getByRole('radio')).toHaveText(['Light', 'Dark']);
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
+        page.getByRole('radio', { name: 'System', exact: true }),
     ).toHaveCount(0);
-    await page.goto('/settings/appearance');
     await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
-    ).toHaveCount(1);
-    await choose(page, 'Dark');
-    await page.goto('/dashboard');
-    await dark(page, true);
-    await page
-        .getByRole('button', { name: 'Collapse sidebar', exact: true })
-        .click();
-    await dark(page, true);
-    for (const url of [
-        '/customers',
-        '/tasks',
-        '/products',
-        '/agents',
-        '/reports',
-        '/system-settings',
-        '/auto-dialing',
-        '/settings/profile',
-        '/settings/security',
-    ]) {
-        await page.goto(url);
-        await dark(page, true);
-        await expect(
-            page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
-        ).toHaveCount(0);
-    }
-    await page.goto('/settings/appearance');
-    await choose(page, 'Light');
+        page
+            .getByRole('navigation', { name: 'Settings', exact: true })
+            .getByRole('link'),
+    ).toHaveText(['Billing', 'Profile', 'Security']);
+    const save = page.waitForResponse(
+        (r) =>
+            r.url().endsWith('/settings/appearance') &&
+            r.request().method() === 'PATCH',
+    );
+    await themes.getByRole('radio', { name: 'Light', exact: true }).click();
+    expect((await save).status()).toBe(200);
     await dark(page, false);
     await page.reload();
     await dark(page, false);
-    await page.screenshot({
-        path: info.outputPath('appearance-only-settings-light.png'),
-        fullPage: true,
-        animations: 'disabled',
-    });
-    await choose(page, 'System');
+    await page.goto('/settings/appearance');
+    await expect(page).toHaveURL(/settings\/profile$/);
+    await expect(page.getByRole('radiogroup')).toHaveCount(1);
     await page.emulateMedia({ colorScheme: 'dark' });
-    await dark(page, true);
-    await expect(
-        page.getByRole('status').filter({ hasText: 'Currently displaying' }),
-    ).toContainText('Dark');
-    await page.emulateMedia({ colorScheme: 'light' });
     await dark(page, false);
-    await choose(page, 'Dark');
-    await page.emulateMedia({ colorScheme: 'light' });
+    await themes.getByRole('radio', { name: 'Dark', exact: true }).click();
     await dark(page, true);
-    await page.getByRole('button', { name: 'Logout' }).click();
+    await page.getByRole('button', { name: 'Logout', exact: true }).click();
     await page.waitForURL(/\/$/);
-    await page.goto('/login');
-    await dark(page, true);
-    await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
-    ).toHaveCount(0);
-    await page.goto('/forgot-password');
-    await dark(page, true);
-    await expect(
-        page.getByRole('radiogroup', { name: 'Appearance', exact: true }),
-    ).toHaveCount(0);
-    await login(page);
     await dark(page, true);
 });
 
@@ -104,7 +60,11 @@ test('guest first paint retains saved theme and sidebar state without exposing c
     ]);
     await page.addInitScript(() => {
         localStorage.setItem('appearance', 'dark');
-        localStorage.setItem('skybound.sidebar.collapsed', 'true');
+        localStorage.setItem(
+            'skybound.sidebar.collapsed.user.' +
+                document.documentElement.dataset.sidebarUser,
+            'true',
+        );
     });
     await page.route('**/*.js', (route) => route.abort());
     await page.goto('/login', { waitUntil: 'domcontentloaded' });

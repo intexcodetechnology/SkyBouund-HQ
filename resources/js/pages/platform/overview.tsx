@@ -47,7 +47,7 @@ export default function Overview({
                 {stats.map(([label, value]) => (
                     <Panel key={label}>
                         <p>{label}</p>
-                        <strong>{value}</strong>
+                        <strong data-card-value>{value}</strong>
                     </Panel>
                 ))}
             </div>

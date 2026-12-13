@@ -15,7 +15,10 @@ export default function Agents({
                 />
                 <div className="hq-agent-grid mt-6">
                     {agents.map((agent) => (
-                        <article className="hq-agent" key={agent.id}>
+                        <article
+                            className="hq-agent animated-card"
+                            key={agent.id}
+                        >
                             <div className="flex items-center justify-between">
                                 <div className="hq-avatar">
                                     {agent.name.charAt(0)}

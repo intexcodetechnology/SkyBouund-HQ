@@ -1,45 +1,265 @@
-.hq-content:has(.settings-shell) { padding: 0; gap: 0; }
-.settings-shell { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: calc(100svh - 83px); }
-.settings-panel { padding: 32px 24px; background: var(--background); border-right: 1px solid var(--border); min-width: 0; }
-.settings-panel h1, .profile-overview h2 { font-size: 24px; font-weight: 500; letter-spacing: -.03em; margin-bottom: 28px; }
-.settings-user-card { display: flex; align-items: center; gap: 12px; padding: 18px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.settings-user-card > div { min-width: 0; }
-.settings-user-card strong { display: block; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.settings-user-card span:not(.settings-avatar) { display: block; margin-top: 5px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
-.settings-avatar { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--sidebar-active); color: var(--navigation-text); font-size: 17px; font-weight: 500; overflow: hidden; }
-.settings-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.settings-section-label { margin: 32px 12px 14px; color: var(--text-secondary); font-size: 12px; }
-.settings-panel nav { display: grid; gap: 6px; }
-.settings-panel nav a { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 8px; color: var(--text-secondary); font-size: 14px; }
-.settings-panel nav a:hover { background: var(--surface); color: var(--text-primary); }
-.settings-panel nav a[aria-current='page'] { background: var(--sidebar-active); color: var(--navigation-text); }
-.settings-content { min-width: 0; padding: 32px clamp(24px, 4vw, 64px) 48px; background: linear-gradient(180deg, color-mix(in srgb, var(--header) 85%, var(--background)), var(--background) 420px); }
-.settings-content > * { max-width: 820px; margin-left: auto; margin-right: auto; }
-.settings-content > div:not(.profile-overview):not(.settings-danger-card), .settings-content > details { margin-bottom: 28px; }
-.settings-content > .space-y-6 { padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-.profile-avatar-area { display: flex; justify-content: center; padding: 12px 0 40px; }
-.settings-avatar-large { width: 104px; height: 104px; font-size: 36px; }
-.profile-overview h3 { font-size: 18px; font-weight: 500; margin-bottom: 18px; }
-.profile-information-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 10px 28px; }
-.profile-information-card > div { display: flex; align-items: center; gap: 18px; padding: 21px 0; }
-.profile-information-card > div + div { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
-.profile-information-card svg { color: var(--text-secondary); flex-shrink: 0; stroke-width: 1.5; }
-.profile-information-card dt { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
-.profile-information-card dd { font-size: 15px; color: var(--text-primary); overflow-wrap: anywhere; }
-.profile-information-card > div > div { min-width: 0; }
-.settings-edit-card, .settings-danger-card { margin-top: 28px; padding: 24px 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-.settings-edit-card summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 15px; font-weight: 500; list-style: none; }
-.settings-edit-card summary::-webkit-details-marker { display: none; }
-.settings-edit-card[open] summary { margin-bottom: 24px; }
-.settings-edit-card[open] summary svg { transform: rotate(180deg); }
-.settings-panel nav a:focus-visible, .settings-edit-card summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-@media (max-width: 1100px) { .settings-shell { grid-template-columns: 230px minmax(0, 1fr); } .settings-panel { padding: 28px 16px; } }
+.hq-content:has(.settings-shell) {
+    padding: 0;
+    gap: 0;
+}
+.settings-shell {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    min-height: calc(100svh - 83px);
+}
+.settings-panel {
+    padding: 32px 24px;
+    background: var(--background);
+    border-right: 1px solid var(--border);
+    min-width: 0;
+}
+.settings-panel h1,
+.profile-overview h2,
+.account-billing-title,
+.settings-content .platform-management > h1 {
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    margin-bottom: 28px;
+}
+.account-billing {
+    min-width: 0;
+    width: 100%;
+}
+.account-billing p {
+    line-height: 1.7;
+    margin-bottom: 16px;
+}
+.account-billing .billing-panel h2 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 18px;
+}
+.account-billing h3 {
+    font-size: 16px;
+    font-weight: 500;
+    margin: 16px 0;
+}
+.settings-content :is(.account-billing, .platform-management) .billing-panel {
+    border-radius: 16px;
+    padding: 24px 28px;
+}
+.settings-user-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+.settings-user-card > div {
+    min-width: 0;
+}
+.settings-user-card strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+.settings-user-card span:not(.settings-avatar) {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+.settings-avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--sidebar-active);
+    color: var(--navigation-text);
+    font-size: 17px;
+    font-weight: 500;
+    overflow: hidden;
+}
+.settings-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.settings-section-label {
+    margin: 32px 12px 14px;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+.settings-panel nav {
+    display: grid;
+    gap: 6px;
+}
+.settings-panel nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+.settings-panel nav a:hover {
+    background: var(--surface);
+    color: var(--text-primary);
+}
+.settings-panel nav a[aria-current='page'] {
+    background: var(--sidebar-active);
+    color: var(--navigation-text);
+}
+.settings-content {
+    min-width: 0;
+    padding: 32px var(--page-gutter) 48px;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--header) 85%, var(--background)),
+        var(--background) 420px
+    );
+}
+.settings-content > * {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+}
+.settings-content > div:not(.profile-overview):not(.settings-danger-card),
+.settings-content > details {
+    margin-bottom: 28px;
+}
+.settings-content > .space-y-6 {
+    padding: 28px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+.profile-avatar-area {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 40px;
+}
+.settings-avatar-large {
+    width: 104px;
+    height: 104px;
+    font-size: 36px;
+}
+.profile-overview h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 18px;
+}
+.profile-information-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 28px;
+}
+.profile-information-card > div {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 21px 0;
+}
+.profile-information-card > div + div {
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.profile-information-card svg {
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    stroke-width: 1.5;
+}
+.profile-information-card dt {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+.profile-information-card dd {
+    font-size: 15px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.profile-information-card > div > div {
+    min-width: 0;
+}
+.settings-edit-card,
+.settings-danger-card {
+    margin-top: 28px;
+    padding: 24px 28px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+.settings-edit-card summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    list-style: none;
+}
+.settings-edit-card summary::-webkit-details-marker {
+    display: none;
+}
+.settings-edit-card[open] summary {
+    margin-bottom: 24px;
+}
+.settings-edit-card[open] summary svg {
+    transform: rotate(180deg);
+}
+.settings-panel nav a:focus-visible,
+.settings-edit-card summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+    .settings-shell {
+        grid-template-columns: 230px minmax(0, 1fr);
+    }
+    .settings-panel {
+        padding: 28px 16px;
+    }
+}
 @media (max-width: 800px) {
-    .settings-shell { grid-template-columns: minmax(0, 1fr); }
-    .settings-panel { border-right: 0; border-bottom: 1px solid var(--border); padding: 22px; }
-    .settings-panel h1 { margin-bottom: 18px; }
-    .settings-section-label { margin-top: 20px; }
-    .settings-panel nav { display: flex; flex-wrap: wrap; gap: 4px; }
-    .settings-content { padding: 24px 20px 36px; }
-    .profile-information-card, .settings-edit-card, .settings-danger-card { padding-left: 20px; padding-right: 20px; }
+    .settings-shell {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-panel {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        padding: 22px;
+    }
+    .settings-panel h1 {
+        margin-bottom: 18px;
+    }
+    .settings-section-label {
+        margin-top: 20px;
+    }
+    .settings-panel nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .settings-content {
+        padding: 24px var(--page-gutter) 36px;
+    }
+    .profile-information-card,
+    .settings-edit-card,
+    .settings-danger-card,
+    .settings-content
+        :is(.account-billing, .platform-management)
+        .billing-panel {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}
+
+.settings-content form {
+    width: 100%;
+    max-width: 680px;
 }

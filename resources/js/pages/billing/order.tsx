@@ -13,19 +13,25 @@ export default function OrderPage({
     order,
     payments,
     invoice,
-    workspace,
+    activationWorkspace: workspace,
 }: {
     order: Order;
     payments: Payment[];
     invoice: { id: string; number: string } | null;
-    workspace: { name: string; workspace_status: string } | null;
+    activationWorkspace: { name: string; workspace_status: string } | null;
 }) {
     useEffect(() => {
         if (order.status !== 'pending_payment') return;
         const timer = setInterval(
             () =>
                 router.reload({
-                    only: ['order', 'payments', 'invoice', 'workspace'],
+                    only: [
+                        'order',
+                        'payments',
+                        'invoice',
+                        'activationWorkspace',
+                        'workspace',
+                    ],
                 }),
             15000,
         );

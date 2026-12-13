@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { router } from '@inertiajs/react';
 import { toast } from 'sonner';
-export type ResolvedAppearance = 'light' | 'dark';
-export type Appearance = ResolvedAppearance | 'system';
+export type Appearance = 'light' | 'dark';
 export type ThemeContext = {
     scope: 'public' | 'authenticated';
     userId: number | null;
@@ -10,7 +9,6 @@ export type ThemeContext = {
 };
 export type UseAppearanceReturn = {
     readonly appearance: Appearance;
-    readonly resolvedAppearance: ResolvedAppearance;
     readonly updateAppearance: (mode: Appearance) => void;
 };
 declare global {
@@ -26,11 +24,9 @@ const publicContext: ThemeContext = {
 };
 const serverSnapshot = {
     appearance: 'dark',
-    resolvedAppearance: 'dark',
 } as const;
 let snapshot: {
     appearance: Appearance;
-    resolvedAppearance: ResolvedAppearance;
 } = serverSnapshot;
 let context: ThemeContext = publicContext;
 let initialized = false;
@@ -40,7 +36,7 @@ const pending = new Map<number, number>();
 const preferences = new Map<number, Appearance>();
 const saved = new Map<number, Appearance>();
 const valid = (value: unknown): value is Appearance =>
-    value === 'light' || value === 'dark' || value === 'system';
+    value === 'light' || value === 'dark';
 const storageKey = (id: number) => `skybound.appearance.user.${id}`;
 function cache(id: number, mode: Appearance) {
     try {
@@ -54,22 +50,13 @@ function publish() {
         context.scope === 'authenticated' && context.userId !== null
             ? (preferences.get(context.userId) ?? context.preference)
             : 'dark';
-    const resolved: ResolvedAppearance =
-        mode === 'dark' ||
-        (mode === 'system' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches)
-            ? 'dark'
-            : 'light';
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
+    document.documentElement.classList.toggle('dark', mode === 'dark');
     document.documentElement.dataset.appearance = mode;
-    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.theme = mode;
     document.documentElement.dataset.themeScope = context.scope;
-    document.documentElement.style.colorScheme = resolved;
-    if (
-        snapshot.appearance !== mode ||
-        snapshot.resolvedAppearance !== resolved
-    ) {
-        snapshot = { appearance: mode, resolvedAppearance: resolved };
+    document.documentElement.style.colorScheme = mode;
+    if (snapshot.appearance !== mode) {
+        snapshot = { appearance: mode };
         listeners.forEach((listener) => listener());
     }
 }
@@ -157,18 +144,17 @@ export function initializeTheme(): void {
             router.post('/logout');
         });
     });
-    window
-        .matchMedia('(prefers-color-scheme: dark)')
-        .addEventListener('change', () => publish());
     window.addEventListener('storage', (event) => {
         if (
             context.scope !== 'authenticated' ||
             context.userId === null ||
-            event.key !== storageKey(context.userId) ||
-            !valid(event.newValue)
+            event.key !== storageKey(context.userId)
         )
             return;
-        preferences.set(context.userId, event.newValue);
+        preferences.set(
+            context.userId,
+            valid(event.newValue) ? event.newValue : 'dark',
+        );
         publish();
     });
 }

@@ -14,9 +14,15 @@ use Spatie\Permission\PermissionRegistrar;
 
 final class UseTenantWorkspace
 {
-    public function handle(Request $request, Closure $next): mixed
+    public function handle(Request $request, Closure $next, string $context = 'required'): mixed
     {
         $actor = $request->user();
+        $navigationOnly = $context === 'navigation';
+        // Account settings remain available without a paid workspace, including to owners.
+        // Eligible subscribers receive the same membership and permission context as CRM pages.
+        if ($navigationOnly && ($actor->isSuperAdmin() || $actor->account_status !== 'active' || ! $actor->hasVerifiedEmail())) {
+            return $next($request);
+        }
         if ($actor->isSuperAdmin()) {
             if ($request->is('dashboard')) {
                 return redirect('/platform');
@@ -28,11 +34,14 @@ final class UseTenantWorkspace
         $memberships = DB::table('branch_memberships as m')->join('branches as b', 'b.id', '=', 'm.branch_id')
             ->join('organisations as o', 'o.id', '=', 'm.organisation_id')
             ->where('m.user_id', $actor->id)->where('m.active', true)
-            ->select('m.branch_id', 'm.organisation_id', 'b.name as branch_name', 'o.name as organisation_name')
+            ->select('m.branch_id', 'm.organisation_id', 'b.name as branch_name', 'o.name as organisation_name', 'o.workspace_status')
             ->orderBy('b.name')->get();
         $selected = $request->session()->get('active_branch_id');
         $membership = $selected ? $memberships->firstWhere('branch_id', $selected) : $memberships->first();
         if (! $membership) {
+            if ($navigationOnly) {
+                return $next($request);
+            }
             $request->session()->forget('active_branch_id');
             if (Registration::where('user_id', $actor->id)->exists()) {
                 return redirect('/billing/checkout');
@@ -40,12 +49,19 @@ final class UseTenantWorkspace
             abort(403, 'No authorised branch is available. Contact your administrator.');
         }
 
-        return app(TenantTransaction::class)->run($actor, $membership->branch_id, function () use ($request, $next, $actor, $membership, $memberships) {
+        $navigationSubscription = $navigationOnly ? app(BillingAccess::class)->current($membership->organisation_id) : null;
+        if ($navigationOnly && (! $navigationSubscription || $membership->workspace_status !== 'ready')) {
+            return $next($request);
+        }
+
+        return app(TenantTransaction::class)->run($actor, $membership->branch_id, function () use ($request, $next, $actor, $membership, $memberships, $navigationOnly, $navigationSubscription) {
             $registrar = app(PermissionRegistrar::class);
             $registrar->setPermissionsTeamId($membership->organisation_id);
             $actor->unsetRelation('roles')->unsetRelation('permissions');
             try {
-                if ($blocked = app(SubscriptionAccess::class)->check($request, $membership->organisation_id)) {
+                if ($navigationOnly) {
+                    $request->attributes->set('subscription_features', $navigationSubscription->snapshot['features'] ?? []);
+                } elseif ($blocked = app(SubscriptionAccess::class)->check($request, $membership->organisation_id)) {
                     return $blocked;
                 }
                 $request->attributes->set('workspace', [

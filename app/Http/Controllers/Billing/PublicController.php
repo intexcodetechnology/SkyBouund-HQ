@@ -26,6 +26,11 @@ final class PublicController extends Controller
         return Inertia::render('public/landing');
     }
 
+    public function features(): Response
+    {
+        return Inertia::render('public/features');
+    }
+
     public function pricing(): Response
     {
         $configuration = app(BillingConfiguration::class);
@@ -50,11 +55,11 @@ final class PublicController extends Controller
     {
         $offer = $request->session()->get('selected_offer');
         if (! $offer) {
-            return redirect('/pricing');
+            return redirect('/plans');
         }
         $plan = Plan::whereKey($offer['plan_id'])->first();
         if (! $plan || ! app(BillingConfiguration::class)->ready() || ! app(BillingConfiguration::class)->available($plan, $offer['cycle'])) {
-            return redirect('/pricing');
+            return redirect('/plans');
         }
         $c = app(BillingConfiguration::class)->get();
 

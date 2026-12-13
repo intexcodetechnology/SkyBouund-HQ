@@ -8,6 +8,7 @@ export default function Dashboard({
     outcomes,
     reminders,
     outcomeLabels,
+    callQueue,
 }: {
     metrics: {
         customers: number;
@@ -18,7 +19,14 @@ export default function Dashboard({
     outcomes: Record<string, number>;
     reminders: TaskRecord[];
     outcomeLabels: Record<string, string>;
+    callQueue: { ready: number; connected: boolean };
 }) {
+    const pipeline = Object.entries(outcomeLabels).map(([key, label]) => ({
+        key,
+        label,
+        total: outcomes[key] ?? 0,
+    }));
+    const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
     const stats = [
         [
             'Total Customers',
@@ -70,6 +78,57 @@ export default function Dashboard({
                             </div>
                         ))}
                     </div>
+                </Panel>
+            </div>
+            <div className="hq-dashboard-pipeline">
+                <Panel title="Lead pipeline">
+                    <div
+                        className="hq-pipeline-bar"
+                        role="img"
+                        aria-label={pipeline
+                            .map((item) => `${item.label} ${item.total}`)
+                            .join(', ')}
+                    >
+                        {pipeline
+                            .filter((item) => item.total > 0)
+                            .map((item) => (
+                                <span
+                                    key={item.key}
+                                    className={`hq-outcome-${item.key}`}
+                                    style={{
+                                        width: `${(item.total / pipelineTotal) * 100}%`,
+                                    }}
+                                    title={`${item.label}: ${item.total}`}
+                                />
+                            ))}
+                    </div>
+                    <ul className="hq-pipeline-legend">
+                        {pipeline.map((item) => (
+                            <li key={item.key}>
+                                <i className={`hq-outcome-${item.key}`} />
+                                {item.label} <b>{item.total}</b>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+                <Panel
+                    title="Today's call queue"
+                    action={
+                        <span className="hq-queue-state">
+                            {callQueue.connected ? 'Running' : 'Not connected'}
+                        </span>
+                    }
+                >
+                    <div className="hq-pipeline-bar" aria-hidden="true" />
+                    <p className="hq-queue-note">
+                        <b>{callQueue.ready}</b>{' '}
+                        {callQueue.ready === 1
+                            ? 'customer is'
+                            : 'customers are'}{' '}
+                        ready to call (New, No Answer, Call Back or Follow Up,
+                        excluding Do Not Call). Call progress appears here once
+                        the dialer is connected.
+                    </p>
                 </Panel>
             </div>
             <Panel

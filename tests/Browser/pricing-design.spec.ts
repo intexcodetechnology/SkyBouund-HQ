@@ -6,7 +6,7 @@ test('unconfigured subscription design has no invented offers and stays responsi
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
-    await page.route('**/pricing', async (route) => {
+    await page.route('**/plans', async (route) => {
         const response = await route.fetch();
         if (route.request().headers()['x-inertia']) {
             const data = await response.json();
@@ -15,8 +15,11 @@ test('unconfigured subscription design has no invented offers and stays responsi
             await route.fulfill({ response, json: data });
         } else await route.fulfill({ response });
     });
-    await page.getByRole('link', { name: 'Start with SkyBound HQ' }).click();
-    await page.waitForURL('**/pricing');
+    await page
+        .getByRole('link', { name: 'Start auto-dialing' })
+        .first()
+        .click();
+    await page.waitForURL('**/plans');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'One command centre.A plan that grows with you.',
     );
@@ -74,10 +77,12 @@ test('configured subscription offers use server prices, cycles and existing chec
     await page.goto('/');
     const loading = page.waitForResponse(
         (r) =>
-            r.url().endsWith('/pricing') &&
-            !!r.request().headers()['x-inertia'],
+            r.url().endsWith('/plans') && !!r.request().headers()['x-inertia'],
     );
-    await page.getByRole('link', { name: 'Start with SkyBound HQ' }).click();
+    await page
+        .getByRole('link', { name: 'Start auto-dialing' })
+        .first()
+        .click();
     const response = await loading;
     const { props } = await response.json();
     expect(props.plans.length).toBeGreaterThan(0);

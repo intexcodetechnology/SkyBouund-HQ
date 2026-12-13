@@ -1,0 +1,139 @@
+/* One shared card treatment. Layout and control containers remain stationary. */
+:is(.animated-card, .interactive-card):not(
+        [data-card-animation='none'],
+        [role='dialog'],
+        [data-slot='dialog-content'],
+        form,
+        table
+    ):not(:where([role='dialog'] *, [data-slot='dialog-content'] *)):not(
+        :has(
+            form,
+            table,
+            input,
+            select,
+            textarea,
+            [role='combobox'],
+            [role='dialog'],
+            .animated-card,
+            .interactive-card
+        )
+    ) {
+    position: relative;
+    isolation: isolate;
+    transition:
+        transform 250ms ease,
+        border-color 250ms ease,
+        background-color 250ms ease,
+        box-shadow 250ms ease;
+    &
+        :is(
+            h1,
+            h2,
+            h3,
+            [data-slot='card-title'],
+            [data-card-value],
+            .hq-stat-value,
+            .hq-stat-label,
+            .card-action
+        ) {
+        transition: color 250ms ease;
+    }
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        pointer-events: none;
+        opacity: 0;
+        transform: scale(0.85);
+        transition:
+            opacity 250ms ease,
+            transform 250ms ease;
+        z-index: 1;
+    }
+    &::before {
+        top: 10px;
+        left: 10px;
+        border-top: 2px solid var(--primary);
+        border-left: 2px solid var(--primary);
+        transform-origin: top left;
+    }
+    &::after {
+        bottom: 10px;
+        right: 10px;
+        border-bottom: 2px solid var(--primary);
+        border-right: 2px solid var(--primary);
+        transform-origin: bottom right;
+    }
+    &:focus-visible,
+    &:focus-within {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        background: var(--card-highlight);
+        box-shadow: 0 6px 20px
+            color-mix(in srgb, var(--primary) 14%, transparent);
+        &::before,
+        &::after {
+            opacity: 1;
+            transform: scale(1);
+        }
+        &
+            :is(
+                h1,
+                h2,
+                h3,
+                [data-slot='card-title'],
+                [data-card-value],
+                .hq-stat-value,
+                .hq-stat-label,
+                .card-action
+            ) {
+            color: var(--primary);
+        }
+    }
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            transform: translateY(-2px);
+            border-color: var(--primary);
+            background: var(--card-highlight);
+            box-shadow: 0 6px 20px
+                color-mix(in srgb, var(--primary) 14%, transparent);
+            &::before,
+            &::after {
+                opacity: 1;
+                transform: scale(1);
+            }
+            &
+                :is(
+                    h1,
+                    h2,
+                    h3,
+                    [data-slot='card-title'],
+                    [data-card-value],
+                    .hq-stat-value,
+                    .hq-stat-label,
+                    .card-action
+                ) {
+                color: var(--primary);
+            }
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        &,
+        &::before,
+        &::after {
+            transition: none !important;
+        }
+        &,
+        &:hover,
+        &:focus-visible,
+        &:focus-within {
+            transform: none !important;
+        }
+        &::before,
+        &::after {
+            transform: none !important;
+        }
+    }
+}

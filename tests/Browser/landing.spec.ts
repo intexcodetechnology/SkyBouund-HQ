@@ -7,32 +7,38 @@ test('reference landing page is responsive and routes visitors through the exist
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Your business.Your team.One command centre.',
+        'Auto-dial your customer list.Close more sales.',
     );
     await expect(
         page.getByRole('img', { name: 'SkyBound HQ', exact: true }),
     ).toBeVisible();
     await expect(
-        page.getByText('Illustrative dashboard preview — sample data'),
+        page.getByText('Illustrative auto-dialer preview — sample data'),
     ).toBeVisible();
     await page.screenshot({
         path: 'design/previews/landing-reference-desktop.png',
         fullPage: true,
     });
-    await page.getByRole('link', { name: 'Explore Login Options' }).click();
+    await page
+        .getByRole('link', { name: 'Log in', exact: true })
+        .first()
+        .click();
     await expect(page.locator('#access')).toBeInViewport();
     for (const name of ['Continue as Subscriber', 'Continue as Super Admin']) {
         await page.getByRole('link', { name }).click();
         await page.waitForURL('**/login');
         await expect(
             page.getByRole('button', {
-                name: /Sign in to (Workspace|Admin Console)/,
+                name: /Sign in to (Workspace|Admin Portal)/,
             }),
         ).toBeVisible();
         await page.goto('/');
     }
-    await page.getByRole('link', { name: 'Start with SkyBound HQ' }).click();
-    await page.waitForURL('**/pricing');
+    await page
+        .getByRole('link', { name: 'Start auto-dialing' })
+        .first()
+        .click();
+    await page.waitForURL('**/plans');
     await page.goto('/');
     await expect(
         page.getByRole('link', { name: 'Terms', exact: true }),

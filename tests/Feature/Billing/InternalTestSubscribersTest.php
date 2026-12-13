@@ -28,7 +28,7 @@ it('provisions isolated subscribers idempotently without fabricated payments or 
     $this->assertDatabaseCount('invoices', 0);
     expect($this->owner->fresh()->password)->toBe($hash)->and($this->owner->fresh()->isSuperAdmin())->toBeTrue();
     expect($this->active->isSuperAdmin())->toBeFalse()->and($this->pending->isSuperAdmin())->toBeFalse();
-    $this->get('/pricing')->assertOk()->assertInertia(fn ($p) => $p->has('plans', 0));
+    $this->get('/plans')->assertOk()->assertInertia(fn ($p) => $p->has('plans', 0));
 });
 
 it('routes active subscribers to their own workspace and blocks cross-organization authority', function () {
@@ -51,7 +51,7 @@ it('routes unsubscribed users to billing and denies every paid module', function
         $this->get('/'.$page)->assertRedirect('/billing');
     }
     $this->get('/billing')->assertOk();
-    $this->get('/pricing')->assertOk();
+    $this->get('/plans')->assertOk();
     $this->get('/super-admin')->assertForbidden();
     $this->get('/platform')->assertForbidden();
 });

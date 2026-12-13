@@ -1,39 +1,14 @@
 .billing-shell {
-    min-height: 100svh;
+    min-height: 100dvh;
     background: var(--page-background);
     color: var(--foreground);
     font-family: var(--font-sans);
 }
-.billing-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 24px;
-    padding: 24px clamp(20px, 5vw, 80px);
-    border-bottom: 1px solid var(--border);
-}
-.billing-header > a {
-    width: 220px;
-    flex-shrink: 0;
-}
-.billing-header nav {
-    display: flex;
-    gap: 20px;
-    flex-wrap: wrap;
-    align-items: center;
-    font-size: 14px;
-}
-.billing-header nav a:hover,
 .billing-footer a:hover {
     color: var(--brand-text);
 }
-.billing-header button {
-    cursor: pointer;
-}
 .billing-main {
-    max-width: 1400px;
-    margin: auto;
-    padding: 48px clamp(20px, 4vw, 64px);
+    padding: 48px var(--page-gutter);
 }
 .billing-main h1 {
     font-size: clamp(28px, 4vw, 44px);
@@ -94,6 +69,8 @@
     border-color: var(--primary);
 }
 .billing-form {
+    width: 100%;
+    max-width: 760px;
     display: grid;
     gap: 18px;
 }
@@ -161,13 +138,12 @@
     padding: 12px 0;
 }
 .billing-pre {
+    max-width: 80ch;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 .billing-footer {
-    max-width: 1400px;
-    margin: auto;
-    padding: 32px;
+    padding: 32px var(--page-gutter);
     border-top: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
@@ -184,17 +160,13 @@
     font-weight: 500;
     margin-bottom: 16px;
 }
-.billing-shell a:focus-visible,
-.billing-shell button:focus-visible,
-.billing-shell summary:focus-visible {
+:is(.billing-shell, .account-billing) a:focus-visible,
+:is(.billing-shell, .account-billing) button:focus-visible,
+:is(.billing-shell, .account-billing) summary:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 4px;
 }
 @media (max-width: 700px) {
-    .billing-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
     .billing-panel {
         padding: 20px;
     }

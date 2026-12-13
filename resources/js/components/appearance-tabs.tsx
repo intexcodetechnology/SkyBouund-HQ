@@ -1,11 +1,10 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import type { HTMLAttributes, KeyboardEvent } from 'react';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 const options = [
     { value: 'light', icon: Sun, label: 'Light' },
     { value: 'dark', icon: Moon, label: 'Dark' },
-    { value: 'system', icon: Monitor, label: 'System' },
 ] as const;
 export default function AppearanceToggleTab({
     className,
@@ -19,11 +18,11 @@ export default function AppearanceToggleTab({
             event.key === 'Home'
                 ? 0
                 : event.key === 'End'
-                  ? 2
+                  ? options.length - 1
                   : ['ArrowRight', 'ArrowDown'].includes(event.key)
-                    ? (index + 1) % 3
+                    ? (index + 1) % options.length
                     : ['ArrowLeft', 'ArrowUp'].includes(event.key)
-                      ? (index + 2) % 3
+                      ? (index + options.length - 1) % options.length
                       : -1;
         if (next < 0) return;
         event.preventDefault();
@@ -54,7 +53,7 @@ export default function AppearanceToggleTab({
                     onKeyDown={(event) => onKey(event, value)}
                 >
                     <Icon aria-hidden="true" />
-                    <span>{value === 'light' ? 'Soft Light' : label}</span>
+                    <span>{label}</span>
                 </button>
             ))}
         </div>

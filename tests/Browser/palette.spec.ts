@@ -62,10 +62,13 @@ test('new sessions default to the requested dark palette and share it across mod
         path: 'design/previews/green-teal-dark.png',
         fullPage: true,
     });
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/profile');
     await expect(
         page
-            .getByRole('radiogroup', { name: 'Appearance', exact: true })
+            .getByRole('radiogroup', {
+                name: 'Sidebar appearance',
+                exact: true,
+            })
             .getByRole('radio', { name: 'Dark', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
     await page.reload();

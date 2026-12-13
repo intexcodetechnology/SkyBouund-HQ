@@ -46,10 +46,31 @@ beforeEach(function () {
 
 it('keeps unconfigured signup closed and does not invent public plans', function () {
     DB::table('billing_settings')->update(['configuration' => '{}']);
-    $this->get('/pricing')->assertOk();
+    $this->get('/plans')->assertOk();
     $this->post('/pricing/select', ['plan_id' => $this->plan->id, 'cycle' => 'monthly'])->assertStatus(422);
     $this->withSession(['selected_offer' => ['plan_id' => $this->plan->id, 'cycle' => 'monthly']])->post('/register', $this->registerData)->assertStatus(422);
     expect(User::where('email', 'owner@example.test')->exists())->toBeFalse();
+});
+
+it('serves dedicated dark public pages and redirects legacy pricing without changing account appearance', function () {
+    $user = User::factory()->create(['appearance' => 'light']);
+    $this->actingAs($user)->withCookie('appearance', 'light');
+    foreach (['/' => 'public/landing', '/features' => 'public/features', '/plans' => 'public/pricing'] as $url => $component) {
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->component($component)->where('theme.scope', 'public')->where('theme.preference', 'dark')->where('theme.userId', null));
+    }
+    $this->get('/pricing')->assertStatus(301)->assertRedirect('/plans');
+    expect($user->fresh()->appearance)->toBe('light');
+});
+
+it('preserves selected offers through canonical and legacy routes while excluding unconfigured plans', function () {
+    Plan::create(['name' => 'UNCONFIGURED TEST OFFER', 'active' => true, 'monthly_amount' => null, 'yearly_amount' => null, 'features' => [], 'limits' => []]);
+    $this->get('/plans')->assertOk()->assertInertia(fn ($page) => $page->has('plans', 1)->where('plans.0.id', $this->plan->id));
+    foreach (['/plans/select', '/pricing/select'] as $selection) {
+        $this->post($selection, ['plan_id' => $this->plan->id, 'cycle' => 'yearly'])->assertRedirect('/register')->assertSessionHas('selected_offer', ['plan_id' => $this->plan->id, 'cycle' => 'yearly']);
+        $this->get('/features')->assertOk();
+        $this->get('/pricing')->assertRedirect('/plans');
+        $this->get('/register')->assertOk()->assertInertia(fn ($page) => $page->where('plan.id', $this->plan->id)->where('cycle', 'yearly'));
+    }
 });
 
 it('registers, verifies email, creates a pending order, and provisions only after independently verified payment', function () {

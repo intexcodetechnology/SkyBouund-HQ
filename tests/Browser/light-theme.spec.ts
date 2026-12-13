@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { login } from './support/login';
 
-test('light content keeps dark navigation across modules and responds to System mode', async ({
+test('light content keeps dark navigation across modules and ignores device appearance', async ({
     page,
 }) => {
     await login(page);
@@ -94,9 +94,8 @@ test('light content keeps dark navigation across modules and responds to System 
         path: 'design/previews/light-theme-mobile.png',
         fullPage: true,
     });
-    await themes.getByRole('radio', { name: 'System', exact: true }).click();
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).not.toHaveClass(/dark/);
 });

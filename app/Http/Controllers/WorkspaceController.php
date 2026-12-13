@@ -33,6 +33,14 @@ class WorkspaceController extends Controller
             'outcomes' => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
             'reminders' => $taskQuery->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
             'outcomeLabels' => config('crm.outcomes'),
+            // Customers that can be called now: not Do Not Call, latest outcome still open.
+            // No call attempts are recorded until telephony is connected, so "tried" is not reported.
+            'callQueue' => [
+                'ready' => Customer::where('do_not_call', false)
+                    ->whereHas('leads', fn ($q) => $q->whereIn('action_status', ['new', 'no_answer', 'callback', 'follow_up']))
+                    ->count(),
+                'connected' => false,
+            ],
         ]);
     }
 

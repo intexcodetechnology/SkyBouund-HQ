@@ -12,7 +12,7 @@ async function signIn(page: Page, account: 'active' | 'pending') {
     await page.locator('[data-test=login-button]').click();
     await page.waitForURL(account === 'active' ? '**/dashboard' : '**/billing');
 }
-async function choose(page: Page, name: 'Light' | 'Dark' | 'System') {
+async function choose(page: Page, name: 'Light' | 'Dark') {
     const saving = page.waitForResponse(
         (r) =>
             r.url().endsWith('/settings/appearance') &&
@@ -64,7 +64,7 @@ test('public pages remain dark for light-preferring logged-in users and restore 
     await page.goto('/billing');
     await expect(
         page.getByRole('radiogroup', { name: 'Billing appearance' }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await logout(page);
     await signIn(page, 'active');
@@ -73,7 +73,7 @@ test('public pages remain dark for light-preferring logged-in users and restore 
     expect(errors).toEqual([]);
 });
 
-test('two accounts retain independent settings, new accounts default dark and System stays within authenticated pages', async ({
+test('accounts retain independent Light/Dark settings and ignore OS preferences', async ({
     page,
 }) => {
     await signIn(page, 'active');
@@ -81,18 +81,18 @@ test('two accounts retain independent settings, new accounts default dark and Sy
     await logout(page);
     await signIn(page, 'pending');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await choose(page, 'System');
-    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/settings/profile');
+    await choose(page, 'Light');
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.goto('/pricing');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.emulateMedia({ colorScheme: 'dark' });
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.goto('/billing');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await page.goto('/settings/profile');
     await choose(page, 'Dark');
     await logout(page);
     await signIn(page, 'active');
@@ -145,18 +145,17 @@ test('failed saves roll back cleanly and rapid changes finish before logout', as
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.unroute('**/settings/appearance');
     await page.getByRole('radio', { name: 'Light', exact: true }).click();
-    await page.getByRole('radio', { name: 'System', exact: true }).click();
     await page.getByRole('radio', { name: 'Dark', exact: true }).click();
     await logout(page);
     await signIn(page, 'active');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('authenticated System preference resolves before bundles load while public first paint stays dark', async ({
+test('authenticated Light preference resolves before bundles load while public first paint stays dark', async ({
     page,
 }) => {
     await signIn(page, 'active');
-    await choose(page, 'System');
+    await choose(page, 'Light');
     await page.emulateMedia({ colorScheme: 'light' });
     await page.route('**/*.js', (r) => r.abort());
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });

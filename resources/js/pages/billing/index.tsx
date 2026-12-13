@@ -34,7 +34,7 @@ export default function Billing({
                 Account security and organization membership checks still apply.
             </p>
             <div className="billing-actions">
-                <a href="/pricing">Select a plan / renew / change plan</a>
+                <a href="/plans">Select a plan / renew / change plan</a>
                 {registration && !registration.organisation_id && (
                     <a href="/billing/checkout">Resume checkout</a>
                 )}

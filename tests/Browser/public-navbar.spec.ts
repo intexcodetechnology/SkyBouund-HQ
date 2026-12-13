@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-const links = ['Home', 'Features', 'Pricing', 'Compare Plans', 'FAQs'];
+const links = ['Home', 'Features', 'Plans'];
 
-test('landing and pricing share identical desktop navigation, active links and working section routes', async ({
+test('Home Features and Plans share identical desktop navigation with dedicated routes and plan sections', async ({
     page,
 }) => {
     const errors: string[] = [];
@@ -32,36 +32,44 @@ test('landing and pricing share identical desktop navigation, active links and w
     await header.screenshot({
         path: 'design/previews/public-navbar-desktop.png',
     });
-    await nav.getByRole('link', { name: 'Pricing', exact: true }).click();
-    await page.waitForURL('**/pricing');
-    await expect(
-        nav.getByRole('link', { name: 'Pricing', exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
-    expect(await measure()).toEqual(landing);
-    await nav.getByRole('link', { name: 'Compare Plans', exact: true }).click();
-    await expect(page.locator('#compare')).toBeInViewport();
-    await expect(
-        nav.getByRole('link', { name: 'Compare Plans', exact: true }),
-    ).toHaveAttribute('aria-current', 'location');
-    expect((await header.boundingBox())?.y).toBe(0);
-    await nav.getByRole('link', { name: 'FAQs', exact: true }).click();
-    await expect(page.locator('#faq')).toBeInViewport();
     await nav.getByRole('link', { name: 'Features', exact: true }).click();
-    await page.waitForURL('**/#features');
-    await expect(page.locator('#features')).toBeInViewport();
+    await page.waitForURL('**/features');
+    await expect(page.locator('.features-grid article')).toHaveCount(6);
     await expect(
         nav.getByRole('link', { name: 'Features', exact: true }),
-    ).toHaveAttribute('aria-current', 'location');
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await measure()).toEqual(landing);
+    await nav.getByRole('link', { name: 'Plans', exact: true }).click();
+    await page.waitForURL('**/plans');
+    await expect(
+        nav.getByRole('link', { name: 'Plans', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await measure()).toEqual(landing);
+    const sections = page.getByRole('navigation', {
+        name: 'Plan sections',
+        exact: true,
+    });
+    await sections
+        .getByRole('link', { name: 'Compare Plans', exact: true })
+        .click();
+    await expect(page.locator('#compare')).toBeInViewport();
+    await expect(
+        nav.getByRole('link', { name: 'Plans', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect((await header.boundingBox())?.y).toBe(0);
+    await sections.getByRole('link', { name: 'FAQs', exact: true }).click();
+    await expect(page.locator('#faq')).toBeInViewport();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await page.waitForURL(/\/$/);
     await header.getByRole('link', { name: 'User Login', exact: true }).click();
     await page.waitForURL('**/login');
-    await expect(header).toHaveCount(1);
+    await expect(header).toHaveCount(0);
     await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    await page.goto('/');
     await header
         .getByRole('link', { name: 'Get Started', exact: true })
         .click();
-    await page.waitForURL('**/pricing');
+    await page.waitForURL('**/plans');
     expect(errors).toEqual([]);
 });
 
@@ -112,8 +120,8 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
         await page
             .getByRole('button', { name: 'Open navigation', exact: true })
             .click();
-        await menu.getByRole('link', { name: 'Pricing', exact: true }).click();
-        await page.waitForURL('**/pricing');
+        await menu.getByRole('link', { name: 'Plans', exact: true }).click();
+        await page.waitForURL('**/plans');
         await expect(
             page.getByRole('button', { name: 'Open navigation', exact: true }),
         ).toHaveAttribute('aria-expanded', 'false');
@@ -130,7 +138,7 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
     }
 });
 
-test('public login, recovery, verification, registration and legal views reuse the navbar', async ({
+test('recovery, registration and legal views keep the navbar while login portals exclude it', async ({
     page,
 }) => {
     for (const path of [
@@ -142,7 +150,9 @@ test('public login, recovery, verification, registration and legal views reuse t
         '/legal/privacy',
     ]) {
         await page.goto(path);
-        await expect(page.locator('.public-navbar')).toHaveCount(1);
+        await expect(page.locator('.public-navbar')).toHaveCount(
+            path === '/login' || path === '/super-admin/login' ? 0 : 1,
+        );
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             'dark',
@@ -174,6 +184,10 @@ test('successful owner and active subscriber logins land on dashboards without p
         await page.goto(path);
         await page.locator('#email').fill(credentials.email);
         await page.locator('#password').fill(credentials.password);
+        if (path === '/login')
+            await page
+                .getByRole('checkbox', { name: 'Remember me', exact: true })
+                .check();
         await page.locator('[data-test=login-button]').click();
         await page.waitForURL((url) => url.pathname === destination);
         await expect(page.locator('.public-navbar')).toHaveCount(0);
@@ -184,6 +198,14 @@ test('successful owner and active subscriber logins land on dashboards without p
             }),
         ).toHaveCount(0);
         await expect(page.locator('.hq-shell')).toBeVisible();
+        if (path === '/login')
+            expect(
+                (await page.context().cookies()).some(
+                    (cookie) =>
+                        cookie.name.startsWith('remember_web_') &&
+                        cookie.expires > 0,
+                ),
+            ).toBe(true);
         await page.getByRole('button', { name: 'Logout', exact: true }).click();
         await page.waitForURL(/\/$/);
     }

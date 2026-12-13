@@ -81,7 +81,6 @@ test('active test subscriber has isolated paid-feature access in both themes wit
             '/auto-dialing',
             '/settings/profile',
             '/settings/security',
-            '/settings/appearance',
             '/billing',
         ]) {
             await page.goto(path);
@@ -146,9 +145,7 @@ test('active test subscriber has isolated paid-feature access in both themes wit
             card.evaluate((el) => getComputedStyle(el, '::after').opacity),
         )
         .toBe('1');
-    await expect(page.locator('.hq-stat').first()).not.toHaveClass(
-        /interactive-card/,
-    );
+    await expect(page.locator('.hq-stat').first()).toHaveClass(/animated-card/);
     await page.goto('/billing');
     await expect(
         page.getByText('Internal test entitlement — no payment or invoice', {

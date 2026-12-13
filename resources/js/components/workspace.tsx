@@ -37,14 +37,19 @@ export function Panel({
     children,
     action,
     className = '',
+    animated = true,
 }: {
     title?: string;
     children: ReactNode;
     action?: ReactNode;
     className?: string;
+    animated?: boolean;
 }) {
     return (
-        <section className={`hq-panel ${className}`}>
+        <section
+            className={`hq-panel ${animated ? 'animated-card' : ''} ${className}`}
+            data-card-animation={animated ? undefined : 'none'}
+        >
             {title && (
                 <div className="hq-panel-heading">
                     <h2>{title}</h2>
@@ -79,15 +84,28 @@ export function Field({
     label,
     error,
     children,
+    required = false,
 }: {
     name: string;
     label: string;
     error?: string;
     children: ReactNode;
+    required?: boolean;
 }) {
     return (
         <div className="hq-field">
-            <Label htmlFor={name}>{label}</Label>
+            <Label htmlFor={name}>
+                {label}
+                {required && (
+                    <>
+                        <span className="text-destructive" aria-hidden="true">
+                            {' '}
+                            *
+                        </span>
+                        <span className="sr-only"> (required)</span>
+                    </>
+                )}
+            </Label>
             {isValidElement<{
                 'aria-invalid'?: boolean;
                 'aria-describedby'?: string;
@@ -98,7 +116,11 @@ export function Field({
                   })
                 : children}
             {error && (
-                <p id={`${name}-error`} role="alert" className="hq-error">
+                <p
+                    id={`${name}-error`}
+                    role="alert"
+                    className="hq-error whitespace-pre-line"
+                >
                     {error}
                 </p>
             )}

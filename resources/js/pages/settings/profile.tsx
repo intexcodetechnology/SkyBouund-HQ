@@ -1,4 +1,10 @@
-import { UserRound, Mail, BriefcaseBusiness, Building2, ChevronDown } from 'lucide-react';
+import {
+    UserRound,
+    Mail,
+    BriefcaseBusiness,
+    Building2,
+    ChevronDown,
+} from 'lucide-react';
 import ProfileAvatar from '@/components/profile-avatar';
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
@@ -17,23 +23,30 @@ type PageProps = {
     auth: Auth;
 };
 
-export default function Profile(
-    {
-        mustVerifyEmail,
-        status,
-    }: {
-        mustVerifyEmail: boolean;
-        status?: string;
-    },
-) {
+export default function Profile({
+    mustVerifyEmail,
+    status,
+}: {
+    mustVerifyEmail: boolean;
+    status?: string;
+}) {
     const { auth } = usePage<PageProps>().props;
 
-    const optional = (value: unknown) => typeof value === 'string' && value.trim() ? value : '—';
+    const optional = (value: unknown) =>
+        typeof value === 'string' && value.trim() ? value : '—';
     const information = [
         { label: 'Full Name', value: auth.user.name, icon: UserRound },
         { label: 'Email', value: auth.user.email, icon: Mail },
-        { label: 'Job Title', value: optional(auth.user.job_title), icon: BriefcaseBusiness },
-        { label: 'Department', value: optional(auth.user.department), icon: Building2 },
+        {
+            label: 'Job Title',
+            value: optional(auth.user.job_title),
+            icon: BriefcaseBusiness,
+        },
+        {
+            label: 'Department',
+            value: optional(auth.user.department),
+            icon: Building2,
+        },
     ];
     return (
         <>
@@ -43,114 +56,127 @@ export default function Profile(
 
             <div className="profile-overview">
                 <h2>Profile</h2>
-                <div className="profile-avatar-area"><ProfileAvatar user={auth.user} className="settings-avatar-large" /></div>
+                <div className="profile-avatar-area">
+                    <ProfileAvatar
+                        user={auth.user}
+                        className="settings-avatar-large"
+                    />
+                </div>
                 <h3>Personal Information</h3>
-                <dl className="profile-information-card">
-                    {information.map(field => (
+                <dl className="profile-information-card animated-card">
+                    {information.map((field) => (
                         <div key={field.label}>
                             <field.icon size={20} aria-hidden="true" />
-                            <div><dt>{field.label}</dt><dd>{field.value}</dd></div>
+                            <div>
+                                <dt>{field.label}</dt>
+                                <dd>{field.value}</dd>
+                            </div>
                         </div>
                     ))}
                 </dl>
             </div>
             <details className="settings-edit-card">
-                <summary>Edit profile <ChevronDown size={18} aria-hidden="true" /></summary>
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Edit personal information"
-                    description="Update your name and email address"
-                />
+                <summary>
+                    Edit profile <ChevronDown size={18} aria-hidden="true" />
+                </summary>
+                <div className="space-y-6">
+                    <Heading
+                        variant="small"
+                        title="Edit personal information"
+                        description="Update your name and email address"
+                    />
 
-                <Form
-                    {...ProfileController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    className="space-y-6"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
+                    <Form
+                        {...ProfileController.update.form()}
+                        options={{
+                            preserveScroll: true,
+                        }}
+                        className="space-y-6"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="name">Name</Label>
 
-                                <Input
-                                    id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
-                                />
+                                    <Input
+                                        id="name"
+                                        className="mt-1 block w-full"
+                                        defaultValue={auth.user.name}
+                                        name="name"
+                                        required
+                                        autoComplete="name"
+                                        placeholder="Full name"
+                                    />
 
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
+                                    <InputError
+                                        className="mt-2"
+                                        message={errors.name}
+                                    />
+                                </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="email">Email address</Label>
 
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.email}
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder="Email address"
-                                />
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        className="mt-1 block w-full"
+                                        defaultValue={auth.user.email}
+                                        name="email"
+                                        required
+                                        autoComplete="username"
+                                        placeholder="Email address"
+                                    />
 
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
-                                />
-                            </div>
+                                    <InputError
+                                        className="mt-2"
+                                        message={errors.email}
+                                    />
+                                </div>
 
-                            {mustVerifyEmail &&
-                                auth.user.email_verified_at === null && (
-                                    <div>
-                                        <p className="-mt-4 text-sm text-muted-foreground">
-                                            Your email address is unverified.{' '}
-                                            <Link
-                                                href={send()}
-                                                as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                            >
-                                                Click here to re-send the
-                                                verification email.
-                                            </Link>
-                                        </p>
+                                {mustVerifyEmail &&
+                                    auth.user.email_verified_at === null && (
+                                        <div>
+                                            <p className="-mt-4 text-sm text-muted-foreground">
+                                                Your email address is
+                                                unverified.{' '}
+                                                <Link
+                                                    href={send()}
+                                                    as="button"
+                                                    className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                                >
+                                                    Click here to re-send the
+                                                    verification email.
+                                                </Link>
+                                            </p>
 
-                                        {status ===
-                                            'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
-                                                A new verification link has been
-                                                sent to your email address.
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                                            {status ===
+                                                'verification-link-sent' && (
+                                                <div className="mt-2 text-sm font-medium text-green-600">
+                                                    A new verification link has
+                                                    been sent to your email
+                                                    address.
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
-                            <div className="flex items-center gap-4">
-                                <Button
-                                    disabled={processing}
-                                    data-test="update-profile-button"
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
-
+                                <div className="flex items-center gap-4">
+                                    <Button
+                                        disabled={processing}
+                                        data-test="update-profile-button"
+                                    >
+                                        Save
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                </div>
             </details>
-            <div className="settings-danger-card"><DeleteUser /></div>
+            <div className="settings-danger-card">
+                <DeleteUser />
+            </div>
         </>
     );
 }

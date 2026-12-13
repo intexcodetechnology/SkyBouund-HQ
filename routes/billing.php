@@ -7,13 +7,17 @@ use App\Http\Controllers\PlatformPortalController;
 use App\Http\Middleware\RequireActiveAccount;
 use App\Http\Middleware\RequirePlatformAdministrator;
 use App\Http\Middleware\RequireSubscriberAccount;
+use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/pricing', [PublicController::class, 'pricing'])->name('pricing');
+Route::get('/features', [PublicController::class, 'features'])->name('features');
+Route::get('/plans', [PublicController::class, 'pricing'])->name('plans');
+Route::redirect('/pricing', '/plans', 301)->name('pricing');
 Route::get('/super-admin', [PlatformPortalController::class, 'overview'])->middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatformAdministrator::class]);
 Route::get('/access-restricted', fn () => Inertia::render('auth/access-restricted'))->middleware('auth');
 Route::post('/pricing/select', [PublicController::class, 'select'])->middleware('throttle:20,1');
+Route::post('/plans/select', [PublicController::class, 'select'])->middleware('throttle:20,1')->name('plans.select');
 Route::get('/legal/{policy}', [PublicController::class, 'legal'])->whereIn('policy', ['terms', 'privacy']);
 Route::middleware('guest')->group(function () {
     Route::get('/register', [PublicController::class, 'register'])->name('register');
@@ -21,10 +25,10 @@ Route::middleware('guest')->group(function () {
 });
 Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(function () {
     Route::middleware(RequireSubscriberAccount::class)->group(function () {
-        Route::get('/billing', [BillingController::class, 'index'])->name('billing');
-        Route::get('/billing/checkout', [BillingController::class, 'checkout']);
+        Route::get('/billing', [BillingController::class, 'index'])->middleware(UseTenantWorkspace::class.':navigation')->name('billing');
+        Route::get('/billing/checkout', [BillingController::class, 'checkout'])->middleware(UseTenantWorkspace::class.':navigation');
         Route::post('/billing/checkout', [BillingController::class, 'place'])->middleware('throttle:10,1');
-        Route::get('/billing/orders/{order}', [BillingController::class, 'show'])->whereUuid('order');
+        Route::get('/billing/orders/{order}', [BillingController::class, 'show'])->middleware(UseTenantWorkspace::class.':navigation')->whereUuid('order');
         Route::post('/billing/orders/{order}/payment', [BillingController::class, 'submit'])->whereUuid('order')->middleware('throttle:6,1');
         Route::post('/billing/orders/{order}/cancel', [BillingController::class, 'cancel'])->whereUuid('order');
         Route::get('/billing/invoices/{invoice}', [BillingController::class, 'invoice'])->whereUuid('invoice');
