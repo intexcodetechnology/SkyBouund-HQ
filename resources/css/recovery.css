@@ -1,0 +1,34 @@
+.recovery-layout {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 100dvh;
+    padding: 32px var(--page-gutter);
+}
+.recovery-content { width: 100%; max-width: 480px; min-width: 0; }
+.recovery-logo { width: min(280px, 80%); margin: 0 auto 28px; }
+.recovery-card {
+    border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--foreground);
+    padding: 32px;
+    box-shadow: var(--panel-shadow);
+}
+.recovery-card h1 { font-size: 26px; font-weight: 600; text-align: center; line-height: 1.3; }
+.recovery-description { margin: 16px 0 28px; color: var(--text-secondary); font-size: 14px; line-height: 1.75; text-align: center; }
+.recovery-card input, .recovery-card button[type='submit'] { min-height: 44px; }
+.recovery-card input { background: var(--field-background); }
+.recovery-status { margin-bottom: 20px; padding: 12px; color: var(--primary); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; line-height: 1.7; }
+.recovery-back { margin-top: 24px; text-align: center; font-size: 14px; }
+.recovery-back a { color: var(--primary); }
+.recovery-back a:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+    .recovery-content { animation: sky-reveal-up 550ms ease-out both; }
+}
+@media (max-width: 540px) {
+    .recovery-layout { padding-block: 24px; }
+    .recovery-card { padding: 24px; }
+    .recovery-card h1 { font-size: 24px; }
+}

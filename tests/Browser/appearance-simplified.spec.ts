@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { login } from './support/login';
 
-test('profile retains Billing, Profile and Security and only the sidebar offers equal Light/Dark options', async ({
+test('Super Admin settings retain Profile, Security and Appearance with synchronized Light/Dark controls', async ({
     page,
 }) => {
     await login(page, '.local/e2e-platform-login.json');
@@ -11,9 +11,9 @@ test('profile retains Billing, Profile and Security and only the sidebar offers 
         exact: true,
     });
     await expect(settings.getByRole('link')).toHaveText([
-        'Billing',
         'Profile',
         'Security',
+        'Appearance',
     ]);
     const picker = page.getByRole('radiogroup', {
         name: 'Sidebar appearance',
@@ -55,7 +55,8 @@ test('profile retains Billing, Profile and Security and only the sidebar offers 
         });
     }
     await page.goto('/settings/appearance');
-    await expect(page).toHaveURL(/settings\/profile$/);
+    await expect(page).toHaveURL(/settings\/appearance$/);
+    await expect(page.getByRole('radiogroup')).toHaveCount(2);
     await page
         .getByRole('button', { name: 'Collapse sidebar', exact: true })
         .click();

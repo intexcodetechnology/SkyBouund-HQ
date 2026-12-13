@@ -14,7 +14,7 @@ const pages = [
     ['/platform/audit', 'Audit Logs'],
 ];
 
-test('Super Admin management has one full-width sidebar while personal settings contain only Profile and Security', async ({
+test('Super Admin management has one full-width sidebar while personal settings contain Profile, Security and Appearance', async ({
     page,
 }) => {
     test.setTimeout(180000);
@@ -89,13 +89,14 @@ test('Super Admin management has one full-width sidebar while personal settings 
         await page
             .getByRole('link', { name: 'Account settings', exact: true })
             .click();
-        for (const section of ['Profile', 'Security']) {
+        for (const section of ['Profile', 'Security', 'Appearance']) {
             await settings
                 .getByRole('link', { name: section, exact: true })
                 .click();
             await expect(settings.getByRole('link')).toHaveText([
                 'Profile',
                 'Security',
+                'Appearance',
             ]);
             await expect(
                 settings.getByRole('link', { name: section, exact: true }),

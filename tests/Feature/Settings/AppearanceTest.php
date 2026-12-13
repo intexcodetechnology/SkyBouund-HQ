@@ -63,14 +63,15 @@ class AppearanceTest extends TestCase
         $this->assertSame('dark', $b->fresh()->appearance);
     }
 
-    public function test_legacy_system_preferences_become_dark_and_appearance_page_is_retired(): void
+    public function test_legacy_system_preferences_become_dark_and_appearance_page_uses_the_shared_preference(): void
     {
         $legacy = User::factory()->create();
         $legacy->forceFill(['appearance' => 'system'])->save();
         $light = User::factory()->create();
         $light->forceFill(['appearance' => 'light'])->save();
         $this->actingAs($legacy)->get('/settings/profile')->assertInertia(fn ($page) => $page->where('theme.preference', 'dark'));
-        $this->get('/settings/appearance')->assertRedirect('/settings/profile');
+        $this->get('/settings/appearance')->assertOk()->assertInertia(fn ($page) => $page->component('settings/appearance')->where('theme.scope', 'authenticated')->where('theme.preference', 'dark'));
+        $this->actingAs($light)->get('/settings/appearance')->assertOk()->assertInertia(fn ($page) => $page->component('settings/appearance')->where('theme.preference', 'light')->where('theme.userId', $light->id));
         $migration = require database_path('migrations/2026_12_10_000006_normalize_system_appearance.php');
         $migration->up();
         $this->assertSame('dark', $legacy->fresh()->appearance);

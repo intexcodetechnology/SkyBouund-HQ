@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Controllers\Auth\PasswordRecoveryController;
+use App\Http\Responses\PasswordRecoveryLinkResponse;
 use App\Http\Responses\PortalLoginResponse;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -15,10 +17,13 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -29,6 +34,9 @@ class FortifyServiceProvider extends ServiceProvider
     {
         $this->app->singleton(LoginResponse::class, PortalLoginResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, PortalLoginResponse::class);
+        $this->app->bind(PasswordResetLinkController::class, PasswordRecoveryController::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, PasswordRecoveryLinkResponse::class);
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PasswordRecoveryLinkResponse::class);
     }
 
     /**
@@ -77,10 +85,12 @@ class FortifyServiceProvider extends ServiceProvider
             'email' => $request->email,
             'token' => $request->route('token'),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'loginUrl' => $this->recoveryLoginUrl($request),
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
             'status' => $request->session()->get('status'),
+            'loginUrl' => $this->recoveryLoginUrl($request),
         ]));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
@@ -108,6 +118,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('password-recovery', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
@@ -123,5 +134,14 @@ class FortifyServiceProvider extends ServiceProvider
                 ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
             );
         });
+    }
+
+    private function recoveryLoginUrl(Request $request): string
+    {
+        $portal = $request->query('portal', $request->session()->get('password_recovery_portal', 'subscriber'));
+        $portal = $portal === 'super_admin' ? 'super_admin' : 'subscriber';
+        $request->session()->put('password_recovery_portal', $portal);
+
+        return $portal === 'super_admin' ? '/super-admin/login' : '/login';
     }
 }

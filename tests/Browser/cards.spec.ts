@@ -20,7 +20,7 @@ async function choose(page: Page, mode: 'Light' | 'Dark') {
     await page.getByRole('radio', { name: mode, exact: true }).first().click();
     expect((await saving).status()).toBe(200);
 }
-async function lift(card: Locator) {
+async function highlight(card: Locator, expectedLift = 0) {
     await expect
         .poll(() =>
             card.evaluate((el) => {
@@ -30,7 +30,7 @@ async function lift(card: Locator) {
                     : new DOMMatrixReadOnly(transform).m42;
             }),
         )
-        .toBe(-2);
+        .toBe(expectedLift);
     for (const pseudo of ['::before', '::after']) {
         await expect
             .poll(() =>
@@ -66,7 +66,7 @@ test('subscriber metric, report, agent and subscription cards share theme-aware 
             top: (el as HTMLElement).offsetTop,
         }));
         await card.hover();
-        await lift(card);
+        await highlight(card);
         await expect(card).toHaveCSS(
             'border-top-color',
             mode === 'Dark' ? 'rgb(85, 216, 231)' : 'rgb(0, 99, 113)',
@@ -95,7 +95,7 @@ test('subscriber metric, report, agent and subscription cards share theme-aware 
         await page.goto('/agents');
         const agent = page.locator('.hq-agent').first();
         await agent.hover();
-        await lift(agent);
+        await highlight(agent);
         await expect(page.locator('.hq-panel').first()).toHaveCSS(
             'transform',
             'none',
@@ -111,11 +111,11 @@ test('subscriber metric, report, agent and subscription cards share theme-aware 
             })
             .last();
         await summary.hover();
-        await lift(summary);
+        await highlight(summary);
         await page.goto('/billing');
         const order = page.locator('.billing-grid > .billing-panel').first();
         await order.hover();
-        await lift(order);
+        await highlight(order);
     }
     await page.goto('/dashboard');
     await choose(page, 'Dark');
@@ -162,14 +162,15 @@ test('Super Admin KPI cards animate and nested shortcut parents remain stationar
         await choose(page, mode);
         const metric = page.locator('.platform-metrics .billing-panel').first();
         await metric.hover();
-        await lift(metric);
+        await highlight(metric);
         await page.locator('.platform-metrics').screenshot({
             path: `design/previews/cards-super-admin-${mode.toLowerCase()}.png`,
         });
     }
     const shortcut = page.locator('.platform-shortcuts a').first();
     await shortcut.focus();
-    await lift(shortcut);
+    await highlight(shortcut, -2);
+    await expect(shortcut).toHaveCSS('cursor', 'pointer');
     await expect(
         page
             .locator('.billing-panel')
@@ -184,7 +185,7 @@ test('keyboard focus retains highlights and reduced motion removes all movement'
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const banner = page.locator('.hq-banner');
     await banner.getByRole('link').focus();
-    await lift(banner);
+    await highlight(banner);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(banner).toHaveCSS('transform', 'none');
     expect(
@@ -230,4 +231,59 @@ test('touchscreens keep content and controls accessible without hover-only motio
         ),
     ).toBe(true);
     await context.close();
+});
+
+test('public promotional and plan cards share corners without movement or false click affordances', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const [path, selectors] of [
+        ['/', ['.home-benefits article', '.feature', '.home-security article', '.home-start article', '.login-card']],
+        ['/features', ['.features-card']],
+        ['/plans', ['.plan']],
+    ] as const) {
+        await page.goto(path);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        for (const selector of selectors) {
+            const card = page.locator(selector).first();
+            await card.scrollIntoViewIfNeeded();
+            const before = await card.boundingBox();
+            await card.hover();
+            await highlight(card);
+            await expect(card).toHaveCSS('cursor', 'auto');
+            expect(await card.boundingBox()).toEqual(before);
+            for (const pseudo of ['::before', '::after']) {
+                expect(await card.evaluate((el, p) => {
+                    const style = getComputedStyle(el, p);
+                    return { width: style.width, height: style.height, filter: style.filter, radius: style.borderRadius };
+                }, pseudo)).toEqual({ width: '18px', height: '18px', filter: 'none', radius: '0px' });
+            }
+            await card.screenshot({ path: `design/previews/card-global-${selector.replaceAll(/[^a-z]/g, '')}.png` });
+            await page.mouse.move(0, 0);
+            await expect.poll(() => card.evaluate(el => getComputedStyle(el, '::before').opacity)).toBe('0');
+        }
+    }
+    const plan = page.locator('.plan').first();
+    const select = plan.getByRole('button', { name: 'Select plan', exact: true });
+    await select.focus();
+    await highlight(plan);
+    await select.click();
+    await page.waitForURL('**/register');
+});
+
+test('profile information and billing summaries share highlights while editors remain stationary', async ({ page }) => {
+    await subscriber(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const mode of ['Dark', 'Light'] as const) {
+        await choose(page, mode);
+        await page.goto('/settings/profile');
+        const profile = page.locator('.profile-information-card');
+        await profile.hover();
+        await highlight(profile);
+        await expect(profile).toHaveCSS('cursor', 'auto');
+        await expect(page.locator('.settings-edit-card')).toHaveCSS('transform', 'none');
+        await page.goto('/billing');
+        const summary = page.locator('.billing-grid > .billing-panel').first();
+        await summary.hover();
+        await highlight(summary);
+    }
+    await choose(page, 'Dark');
 });

@@ -130,14 +130,7 @@
     border: 1px solid var(--border);
     border-radius: 16px;
     background: var(--surface);
-    transition:
-        transform 250ms ease,
-        border-color 250ms ease;
     min-width: 0;
-}
-.features-card:hover {
-    border-color: var(--primary);
-    transform: translateY(-2px);
 }
 .features-icon {
     display: inline-flex;

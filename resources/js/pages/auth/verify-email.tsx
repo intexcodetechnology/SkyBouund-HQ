@@ -13,7 +13,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
             {status === 'verification-delivery-failed' && <p role="alert" className="text-destructive">Verification email could not be sent. Check your email service configuration or try resending.</p>}
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <div role="status" className="recovery-status">
                     A new verification link has been sent to the email address
                     you provided during registration.
                 </div>
@@ -22,7 +22,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
             <Form {...send.form()} className="space-y-6 text-center">
                 {({ processing }) => (
                     <>
-                        <Button disabled={processing} variant="secondary">
+                        <Button type="submit" className="w-full" disabled={processing} variant="secondary">
                             {processing && <Spinner />}
                             Resend verification email
                         </Button>

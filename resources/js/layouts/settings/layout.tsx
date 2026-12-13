@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { UserRound, ShieldCheck, CreditCard } from 'lucide-react';
+import { UserRound, ShieldCheck, CreditCard, Palette } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import ProfileAvatar from '@/components/profile-avatar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -25,6 +25,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
               ]
             : []),
         { title: 'Security', href: editSecurity(), icon: ShieldCheck },
+        { title: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
     return (
         <div className="settings-shell">

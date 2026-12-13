@@ -1,5 +1,5 @@
 /* One shared card treatment. Layout and control containers remain stationary. */
-:is(.animated-card, .interactive-card):not(
+:is(.skybound-animated-card, .animated-card, .interactive-card):not(
         [data-card-animation='none'],
         [role='dialog'],
         [data-slot='dialog-content'],
@@ -15,16 +15,23 @@
             [role='combobox'],
             [role='dialog'],
             .animated-card,
-            .interactive-card
+            .interactive-card,
+            .skybound-animated-card
         )
     ) {
     position: relative;
     isolation: isolate;
+    --card-lift: 0px;
+    cursor: auto;
     transition:
         transform 250ms ease,
         border-color 250ms ease,
         background-color 250ms ease,
         box-shadow 250ms ease;
+    &:is(a[href], button:enabled, [role='button'], [data-card-clickable='true']) {
+        --card-lift: -2px;
+        cursor: pointer;
+    }
     &
         :is(
             h1,
@@ -42,8 +49,11 @@
     &::after {
         content: '';
         position: absolute;
-        width: 20px;
-        height: 20px;
+        width: 18px;
+        height: 18px;
+        background: transparent;
+        border-radius: 0;
+        filter: none;
         pointer-events: none;
         opacity: 0;
         transform: scale(0.85);
@@ -55,11 +65,15 @@
     &::before {
         top: 10px;
         left: 10px;
+        right: auto;
+        bottom: auto;
         border-top: 2px solid var(--primary);
         border-left: 2px solid var(--primary);
         transform-origin: top left;
     }
     &::after {
+        top: auto;
+        left: auto;
         bottom: 10px;
         right: 10px;
         border-bottom: 2px solid var(--primary);
@@ -68,9 +82,9 @@
     }
     &:focus-visible,
     &:focus-within {
-        transform: translateY(-2px);
+        transform: translateY(var(--card-lift));
         border-color: var(--primary);
-        background: var(--card-highlight);
+        background: var(--card-hover-bg, var(--card-highlight));
         box-shadow: 0 6px 20px
             color-mix(in srgb, var(--primary) 14%, transparent);
         &::before,
@@ -94,9 +108,9 @@
     }
     @media (hover: hover) and (pointer: fine) {
         &:hover {
-            transform: translateY(-2px);
+            transform: translateY(var(--card-lift));
             border-color: var(--primary);
-            background: var(--card-highlight);
+            background: var(--card-hover-bg, var(--card-highlight));
             box-shadow: 0 6px 20px
                 color-mix(in srgb, var(--primary) 14%, transparent);
             &::before,

@@ -15,14 +15,16 @@
     flex: 1;
 }
 .hq-header {
-    min-height: 83px;
-    border-bottom: 1px solid var(--border);
+    height: var(--app-header-height);
+    min-height: var(--app-header-height);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--app-divider-color);
     background: var(--header-background);
     display: flex;
     align-items: center;
     gap: 18px;
     justify-content: space-between;
-    padding: 14px var(--page-gutter);
+    padding: 10px var(--page-gutter);
 }
 .hq-header h2 {
     font-weight: var(--font-weight-bold);
@@ -516,7 +518,6 @@
     .hq-header {
         padding: 13px 16px;
         gap: 10px;
-        min-height: 74px;
     }
     .hq-header h2 {
         font-size: 16px;

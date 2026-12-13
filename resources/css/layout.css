@@ -1,6 +1,8 @@
 /* Shared page geometry. Individual forms and prose may keep readable width limits. */
 :root {
     --page-gutter: clamp(16px, 2vw, 32px);
+    --app-header-height: 90px;
+    --app-divider-color: rgb(150 190 200 / 18%);
 }
 html,
 body,

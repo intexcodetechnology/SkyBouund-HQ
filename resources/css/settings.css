@@ -5,7 +5,7 @@
 .settings-shell {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
-    min-height: calc(100svh - 83px);
+    min-height: calc(100svh - var(--app-header-height));
 }
 .settings-panel {
     padding: 32px 24px;
@@ -144,9 +144,9 @@
     padding: 12px 0 40px;
 }
 .settings-avatar-large {
-    width: 104px;
-    height: 104px;
-    font-size: 36px;
+    width: 128px;
+    height: 128px;
+    font-size: 44px;
 }
 .profile-overview h3 {
     font-size: 18px;
@@ -262,4 +262,79 @@
 .settings-content form {
     width: 100%;
     max-width: 680px;
+}
+.settings-appearance {
+    min-width: 0;
+}
+.settings-appearance > h2 {
+    font-size: 24px;
+    font-weight: 500;
+    margin-bottom: 16px;
+}
+.settings-appearance-description {
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 24px;
+}
+.settings-appearance-card,
+.settings-appearance-preview {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: clamp(20px, 3vw, 28px);
+    margin-bottom: 24px;
+    background: var(--surface);
+}
+.settings-appearance-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.settings-appearance-heading > svg {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+.settings-appearance h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+.settings-appearance-heading p,
+.appearance-preview-card p,
+.appearance-preview-caption {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.7;
+}
+.appearance-preview-card {
+    margin-top: 20px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+}
+.appearance-preview-label {
+    color: var(--primary);
+    font-weight: 600;
+}
+.appearance-preview-card h4 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-block: 12px;
+}
+.appearance-preview-action {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--text-on-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+.appearance-preview-caption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
 }

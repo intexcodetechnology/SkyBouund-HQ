@@ -396,7 +396,7 @@ export default function Landing() {
                                 <div className="home-security">
                                     {securityPoints.map(
                                         ({ Icon, title, copy }) => (
-                                            <article key={title}>
+                                            <article key={title} className="animated-card">
                                                 <Icon aria-hidden="true" />
                                                 <h3>{title}</h3>
                                                 <p>{copy}</p>
@@ -416,7 +416,7 @@ export default function Landing() {
                                     afternoon.
                                 </h2>
                                 <div className="home-start">
-                                    <article>
+                                    <article className="animated-card">
                                         <div>
                                             <h3>Import your call list</h3>
                                             <p>
@@ -436,7 +436,7 @@ export default function Landing() {
                                         </div>
                                         <StartPicture kind="import" />
                                     </article>
-                                    <article>
+                                    <article className="animated-card">
                                         <div>
                                             <h3>Watch your pipeline move</h3>
                                             <p>
@@ -554,17 +554,6 @@ export default function Landing() {
                                 </div>
                             </section>
                         </main>
-                        <footer>
-                            <span>
-                                © {new Date().getFullYear()} SkyBound HQ. All
-                                rights reserved.
-                            </span>
-                            <div>
-                                <Link href="/legal/terms">Terms</Link>
-                                <Link href="/legal/privacy">Privacy</Link>
-                                <Link href="/login">Account Help</Link>
-                            </div>
-                        </footer>
                     </div>
                 </div>
             </div>
