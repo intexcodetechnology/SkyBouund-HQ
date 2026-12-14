@@ -161,7 +161,8 @@
 }
 .sky-pricing .pricing-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
     gap: 18px;
     margin: 42px 0 32px;
 }
@@ -169,11 +170,15 @@
     border: 1px solid var(--border);
     border-radius: 20px;
     background: linear-gradient(160deg, var(--surface), var(--surface));
-    padding: 29px 27px;
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    padding: 28px;
+    text-align: left;
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 464px;
+    min-height: 0;
     transition:
         transform 0.25s,
         border-color 0.25s,
@@ -218,13 +223,12 @@
     font-size: 13px;
     color: var(--text-secondary);
     line-height: 1.6;
-    min-height: 44px;
+    min-height: 0;
     margin: 0;
 }
 .sky-pricing .price {
-    margin-top: 27px;
-    padding-bottom: 23px;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+    margin-top: 20px;
+    padding-bottom: 0;
 }
 .sky-pricing .price strong {
     font: 800 27px var(--font-sans);
@@ -239,14 +243,15 @@
 }
 .sky-pricing .plan ul {
     list-style: none;
-    margin: 23px 0 27px;
+    margin: 18px 0 0;
     padding: 0;
     display: grid;
-    gap: 14px;
-    flex: 1;
+    gap: 10px;
+    flex: none;
 }
 .sky-pricing .plan li {
     display: flex;
+    align-items: flex-start;
     gap: 11px;
     font-size: 13px;
     color: var(--foreground);
@@ -260,7 +265,7 @@
     width: 100%;
 }
 .sky-pricing .plan-note {
-    text-align: center;
+    text-align: left;
     font-size: 11px;
     color: var(--text-secondary);
     margin-top: 10px;
@@ -471,14 +476,14 @@
     background: var(--surface);
 }
 .sky-pricing .plan .price {
-    margin-top: auto;
-    padding-top: 27px;
+    margin-top: 20px;
+    padding-top: 0;
 }
 .sky-pricing .plan ul {
     flex: 0 0 auto;
 }
 .sky-pricing .plan .button {
-    margin-top: auto;
+    margin-top: 18px;
 }
 .sky-pricing .button:disabled {
     cursor: not-allowed;
@@ -493,6 +498,13 @@
     height: 16px;
     flex-shrink: 0;
     margin-top: 2px;
+}
+.sky-pricing .plan-list-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin-top: 0;
+    color: var(--cyan);
 }
 .sky-pricing .notice-icon {
     flex-shrink: 0;
@@ -524,7 +536,7 @@
     font-size: 32px;
 }
 .sky-pricing .plan ul {
-    min-height: 146px;
+    min-height: 0;
 }
 .sky-pricing .plan.featured {
     border-color: var(--primary);
@@ -560,4 +572,23 @@
 .sky-pricing .plan-sections a:focus-visible {
     color: var(--primary);
     border-color: var(--primary);
+}
+.sky-pricing .pricing-grid:has(> :only-child) {
+    grid-template-columns: minmax(0, 480px);
+}
+.sky-pricing .plan .plan-features {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+}
+.sky-pricing .plan-limits {
+    margin-top: 20px;
+}
+.sky-pricing .plan-section-label {
+    font-size: 12px;
+    font-weight: 700;
+    margin: 0;
+}
+.sky-pricing .plan-limits ul {
+    margin-top: 12px;
 }

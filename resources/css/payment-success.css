@@ -1,0 +1,290 @@
+.subscription-card.payment-success-card {
+    --payment-success-green: #1dde9d;
+    max-width: 540px;
+    padding: clamp(24px, 4vw, 36px);
+    animation: payment-card-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.payment-success-card .subscription-logo {
+    width: min(230px, 100%);
+    margin: 0 auto 30px;
+}
+.payment-success-hero {
+    text-align: center;
+}
+.payment-success-illustration {
+    width: 84px;
+    height: 90px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    margin: 0 auto 20px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+    color: var(--primary);
+}
+.payment-success-illustration::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border: 1px solid color-mix(in srgb, var(--primary) 12%, transparent);
+    border-radius: 12px;
+    pointer-events: none;
+}
+.payment-success-illustration > span {
+    position: absolute;
+    right: -9px;
+    bottom: -6px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    background: var(--payment-success-green);
+    color: var(--background);
+    border: 4px solid var(--surface);
+    border-radius: 50%;
+    animation: payment-check-enter 420ms ease-out 130ms both;
+}
+.payment-success-card h1 {
+    color: var(--text-primary);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0 0 10px;
+}
+.payment-success-card .payment-success-caption {
+    color: var(--text-secondary);
+    font-size: 12px;
+    margin: 0;
+}
+.payment-success-card .payment-success-amount {
+    font-size: clamp(34px, 6vw, 43px);
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    margin: 18px 0 26px;
+    overflow-wrap: anywhere;
+    animation: payment-content-enter 500ms ease-out 180ms both;
+}
+.payment-success-details {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+.payment-success-details > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 17px 0;
+    list-style: none;
+    cursor: pointer;
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.payment-success-details > summary::-webkit-details-marker {
+    display: none;
+}
+.payment-success-details > summary > span {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+}
+.payment-success-details > summary > svg {
+    flex-shrink: 0;
+    transition: transform 220ms ease;
+}
+.payment-success-details[open] > summary > svg {
+    transform: rotate(180deg);
+}
+.payment-success-details dl {
+    display: grid;
+    gap: 15px;
+    margin: 5px 0 20px;
+}
+.payment-success-details dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 18px;
+    animation: payment-content-enter 380ms ease-out var(--detail-delay, 0ms)
+        both;
+}
+.payment-success-details dt {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.7;
+}
+.payment-success-details dd {
+    font-size: 11px;
+    line-height: 1.7;
+    text-align: right;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.payment-success-paid {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    color: var(--payment-success-green);
+}
+.payment-success-documents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 22px;
+}
+.subscription-card.payment-success-card a.payment-success-download,
+.payment-success-card button.payment-success-download {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px;
+    min-height: 44px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-primary);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 600;
+    transition:
+        border-color 250ms,
+        background 250ms;
+}
+.subscription-card.payment-success-card a.payment-success-download:hover {
+    background: var(--accent);
+    border-color: var(--primary);
+}
+.payment-success-card .payment-success-download:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.payment-success-card .payment-success-document-note {
+    text-align: center;
+    font-size: 10px;
+    color: var(--text-secondary);
+    margin: 10px 0 22px;
+    line-height: 1.6;
+}
+.subscription-card.payment-success-card a.payment-success-continue {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 47px;
+    padding: 13px 16px;
+    border: 1px solid var(--primary);
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--text-on-primary);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    transition:
+        background 250ms,
+        box-shadow 250ms;
+}
+.subscription-card.payment-success-card a.payment-success-continue:hover {
+    background: var(--primary-hover);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.payment-success-next > p {
+    color: var(--text-secondary);
+    text-align: center;
+    font-size: 11px;
+    margin: 12px 0 0;
+}
+.payment-success-test-notice {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 12px;
+    margin-top: 24px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+    color: var(--text-secondary);
+}
+.payment-success-test-notice > svg {
+    color: var(--primary);
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+.payment-success-test-notice strong {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0.035em;
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.7;
+}
+.payment-success-test-notice span {
+    display: block;
+    font-size: 8px;
+    line-height: 1.7;
+    margin-top: 3px;
+}
+.subscription-card.payment-success-card a.payment-success-back {
+    display: block;
+    width: fit-content;
+    margin: 20px auto 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-decoration: none;
+}
+.payment-success-card :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}
+@keyframes payment-card-enter {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes payment-check-enter {
+    from {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+@keyframes payment-content-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@media (max-width: 420px) {
+    .payment-success-documents {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .payment-success-card h1 {
+        font-size: 24px;
+    }
+    .payment-success-details dl > div {
+        gap: 12px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .payment-success-card,
+    .payment-success-card * {
+        animation: none !important;
+        transition: none !important;
+    }
+}

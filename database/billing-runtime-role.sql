@@ -18,7 +18,7 @@ GRANT SELECT, INSERT, UPDATE ON skybound.subscription_plans TO 'skybound_billing
 GRANT SELECT, INSERT, UPDATE ON skybound.pending_organisation_registrations TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.subscriptions TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.payment_transactions TO 'skybound_billing'@'%';
-GRANT SELECT, INSERT ON skybound.invoices TO 'skybound_billing'@'%';
+GRANT SELECT, INSERT, UPDATE ON skybound.invoices TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT ON skybound.billing_audit_logs TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.billing_email_outbox TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.workspace_settings TO 'skybound_billing'@'%';

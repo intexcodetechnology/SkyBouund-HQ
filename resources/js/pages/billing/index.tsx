@@ -34,7 +34,9 @@ export default function Billing({
                 Account security and organization membership checks still apply.
             </p>
             <div className="billing-actions">
-                <a href="/plans">Select a plan / renew / change plan</a>
+                <a href="/plans">
+                    Renew subscription / select billing interval
+                </a>
                 {registration && !registration.organisation_id && (
                     <a href="/billing/checkout">Resume checkout</a>
                 )}
@@ -51,6 +53,12 @@ export default function Billing({
             <div className="billing-grid">
                 {orders.map((order) => (
                     <Panel key={order.id} title={order.snapshot.name}>
+                        {order.payment_mode === 'dummy' && (
+                            <p>
+                                TEST subscription — simulated payment, no real
+                                money charged.
+                            </p>
+                        )}
                         <p>
                             {order.status.replaceAll('_', ' ')} ·{' '}
                             {order.entitlement_source === 'internal_test'
@@ -105,7 +113,12 @@ export default function Billing({
                                     {invoice.number} · {date(invoice.issued_at)}
                                 </span>
                                 <a href={`/billing/invoices/${invoice.id}`}>
-                                    Download PDF
+                                    Download Invoice
+                                </a>
+                                <a
+                                    href={`/billing/invoices/${invoice.id}?type=receipt`}
+                                >
+                                    Download Receipt
                                 </a>
                             </li>
                         ))}

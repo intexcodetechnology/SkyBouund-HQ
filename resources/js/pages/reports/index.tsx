@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     Panel,
-    PageHeading,
+    PageIntro,
     Field,
     can,
     useWorkspace,
@@ -47,8 +47,7 @@ export default function Reports({
         <>
             <Head title="Reports & Analytics" />
             <Panel>
-                <PageHeading
-                    title="Reports & Analytics"
+                <PageIntro
                     description="Branch-scoped customer reports from MySQL. Date filters use customer creation time in UTC."
                 />
                 <form className="hq-toolbar my-6" onSubmit={apply}>

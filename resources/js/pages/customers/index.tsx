@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import {
     Panel,
-    PageHeading,
+    PageIntro,
     Field,
     Pagination,
     Empty,
@@ -303,8 +303,7 @@ export default function Customers({
         <>
             <Head title="Customer Database" />
             <Panel>
-                <PageHeading
-                    title="Customer Database"
+                <PageIntro
                     description="Company-owned customer records, installations and lead outcomes."
                     action={
                         can('customers.create', workspace) && (

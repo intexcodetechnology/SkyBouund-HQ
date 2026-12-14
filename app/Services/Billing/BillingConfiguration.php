@@ -9,6 +9,23 @@ final class BillingConfiguration
 {
     public const FEATURES = ['dashboard', 'customers', 'tasks', 'agents', 'reports', 'products', 'auto-dialing', 'system-settings'];
 
+    public function standardPlan(): ?Plan
+    {
+        $selected = Plan::where('public_slot', 1)->first();
+        if ($selected) {
+            return $selected;
+        }
+        $candidates = Plan::where('active', true)->get()->filter(fn ($p) => $this->available($p));
+
+        return $candidates->count() === 1 ? $candidates->first() : null;
+    }
+
+    public function dummyEnabled(): bool
+    {
+        return config('billing.dummy_enabled') === true
+            && (app()->environment('local') || (app()->environment('testing') && app()->runningUnitTests()));
+    }
+
     /** @return array<string, mixed> */
     public function get(): array
     {

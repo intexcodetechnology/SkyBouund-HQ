@@ -5,11 +5,9 @@ namespace App\Http\Controllers\Billing;
 use App\Http\Controllers\Controller;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
-use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Services\Billing\BillingAccess;
-use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoicePdf;
 use Illuminate\Http\RedirectResponse;
@@ -29,29 +27,26 @@ final class BillingController extends Controller
         return Inertia::render('billing/index', ['orders' => $orders, 'organisations' => DB::connection('billing')->table('organisations')->whereIn('id', $ids)->get(), 'registration' => Registration::where('user_id', $r->user()->id)->first(), 'invoices' => Invoice::whereIn('organisation_id', $ids)->latest()->get(['id', 'number', 'issued_at', 'organisation_id']), 'payments' => Payment::whereIn('subscription_id', $orders->pluck('id'))->latest()->get(['id', 'subscription_id', 'status', 'submitted_reference', 'review_note', 'amount', 'created_at']), 'billingProfiles' => DB::connection('billing')->table('workspace_settings')->whereIn('organisation_id', $ids)->get()->mapWithKeys(fn ($row) => [$row->organisation_id => json_decode($row->settings, true)['billing'] ?? null])]);
     }
 
-    public function checkout(Request $r): Response|RedirectResponse
+    public function checkout(Request $r): RedirectResponse
     {
-        $registration = Registration::where('user_id', $r->user()->id)->first();
-        $offer = $r->session()->get('selected_offer', $registration ? ['plan_id' => $registration->plan_id, 'cycle' => $registration->cycle] : null);
-        $plan = $offer ? Plan::whereKey($offer['plan_id'])->first() : null;
-        if (! $plan) {
-            return redirect('/plans');
-        }
-
-        return Inertia::render('billing/checkout', ['plan' => $plan, 'cycle' => $offer['cycle'], 'configurationReady' => app(BillingConfiguration::class)->ready() && app(BillingConfiguration::class)->available($plan, $offer['cycle']), 'configuration' => array_intersect_key(app(BillingConfiguration::class)->get(), array_flip(['tax_mode', 'tax_basis_points', 'tax_label', 'payment_instructions'])), 'registration' => $registration, 'organisations' => DB::connection('billing')->table('organisations')->whereIn('id', app(BillingAccess::class)->organisationIds($r->user()))->get()]);
+        return redirect('/checkout');
     }
 
     public function place(Request $r): RedirectResponse
     {
-        $data = $r->validate(['plan_id' => 'required|uuid', 'cycle' => 'required|in:monthly,yearly', 'organisation_id' => 'nullable|uuid', 'company' => 'required|string|max:255', 'address' => 'required|string|max:1500', 'email' => 'required|email|max:255', 'registration_number' => 'required|string|max:120', 'tax_id' => 'nullable|string|max:120']);
-        $order = app(BillingService::class)->checkout($r->user(), Plan::whereKey($data['plan_id'])->firstOrFail(), $data['cycle'], array_intersect_key($data, array_flip(['company', 'address', 'email', 'registration_number', 'tax_id'])), $data['organisation_id'] ?? null);
+        $offer = $r->validate(['plan_id' => 'required|uuid', 'cycle' => 'required|in:monthly,yearly']);
+        $r->session()->put('selected_offer', $offer);
+        $r->merge(['name' => $r->user()->name]);
 
-        return redirect('/billing/orders/'.$order->id);
+        return app(PayFirstController::class)->create($r);
     }
 
-    public function show(Request $r, string $order): Response
+    public function show(Request $r, string $order): Response|RedirectResponse
     {
         $order = app(BillingAccess::class)->order($r->user(), $order);
+        if ($order->payment_mode === 'dummy') {
+            return redirect('/checkout/'.$order->id);
+        }
 
         return Inertia::render('billing/order', ['order' => $order, 'payments' => Payment::where('subscription_id', $order->id)->latest()->get(), 'invoice' => Invoice::where('subscription_id', $order->id)->first(['id', 'number']), 'activationWorkspace' => $order->organisation_id ? DB::connection('billing')->table('organisations')->where('id', $order->organisation_id)->first(['name', 'workspace_status']) : null]);
     }
@@ -90,7 +85,8 @@ final class BillingController extends Controller
     {
         $invoice = Invoice::whereKey($invoice)->whereIn('organisation_id', app(BillingAccess::class)->organisationIds($r->user()))->firstOrFail();
 
-        return response(app(InvoicePdf::class)->render($invoice))->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="'.$invoice->number.'.pdf"')->header('Cache-Control', 'private, no-store');
+        $type = $r->validate(['type' => 'nullable|in:invoice,receipt'])['type'] ?? 'invoice';
+        return response(app(InvoicePdf::class)->render($invoice, $type))->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="'.$invoice->number.($type === 'receipt' ? '-receipt' : '').'.pdf"')->header('Cache-Control', 'private, no-store');
     }
 
     public function workspace(Request $r, string $organisation): RedirectResponse

@@ -6,12 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Plan;
-use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoicePdf;
+use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,18 +22,23 @@ final class PlatformController extends Controller
 {
     public function index(Request $request): Response
     {
-        $page = (int) ($request->validate(['page' => 'nullable|integer|min:1|max:1000000'])['page'] ?? 1);
-        $offset = ($page - 1) * 100;
-        $db = DB::connection('billing');
-        $hasMore = collect(['payment_transactions', 'subscriptions', 'pending_organisation_registrations', 'organisations', 'invoices', 'billing_audit_logs', 'billing_email_outbox'])->contains(fn ($table) => $db->table($table)->offset($page * 100)->limit(1)->exists());
+        $section = $request->route('section') ?? 'Payments';
+        $presentation = app(PlatformPresentation::class);
+        $configuration = app(BillingConfiguration::class);
+        $data = match ($section) {
+            'Audit' => $presentation->audit($request),
+            'Plans', 'Configuration' => ['rows' => [], 'stats' => [], 'filters' => [], 'total' => 0, 'page' => 1, 'hasMore' => false],
+            default => $presentation->management($request, $section),
+        };
+        app(BillingAccess::class)->audit($request->user()->id, 'platform.management_viewed', metadata: ['section' => $section]);
 
-        app(BillingAccess::class)->audit($request->user()->id, 'platform.management_viewed', metadata: ['section' => $request->route('section') ?? 'Payments']);
-
-        return Inertia::render('platform/billing', ['section' => $request->route('section'), 'page' => $page, 'hasMore' => $hasMore, 'configuration' => app(BillingConfiguration::class)->get(), 'ready' => app(BillingConfiguration::class)->ready(),
-            'plans' => Plan::orderBy('name')->get(), 'payments' => Payment::with('subscription:id,billing_details,snapshot,cycle')->latest()->offset($offset)->limit(100)->get(), 'subscriptions' => Subscription::latest()->offset($offset)->limit(100)->get(),
-            'registrations' => Registration::latest()->offset($offset)->limit(100)->get(), 'organisations' => $db->table('organisations')->orderBy('name')->offset($offset)->limit(100)->get(),
-            'invoices' => Invoice::latest()->offset($offset)->limit(100)->get(['id', 'number', 'organisation_id', 'issued_at']),
-            'audit' => $db->table('billing_audit_logs')->latest('id')->offset($offset)->limit(100)->get(), 'emails' => $db->table('billing_email_outbox')->latest('id')->offset($offset)->limit(100)->get(['id', 'event_key', 'status', 'attempts', 'sent_at'])]);
+        return Inertia::render('platform/billing', [
+            ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required'])) : [], 'ready' => $configuration->ready(),
+            'plans' => in_array($section, ['Plans', 'Configuration']) ? collect([$configuration->standardPlan()])->filter()->values() : [],
+            'systemStatus' => ['dummy_enabled' => $configuration->dummyEnabled(), 'mail_configured' => ! in_array(config('mail.default'), ['log', 'array'], true),
+                'email_queue' => $section === 'Configuration' ? DB::connection('billing')->table('billing_email_outbox')->select('status', DB::raw('COUNT(*) as total'))->groupBy('status')->pluck('total', 'status') : [],
+                'single_owner' => true, 'currency' => 'MYR'],
+        ]);
     }
 
     public function configuration(Request $r): RedirectResponse
@@ -43,6 +48,9 @@ final class PlatformController extends Controller
             'invoice_prefix' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/'],
             'payment_instructions' => 'nullable|string|max:8000', 'tax_mode' => 'nullable|in:none,configured', 'tax_basis_points' => 'nullable|integer|min:0|max:10000', 'tax_label' => 'nullable|string|max:100',
             'terms_content' => 'nullable|string|max:100000', 'privacy_content' => 'nullable|string|max:100000', 'terms_url' => 'nullable|url:https|max:1000', 'privacy_url' => 'nullable|url:https|max:1000',
+            'terms_title' => 'nullable|string|max:120', 'privacy_title' => 'nullable|string|max:120',
+            'terms_effective_date' => 'nullable|date_format:Y-m-d', 'privacy_effective_date' => 'nullable|date_format:Y-m-d',
+            'terms_updated_at' => 'nullable|date_format:Y-m-d', 'privacy_updated_at' => 'nullable|date_format:Y-m-d',
             'policy_version' => 'nullable|string|max:100', 'policies_approved' => 'required|boolean', 'phone_required' => 'required|boolean',
         ]);
         if ($data['policies_approved']) {
@@ -56,7 +64,7 @@ final class PlatformController extends Controller
             $db->table('billing_settings')->insertOrIgnore(['id' => 1, 'configuration' => '{}', 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $previous = $db->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
             $old = json_decode($previous->configuration, true);
-            $policyChanged = collect(['terms_content', 'privacy_content', 'terms_url', 'privacy_url'])->contains(fn ($key) => ($old[$key] ?? null) !== ($data[$key] ?? null));
+            $policyChanged = collect(['terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at'])->contains(fn ($key) => ($old[$key] ?? null) !== ($data[$key] ?? null));
             abort_if($policyChanged && ($old['policies_approved'] ?? false) && ($old['policy_version'] ?? null) === ($data['policy_version'] ?? null), 422, 'Change the policy version when updating published policies.');
             $db->table('billing_settings')->where('id', 1)->update(['configuration' => json_encode($data, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
             app(BillingAccess::class)->audit($r->user()->id, 'billing.configuration_updated', metadata: ['fields' => array_keys($data)]);
@@ -67,17 +75,21 @@ final class PlatformController extends Controller
 
     public function plan(Request $r, ?string $plan = null): RedirectResponse
     {
-        $data = $r->validate(['name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'required|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1']);
+        $data = $r->validate(['terms' => 'nullable|string|max:8000', 'name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'required|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1']);
         abort_unless(collect(array_keys($data['features']))->every(fn ($key) => in_array($key, BillingConfiguration::FEATURES, true)), 422);
         abort_if($data['limits']['agents'] > $data['limits']['users'], 422, 'Agent limit cannot exceed the user limit.');
         abort_if($data['active'] && (! (($data['features']['dashboard'] ?? false)) || (empty($data['monthly_amount']) && empty($data['yearly_amount']))), 422, 'An active plan requires dashboard access and at least one price.');
         DB::connection('billing')->transaction(function () use ($r, $plan, $data) {
+            DB::connection('billing')->table('billing_settings')->insertOrIgnore(['id' => 1, 'configuration' => '{}', 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            DB::connection('billing')->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
+            $standard = app(BillingConfiguration::class)->standardPlan();
+            abort_if($standard && $standard->id !== $plan, 422, 'SkyBound HQ has one subscription package. Edit the existing Standard Plan. Historical offers are retained for existing records.');
             $model = $plan ? Plan::whereKey($plan)->lockForUpdate()->firstOrFail() : new Plan;
             if ($plan) {
                 abort_unless($model->version === ($data['version'] ?? null), 409, 'The plan changed. Refresh before editing.');
             }
             unset($data['version']);
-            $model->fill([...$data, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1])->save();
+            $model->fill([...$data, 'public_slot' => 1, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1])->save();
             app(BillingAccess::class)->audit($r->user()->id, 'plan.saved', $model->id);
         });
 
@@ -113,17 +125,20 @@ final class PlatformController extends Controller
             $payment = Payment::whereKey($payment)->firstOrFail();
             $order = Subscription::whereKey($payment->subscription_id)->lockForUpdate()->firstOrFail();
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($payment->provider === 'dummy') {
+                app(\App\Services\Billing\PayFirstService::class)->enabled();
+            }
             if ($payment->status === 'refunded') {
                 return;
             }
             abort_unless($payment->status === 'paid', 409);
             $payment->update(['status' => 'refunded', 'review_note' => $data['reason']]);
             $order->update(['status' => 'cancelled']);
-            app(BillingAccess::class)->audit($r->user()->id, 'payment.external_refund_recorded', $payment->id, $order->organisation_id, ['reason' => $data['reason']]);
-            app(BillingService::class)->email('refund:'.$payment->id, $order->billing_details['email'], 'Refund recorded', ['message' => 'The administrator has recorded an externally completed refund. The associated subscription is cancelled.', 'order_id' => $order->id]);
+            app(BillingAccess::class)->audit($r->user()->id, $payment->provider === 'dummy' ? 'dummy.payment_refunded' : 'payment.external_refund_recorded', $payment->id, $order->organisation_id, ['reason' => $data['reason']]);
+            app(BillingService::class)->email('refund:'.$payment->id, $order->billing_details['email'], 'Refund recorded', ['message' => $payment->provider === 'dummy' ? 'TEST refund recorded. No money moved. The associated test subscription is cancelled.' : 'The administrator has recorded an externally completed refund. The associated subscription is cancelled.', 'order_id' => $order->id]);
         });
 
-        return back()->with('success', 'External refund recorded. This action does not transfer money or issue an e-Invoice credit note.');
+        return back()->with('success', 'Refund status recorded. This action does not transfer money or issue an e-Invoice credit note.');
     }
 
     public function invoice(Request $request, string $invoice): \Illuminate\Http\Response
@@ -132,6 +147,7 @@ final class PlatformController extends Controller
 
         app(BillingAccess::class)->audit($request->user()->id, 'platform.invoice_downloaded', $invoice->id, $invoice->organisation_id);
 
-        return response(app(InvoicePdf::class)->render($invoice))->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="'.$invoice->number.'.pdf"')->header('Cache-Control', 'private, no-store');
+        $type = $request->validate(['type' => 'nullable|in:invoice,receipt'])['type'] ?? 'invoice';
+        return response(app(InvoicePdf::class)->render($invoice, $type))->header('Content-Type', 'application/pdf')->header('Content-Disposition', ($request->boolean('view') ? 'inline' : 'attachment').'; filename="'.$invoice->number.($type === 'receipt' ? '-receipt' : '').'.pdf"')->header('Cache-Control', 'private, no-store');
     }
 }

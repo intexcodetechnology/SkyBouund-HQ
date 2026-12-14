@@ -32,6 +32,12 @@ final class BillingAccess
     public function current(string $org): ?Subscription
     {
         return Subscription::where('organisation_id', $org)->where('status', 'active')->where('period_start', '<=', now())
+            ->where(function ($q) {
+                $q->where('payment_mode', 'live');
+                if (app(BillingConfiguration::class)->dummyEnabled()) {
+                    $q->orWhere('payment_mode', 'dummy');
+                }
+            })
             ->where('period_end', '>', now())->where(function ($access) {
                 $access->where(fn ($paid) => $paid->where('entitlement_source', 'paid')->whereExists(fn ($q) => $q->selectRaw('1')->from('payment_transactions')->whereColumn('payment_transactions.subscription_id', 'subscriptions.id')->where('payment_transactions.status', 'paid')));
                 if (app()->environment(['local', 'staging']) || (app()->environment('testing') && app()->runningUnitTests())) {

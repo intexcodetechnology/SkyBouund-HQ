@@ -1,0 +1,165 @@
+.dummy-test-banner {
+    display: flex;
+    gap: 10px;
+    padding: 16px;
+    margin-bottom: 22px;
+    background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--primary);
+}
+.dummy-test-banner svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.dummy-test-banner strong {
+    display: block;
+    font-size: 11px;
+    line-height: 1.7;
+}
+.dummy-test-banner span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 5px;
+}
+.dummy-methods {
+    border: 0;
+    padding: 0;
+    margin: 8px 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.dummy-methods legend {
+    font-size: 13px;
+    font-weight: 650;
+    margin-bottom: 12px;
+}
+.dummy-methods legend span {
+    color: var(--primary);
+}
+.subscription-form label.dummy-method {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-content: start;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    cursor: pointer;
+    min-width: 0;
+    transition:
+        border-color 220ms,
+        background 220ms,
+        box-shadow 220ms;
+}
+.dummy-method input[type='radio'] {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+.dummy-method > svg {
+    color: var(--primary);
+}
+.dummy-method strong {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+.dummy-method span {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+}
+.dummy-method small {
+    font-size: 10px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+.subscription-form .dummy-method.is-selected,
+.subscription-form .dummy-method:hover {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}
+.dummy-method:focus-within {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+.dummy-method .dummy-method-check {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+}
+.dummy-card-fields {
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+.dummy-card-fields h2 {
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.7;
+}
+.dummy-card-fields p {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.7;
+    margin-block: 10px 16px;
+}
+.dummy-card-fields > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.dummy-card-fields input {
+    min-width: 0;
+    font-size: 11px;
+    cursor: default;
+}
+.dummy-payment-summary dd {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+.dummy-secondary-button {
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-primary);
+    background: transparent;
+    cursor: pointer;
+    transition: border-color 220ms;
+}
+.dummy-secondary-button:hover {
+    border-color: var(--primary);
+}
+.dummy-pending-note,
+.dummy-renewal-note {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+}
+.dummy-back-link {
+    margin-top: 24px;
+    text-align: center;
+}
+@media (max-width: 480px) {
+    .dummy-methods,
+    .dummy-card-fields > div {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dummy-method,
+    .dummy-secondary-button {
+        transition: none !important;
+    }
+}

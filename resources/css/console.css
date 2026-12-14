@@ -52,7 +52,7 @@
     backdrop-filter: blur(16px) saturate(150%);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
-.hq-header h2 {
+.hq-header h1 {
     font-weight: 800;
     letter-spacing: -0.03em;
 }
@@ -105,11 +105,6 @@
     flex-shrink: 0;
 }
 
-.hq-page-heading h1 {
-    font-size: 24px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-}
 
 /* ---------- Metrics. */
 /* The top accent is drawn by cards.css and extends on hover. */

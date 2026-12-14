@@ -9,9 +9,26 @@
     min-height: 100dvh;
 }
 .settings-panel {
+    display: flex;
+    flex-direction: column;
     background: var(--background);
     border-right: 1px solid var(--border);
     min-width: 0;
+}
+.settings-panel-heading {
+    flex-shrink: 0;
+}
+.settings-panel-footer {
+    margin-top: auto;
+    padding: 24px 16px 28px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.6;
+}
+.settings-system-watermark {
+    margin-top: 6px;
+    font-size: 10px;
 }
 .settings-panel-heading,
 .settings-content-heading {
@@ -31,7 +48,7 @@
 .settings-panel .settings-panel-heading h1,
 .settings-content-heading h2 {
     font-size: 20px;
-    font-weight: 500;
+    font-weight: 700;
     line-height: 28px;
     letter-spacing: -0.03em;
     margin: 0;

@@ -2,18 +2,25 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\VerifiedSubscriberResponse;
+use App\Models\Billing\Subscription;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\PayFirstService;
 use App\Services\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Contracts\VerifyEmailResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,7 +29,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(VerifyEmailResponse::class, VerifiedSubscriberResponse::class);
         $this->app->scoped(TenantContext::class);
+        $this->app->bind(\App\Services\Billing\PaymentProvider::class, \App\Services\Billing\DummyPaymentProvider::class);
     }
 
     /**
@@ -31,10 +40,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        foreach (['subscription-checkout' => 10, 'dummy-bank' => 20, 'paid-registration' => 5, 'registration-recovery' => 3] as $name => $limit) {
+            RateLimiter::for($name, fn ($request) => Limit::perMinute($limit)->by($request->ip()));
+        }
+        Event::listen(Login::class, function (Login $event) {
+            $event->user->forceFill(['last_login_at' => Date::now()])->saveQuietly();
+        });
         Event::listen(Verified::class, function ($event) {
             if ($event->user->account_status === 'pending_verification') {
                 $event->user->forceFill(['account_status' => 'active'])->save();
                 app(BillingService::class)->email('verified:'.$event->user->id, $event->user->email, 'Email verified', ['message' => 'Your email is verified. Continue to checkout to activate your paid workspace.']);
+            }
+            foreach (Subscription::where('buyer_id', $event->user->id)->where('payment_mode', 'dummy')->where('status', 'pending_verification')->get() as $order) {
+                app(PayFirstService::class)->activate($order);
             }
         });
         VerifyEmail::toMailUsing(fn ($user, $url) => (new MailMessage)->subject('Verify your SkyBound HQ email')->view('billing.email', ['heading' => 'Verify your email address', 'details' => ['message' => 'Welcome to SkyBound HQ. Verify your email using this expiring secure link before continuing to checkout.', 'action_url' => $url, 'action_label' => 'Verify email']]));

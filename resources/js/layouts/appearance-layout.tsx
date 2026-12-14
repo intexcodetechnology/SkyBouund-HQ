@@ -15,8 +15,19 @@ export default function AppearanceLayout({
     const { theme } = page.props;
     const publicRoot = useRef<HTMLDivElement>(null);
     const path = page.url.split(/[?#]/)[0];
-    const showFooter = ['/', '/features', '/plans', '/legal/terms', '/legal/privacy'].includes(path);
-    usePublicScrollReveal(publicRoot, theme.scope === 'public' ? page.url.split(/[?#]/)[0] : null);
+    const showFooter = [
+        '/',
+        '/features',
+        '/plans',
+        '/terms',
+        '/privacy',
+        '/legal/terms',
+        '/legal/privacy',
+    ].includes(path);
+    usePublicScrollReveal(
+        publicRoot,
+        theme.scope === 'public' ? page.url.split(/[?#]/)[0] : null,
+    );
     useLayoutEffect(() => {
         configureTheme(theme);
     }, [theme.scope, theme.userId, theme.preference]);

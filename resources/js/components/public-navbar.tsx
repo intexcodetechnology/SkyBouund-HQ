@@ -10,7 +10,10 @@ const links = [
     { label: 'Plans', href: '/plans' },
 ];
 
-export default function PublicNavbar() {
+export default function PublicNavbar({
+    onGetStarted,
+    preparingCheckout = false,
+}: { onGetStarted?: () => void; preparingCheckout?: boolean } = {}) {
     const { url } = usePage();
     const path = url.split(/[?#]/)[0];
     const [open, setOpen] = useState(false);
@@ -74,14 +77,30 @@ export default function PublicNavbar() {
             >
                 User Login
             </Link>
-            <Link
-                href="/plans"
-                className="public-navbar__cta"
-                onClick={() => setOpen(false)}
-            >
-                Get Started
-                <ArrowUpRight aria-hidden="true" />
-            </Link>
+            {onGetStarted ? (
+                <button
+                    type="button"
+                    className="public-navbar__cta"
+                    disabled={preparingCheckout}
+                    aria-busy={preparingCheckout}
+                    onClick={() => {
+                        setOpen(false);
+                        onGetStarted();
+                    }}
+                >
+                    {preparingCheckout ? 'Preparing checkout…' : 'Get Started'}
+                    <ArrowUpRight aria-hidden="true" />
+                </button>
+            ) : (
+                <Link
+                    href="/plans"
+                    className="public-navbar__cta"
+                    onClick={() => setOpen(false)}
+                >
+                    Get Started
+                    <ArrowUpRight aria-hidden="true" />
+                </Link>
+            )}
         </>
     );
     return (

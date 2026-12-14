@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Billing\PayFirstController;
 use App\Http\Controllers\Billing\PlatformController;
 use App\Http\Controllers\Billing\PublicController;
 use App\Http\Controllers\PlatformPortalController;
@@ -13,12 +14,25 @@ use Inertia\Inertia;
 
 Route::get('/features', [PublicController::class, 'features'])->name('features');
 Route::get('/plans', [PublicController::class, 'pricing'])->name('plans');
+Route::get('/checkout', [PayFirstController::class, 'details']);
+Route::post('/checkout', [PayFirstController::class, 'create'])->middleware('throttle:subscription-checkout');
+Route::get('/checkout/{order}', [PayFirstController::class, 'show'])->whereUuid('order');
+Route::post('/checkout/{order}/bank', [PayFirstController::class, 'bank'])->whereUuid('order')->middleware('throttle:dummy-bank');
+Route::post('/checkout/{order}/payment', [PayFirstController::class, 'payment'])->whereUuid('order')->middleware('throttle:dummy-bank');
+Route::post('/checkout/{order}/outcome', [PayFirstController::class, 'outcome'])->whereUuid('order')->middleware('throttle:dummy-bank');
+Route::get('/checkout/{order}/document', [PayFirstController::class, 'document'])->whereUuid('order');
+Route::get('/onboarding/{order}/{token}', [PayFirstController::class, 'onboarding'])->whereUuid('order');
+Route::post('/onboarding/{order}/{token}', [PayFirstController::class, 'register'])->whereUuid('order')->middleware('throttle:paid-registration');
+Route::get('/subscription/resume', fn () => Inertia::render('public/resume-registration'));
+Route::post('/subscription/resume', [PayFirstController::class, 'resume'])->middleware('throttle:registration-recovery');
 Route::redirect('/pricing', '/plans', 301)->name('pricing');
 Route::get('/super-admin', [PlatformPortalController::class, 'overview'])->middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatformAdministrator::class]);
 Route::get('/access-restricted', fn () => Inertia::render('auth/access-restricted'))->middleware('auth');
 Route::post('/pricing/select', [PublicController::class, 'select'])->middleware('throttle:20,1');
 Route::post('/plans/select', [PublicController::class, 'select'])->middleware('throttle:20,1')->name('plans.select');
-Route::get('/legal/{policy}', [PublicController::class, 'legal'])->whereIn('policy', ['terms', 'privacy']);
+Route::get('/terms', [PublicController::class, 'legal'])->defaults('policy', 'terms')->name('terms');
+Route::get('/privacy', [PublicController::class, 'legal'])->defaults('policy', 'privacy')->name('privacy');
+Route::get('/legal/{policy}', fn (\Illuminate\Http\Request $request, string $policy) => redirect('/'.$policy.($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301))->whereIn('policy', ['terms', 'privacy']);
 Route::middleware('guest')->group(function () {
     Route::get('/register', [PublicController::class, 'register'])->name('register');
     Route::post('/register', [PublicController::class, 'store'])->middleware('throttle:5,1')->name('register.store');

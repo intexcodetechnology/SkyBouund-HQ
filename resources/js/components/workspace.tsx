@@ -60,19 +60,16 @@ export function Panel({
         </section>
     );
 }
-export function PageHeading({
-    title,
+export function PageIntro({
     description,
     action,
 }: {
-    title: string;
     description: string;
     action?: ReactNode;
 }) {
     return (
-        <div className="hq-page-heading">
+        <div className="hq-page-intro">
             <div>
-                <h1>{title}</h1>
                 <p>{description}</p>
             </div>
             {action}

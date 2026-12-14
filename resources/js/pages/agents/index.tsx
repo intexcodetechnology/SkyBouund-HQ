@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Panel, PageHeading, Empty } from '@/components/workspace';
+import { Panel, PageIntro, Empty } from '@/components/workspace';
 export default function Agents({
     agents,
 }: {
@@ -9,8 +9,7 @@ export default function Agents({
         <>
             <Head title="Agent Management" />
             <Panel>
-                <PageHeading
-                    title="Agent Management"
+                <PageIntro
                     description="Active people authorised to work in this branch."
                 />
                 <div className="hq-agent-grid mt-6">

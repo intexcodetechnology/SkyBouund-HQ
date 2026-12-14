@@ -1,0 +1,87 @@
+<?php
+
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
+use App\Models\Billing\Plan;
+use App\Models\Billing\Registration;
+use App\Models\Billing\Subscription;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+uses(DatabaseMigrations::class);
+
+beforeEach(function () {
+    $this->withoutVite();
+    $this->owner = User::factory()->create(['platform_role' => 'super_admin']);
+    $this->subscriber = User::factory()->create(['name' => 'Presentation Subscriber']);
+    $this->org = (string) Str::uuid();
+    $this->branch = (string) Str::uuid();
+    DB::table('organisations')->insert(['id' => $this->org, 'name' => 'TEST Presentation Workspace', 'workspace_status' => 'ready', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('branches')->insert(['id' => $this->branch, 'organisation_id' => $this->org, 'name' => 'Headquarters', 'created_at' => now(), 'updated_at' => now()]);
+    $this->plan = Plan::create(['name' => 'TEST Presentation Plan', 'public_slot' => 1, 'active' => false, 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+    $reg = Registration::create(['user_id' => $this->subscriber->id, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'company_name' => 'TEST Presentation Workspace', 'organisation_id' => $this->org, 'legal_acceptance' => []]);
+    $snapshot = ['name' => $this->plan->name, 'currency' => 'MYR', 'total' => 12345, 'subtotal' => 12345, 'tax' => 0, 'tax_mode' => 'none', 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1], 'issuer' => ['issuer_name' => 'TEST issuer', 'issuer_address' => 'TEST address', 'issuer_registration' => 'TEST ONLY']];
+    $billing = ['name' => $this->subscriber->name, 'company' => 'TEST Presentation Workspace', 'email' => $this->subscriber->email, 'address' => '', 'registration_number' => ''];
+    $this->subscription = Subscription::create(['buyer_id' => $this->subscriber->id, 'registration_id' => $reg->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'snapshot' => $snapshot, 'billing_details' => $billing, 'period_start' => now()->subDay(), 'period_end' => now()->addMonth()]);
+    $this->payment = Payment::create(['subscription_id' => $this->subscription->id, 'provider' => 'dummy', 'status' => 'paid', 'amount' => 12345, 'currency' => 'MYR', 'submitted_reference' => 'TEST-PRESENTATION-REF', 'verified_reference' => 'TEST-PRESENTATION-SETTLED', 'verified_at' => now()]);
+    $this->invoice = Invoice::create(['number' => 'TEST-PRESENTATION-INVOICE', 'organisation_id' => $this->org, 'subscription_id' => $this->subscription->id, 'payment_id' => $this->payment->id, 'issued_at' => now(), 'document' => ['test_document' => true, 'billing' => $billing, 'pricing' => $snapshot, 'cycle' => 'monthly', 'period_start' => '', 'period_end' => '', 'payment_reference' => 'TEST-PRESENTATION-SETTLED']]);
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()]);
+});
+
+it('masks sensitive CRM and billing metadata before it reaches the browser', function () {
+    DB::table('audit_events')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'actor_user_id' => $this->subscriber->id, 'action' => 'customer.updated', 'entity_type' => 'customer', 'entity_id' => (string) Str::uuid(), 'metadata' => json_encode(['password' => 'never-show-this-secret', 'icNumber' => '901010101234', 'nested' => ['access_token' => 'private-access-token'], 'count' => 3]), 'created_at' => now(), 'updated_at' => now()]);
+    $this->get('/platform/audit?event=customer.updated')->assertOk()->assertDontSee('never-show-this-secret')->assertDontSee('901010101234')->assertDontSee('private-access-token')->assertInertia(fn ($page) => $page
+        ->component('platform/billing')->has('rows', 1)->where('rows.0.source', 'crm')
+        ->where('rows.0.metadata.password', '[redacted]')->where('rows.0.metadata.icNumber', '[redacted]')->where('rows.0.metadata.nested.access_token', '[redacted]')->where('rows.0.metadata.count', 3));
+});
+
+it('paginates tied audit timestamps across both sources without duplicate or missing events', function () {
+    $time = now()->subMinute()->startOfSecond();
+    foreach (range(1, 35) as $i) {
+        DB::table('billing_audit_logs')->insert(['actor_id' => $this->owner->id, 'organisation_id' => $this->org, 'action' => 'customer.updated', 'entity_id' => 'billing-'.$i, 'metadata' => '{}', 'created_at' => $time]);
+    }
+    DB::table('audit_events')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'actor_user_id' => $this->subscriber->id, 'action' => 'customer.updated', 'entity_type' => 'customer', 'entity_id' => 'crm-event', 'metadata' => '{}', 'created_at' => $time, 'updated_at' => $time]);
+    $response = $this->get('/platform/audit?event=customer.updated')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 30)->where('total', 36));
+    $first = collect($response->inertiaProps('rows'))->pluck('entity_id')->all();
+    $cursor = $response->inertiaProps('nextCursor');
+    expect($cursor)->toBeString();
+    $response = $this->get('/platform/audit?event=customer.updated&cursor='.urlencode($cursor))->assertOk()->assertInertia(fn ($page) => $page->has('rows', 6)->where('nextCursor', null));
+    $second = collect($response->inertiaProps('rows'))->pluck('entity_id')->all();
+    expect(array_intersect($first, $second))->toBe([])->and(count(array_unique([...$first, ...$second])))->toBe(36);
+});
+
+it('supports real directory sorting role filtering and subscription status filtering', function () {
+    $this->get('/platform/users?role=subscriber&sort=name&direction=asc')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.name', $this->subscriber->name)->where('total', 1));
+    $this->get('/platform/subscribers?status=active')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.subscription_status', 'active'));
+    $this->get('/platform/subscribers?search=absent-subscriber')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 0));
+});
+
+it('renders management records with working filters and does not modify financial state', function () {
+    foreach (['organizations', 'subscriptions', 'payments', 'invoices', 'plans', 'configuration'] as $path) {
+        $this->get('/platform/'.$path)->assertOk();
+    }
+    $this->get('/platform/payments?mode=dummy&status=paid&search=TEST-PRESENTATION')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.provider', 'dummy')->where('rows.0.amount', 12345));
+    $this->get('/platform/payments?mode=live')->assertInertia(fn ($page) => $page->has('rows', 0));
+    $this->get('/platform/invoices?search=TEST-PRESENTATION-INVOICE')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.number', 'TEST-PRESENTATION-INVOICE'));
+    $this->get('/platform/billing/invoices/'.$this->invoice->id.'?view=1')->assertOk()->assertHeader('Content-Disposition', 'inline; filename="TEST-PRESENTATION-INVOICE.pdf"');
+    expect($this->payment->fresh()->status)->toBe('paid')->and($this->subscription->fresh()->status)->toBe('active');
+});
+
+it('uses actual overview trends and never includes simulated receipts in real funds', function () {
+    $this->get('/platform')->assertOk()->assertInertia(fn ($page) => $page->where('metrics.subscribers', 1)->where('metrics.users', 2)->where('metrics.revenue_minor', 0)->where('metrics.test_receipts_minor', 12345)->has('trends', 6));
+});
+
+it('rejects malformed filters and withholds secret configuration values', function () {
+    DB::table('billing_settings')->insert(['id' => 1, 'configuration' => json_encode(['issuer_name' => 'TEST issuer', 'gateway_secret' => 'never-expose-gateway-secret']), 'created_at' => now(), 'updated_at' => now()]);
+    $this->get('/platform/configuration')->assertOk()->assertDontSee('never-expose-gateway-secret');
+    $cursor = base64_encode(json_encode(['time' => [], 'source' => 'crm', 'id' => 'bad']));
+    $this->get('/platform/audit?cursor='.urlencode($cursor))->assertStatus(422);
+    $this->get('/platform/payments?sort=unsafe-column')->assertSessionHasErrors('sort');
+    $this->get('/platform/audit?from=2026-12-15&to=2026-12-01')->assertSessionHasErrors('to');
+    $this->actingAs($this->subscriber);
+    foreach (['audit', 'payments', 'invoices', 'plans', 'configuration', 'users', 'organizations', 'subscriptions'] as $path) {
+        $this->get('/platform/'.$path)->assertForbidden();
+    }
+});

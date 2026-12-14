@@ -53,19 +53,7 @@ export default function AppLayout({
         (n) => (path === '/super-admin' ? '/platform' : path) === n.url,
     );
     const user = page.props.auth.user;
-    const roleLabel = isPlatform
-        ? 'Super Admin'
-        : workspace?.roles
-              .map((role) =>
-                  role === 'organization_admin'
-                      ? 'Organization Administrator'
-                      : role === 'branch_admin'
-                        ? 'Branch Administrator'
-                        : role === 'agent'
-                          ? 'Agent'
-                          : role,
-              )
-              .join(', ') || 'Account settings';
+    const roleLabel = isPlatform ? 'Super Admin' : 'Subscriber';
     const initials = user.name
         .trim()
         .split(/\s+/)
@@ -101,54 +89,62 @@ export default function AppLayout({
                 onClose={() => setOpen(false)}
             />
             <div className="hq-main" inert={mobile && open}>
-                {!accountSettings && <header className="hq-header">
-                    <Button
-                        id="mobile-navigation-toggle"
-                        className="hq-mobile-toggle"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={
-                            open ? 'Close navigation' : 'Open navigation'
-                        }
-                        aria-controls="workspace-sidebar"
-                        aria-expanded={open}
-                        onClick={() => setOpen(!open)}
-                    >
-                        {open ? <X /> : <Menu />}
-                    </Button>
-                    <div className="hq-header-title">
-                        <h2>
-                            {current?.title ??
-                                pageTitles[path] ??
-                                (isPlatform
-                                    ? 'Owner Account Settings'
-                                    : 'Account Settings')}
-                        </h2>
-                    </div>
-                    {!accountSettings && (
-                        <Link
-                            href="/settings/profile"
-                            className="hq-topbar-profile"
-                            aria-label="Account settings"
-                            title={user.name + ' · Account Settings'}
+                {!accountSettings && (
+                    <header className="hq-header">
+                        <Button
+                            id="mobile-navigation-toggle"
+                            className="hq-mobile-toggle"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={
+                                open ? 'Close navigation' : 'Open navigation'
+                            }
+                            aria-controls="workspace-sidebar"
+                            aria-expanded={open}
+                            onClick={() => setOpen(!open)}
                         >
-                            <span className="hq-avatar" aria-hidden="true">
-                                {initials}
-                            </span>
-                            <span className="hq-topbar-profile-copy">
-                                <strong>{user.name}</strong>
-                                <small>{roleLabel}</small>
-                            </span>
-                        </Link>
-                    )}
-                </header>}
+                            {open ? <X /> : <Menu />}
+                        </Button>
+                        <div className="hq-header-title">
+                            <h1>
+                                {current?.title ??
+                                    pageTitles[path] ??
+                                    (isPlatform
+                                        ? 'Owner Account Settings'
+                                        : 'Account Settings')}
+                            </h1>
+                        </div>
+                        {!accountSettings && (
+                            <Link
+                                href="/settings/profile"
+                                className="hq-topbar-profile"
+                                aria-label="Account settings"
+                                title={user.name + ' · Account Settings'}
+                            >
+                                <span className="hq-avatar" aria-hidden="true">
+                                    {initials}
+                                </span>
+                                <span className="hq-topbar-profile-copy">
+                                    <strong>{user.name}</strong>
+                                    <small>{roleLabel}</small>
+                                </span>
+                            </Link>
+                        )}
+                    </header>
+                )}
                 <div className="hq-content">
                     {flash?.notice && (
                         <div className="hq-notice" role="status">
                             {flash.notice}
                         </div>
                     )}
-                    <AppNavigationContext.Provider value={{ mobile, open, toggle: () => setOpen(current => !current) }}>
+                    <AppNavigationContext.Provider
+                        value={{
+                            mobile,
+                            open,
+                            toggle: () => setOpen((current) => !current),
+                        }}
+                    >
                         {children}
                     </AppNavigationContext.Provider>
                 </div>
