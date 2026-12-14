@@ -55,7 +55,6 @@ export default function Profile({
             <h1 className="sr-only">Profile settings</h1>
 
             <div className="profile-overview">
-                <h2>Profile</h2>
                 <div className="profile-avatar-area">
                     <ProfileAvatar
                         user={auth.user}

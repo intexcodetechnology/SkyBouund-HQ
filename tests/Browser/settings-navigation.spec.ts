@@ -33,14 +33,12 @@ test('role-specific account settings preserve the complete main navigation, them
                 .click();
             await page.waitForURL('**/settings/profile');
             const header = page.locator('.hq-header');
-            await expect(header.locator('select, p')).toHaveCount(0);
-            await expect(header.locator('.hq-header-title')).toHaveText(
-                portal === 'admin'
-                    ? 'Owner Account Settings'
-                    : 'Account Settings',
-            );
-            await expect(header.locator('.hq-topbar-profile')).toHaveCount(0);
-            await header.screenshot({
+            await expect(header).toHaveCount(0);
+            await expect(page.locator('#settings-page-title')).toHaveText('Profile');
+            const headings = await page.locator('.settings-panel-heading h1, .settings-content-heading h2').evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().y));
+            expect(headings[0]).toBe(headings[1]);
+            expect((await page.locator('.settings-shell').boundingBox())!.y).toBe(0);
+            await page.locator('.settings-shell').screenshot({
                 path: `design/previews/header-clean-${portal}-${theme.toLowerCase()}.png`,
             });
             await expect(nav.getByRole('link')).toHaveText(expected);
@@ -66,6 +64,7 @@ test('role-specific account settings preserve the complete main navigation, them
                     .getByRole('link', { name: 'Billing', exact: true })
                     .click();
                 await page.waitForURL('**/billing');
+                await expect(page.locator('#settings-page-title')).toHaveText('Billing');
                 await expect(
                     settings.getByRole('link', {
                         name: 'Billing',
@@ -120,6 +119,7 @@ test('role-specific account settings preserve the complete main navigation, them
             await expect(
                 settings.getByRole('link', { name: 'Security', exact: true }),
             ).toHaveAttribute('aria-current', 'page');
+            await expect(page.locator('#settings-page-title')).toHaveText('Security');
             await page
                 .getByRole('button', { name: 'Collapse sidebar', exact: true })
                 .click();

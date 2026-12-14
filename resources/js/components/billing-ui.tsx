@@ -49,7 +49,6 @@ export function BillingLayout({
             <>
                 <Head title={title} />
                 <div className="account-billing">
-                    <h2 className="account-billing-title">{title}</h2>
                     {children}
                 </div>
             </>
