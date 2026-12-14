@@ -1,18 +1,31 @@
 import { Link } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
+import LegalLink from '@/components/legal-link';
 import '../../css/public-footer.css';
 
 const groups = [
-    { title: 'Platform', links: [
-        ['Home', '/'], ['Features', '/features'], ['Plans', '/plans'],
-        ['Compare Plans', '/plans#compare-plans'],
-    ] },
-    { title: 'Account', links: [
-        ['Subscriber', '/login'], ['Super Admin', '/super-admin/login'],
-    ] },
-    { title: 'Legal & Support', links: [
-        ['Terms & Conditions', '/legal/terms'], ['Privacy Policy', '/legal/privacy'],
-    ] },
+    {
+        title: 'Platform',
+        links: [
+            ['Home', '/'],
+            ['Features', '/features'],
+            ['Plans', '/plans'],
+        ],
+    },
+    {
+        title: 'Account',
+        links: [
+            ['Subscriber', '/login'],
+            ['Super Admin', '/super-admin/login'],
+        ],
+    },
+    {
+        title: 'Legal & Support',
+        links: [
+            ['Terms & Conditions', '/terms'],
+            ['Privacy Policy', '/privacy'],
+        ],
+    },
 ];
 
 export default function PublicFooter() {
@@ -21,11 +34,18 @@ export default function PublicFooter() {
             <div className="public-container">
                 <div className="public-footer-grid">
                     <div className="public-footer-brand">
-                        <Link href="/" aria-label="SkyBound HQ home" className="public-footer-logo">
+                        <Link
+                            href="/"
+                            aria-label="SkyBound HQ home"
+                            className="public-footer-logo"
+                        >
                             <AppLogo />
                             <span>COMMAND CENTRE</span>
                         </Link>
-                        <p>One command centre for your customers, teams, and business operations.</p>
+                        <p>
+                            One command centre for your customers, teams, and
+                            business operations.
+                        </p>
                     </div>
                     {groups.map(({ title, links }) => (
                         <div className="public-footer-group" key={title}>
@@ -34,7 +54,20 @@ export default function PublicFooter() {
                                 <ul>
                                     {links.map(([label, href]) => (
                                         <li key={label}>
-                                            <Link href={href}>{label}</Link>
+                                            {href === '/terms' ||
+                                            href === '/privacy' ? (
+                                                <LegalLink
+                                                    policy={
+                                                        href === '/terms'
+                                                            ? 'terms'
+                                                            : 'privacy'
+                                                    }
+                                                >
+                                                    {label}
+                                                </LegalLink>
+                                            ) : (
+                                                <Link href={href}>{label}</Link>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>
@@ -43,7 +76,10 @@ export default function PublicFooter() {
                     ))}
                 </div>
                 <div className="public-footer-bottom">
-                    <p>© {new Date().getFullYear()} SkyBound HQ. All rights reserved.</p>
+                    <p>
+                        © {new Date().getFullYear()} SkyBound HQ. All rights
+                        reserved.
+                    </p>
                 </div>
             </div>
         </footer>

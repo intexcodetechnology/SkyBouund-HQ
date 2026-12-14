@@ -31,6 +31,16 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         { title: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
     const active = items.find(item => isCurrentOrParentUrl(item.href));
+    const lastLogin = auth.user.last_login_at
+        ? new Date(auth.user.last_login_at)
+        : null;
+    const lastLoginText = lastLogin && !Number.isNaN(lastLogin.getTime())
+        ? new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Kuala_Lumpur',
+              day: 'numeric', month: 'short', year: 'numeric',
+              hour: 'numeric', minute: '2-digit', hour12: true,
+          }).format(lastLogin)
+        : null;
     return (
         <div className="settings-shell">
             <aside
@@ -79,6 +89,12 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     ))}
                 </nav>
                 </div>
+                <footer className="settings-panel-footer">
+                    <p>Last login: {lastLoginText ? (
+                        <time dateTime={auth.user.last_login_at ?? undefined} title="Malaysia time (UTC+8)">{lastLoginText}</time>
+                    ) : 'Not recorded yet'}</p>
+                    <p className="settings-system-watermark">© {new Date().getFullYear()} SkyBound HQ. All rights reserved.</p>
+                </footer>
             </aside>
             <section className="settings-content" aria-labelledby="settings-page-title">
                 <header className="settings-content-heading">

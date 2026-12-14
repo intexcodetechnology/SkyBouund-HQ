@@ -3,6 +3,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import PublicNavbar from '@/components/public-navbar';
+import LegalLink from '@/components/legal-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import '../../css/billing.css';
@@ -16,6 +17,7 @@ export type Field = {
         | 'email'
         | 'password'
         | 'number'
+        | 'date'
         | 'textarea'
         | 'checkbox'
         | 'select';
@@ -48,9 +50,7 @@ export function BillingLayout({
         return (
             <>
                 <Head title={title} />
-                <div className="account-billing">
-                    {children}
-                </div>
+                <div className="account-billing">{children}</div>
             </>
         );
     }
@@ -74,8 +74,8 @@ export function BillingLayout({
                     <footer className="billing-footer page-container">
                         <span>SkyBound HQ · Smart Calling & CRM</span>
                         <div>
-                            <Link href="/legal/terms">Terms & Conditions</Link>
-                            <Link href="/legal/privacy">Privacy Policy</Link>
+                            <LegalLink policy="terms" />
+                            <LegalLink policy="privacy" />
                         </div>
                     </footer>
                 )}

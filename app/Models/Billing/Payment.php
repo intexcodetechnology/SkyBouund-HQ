@@ -5,6 +5,7 @@ namespace App\Models\Billing;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 // These records are queried only through BillingAccess; no implicit tenant selector is trusted.
 /**
@@ -28,6 +29,11 @@ class Payment extends Model
     public function subscription(): BelongsTo
     {
         return $this->belongsTo(Subscription::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class, 'payment_id');
     }
 
     /** @return array<string, string> */

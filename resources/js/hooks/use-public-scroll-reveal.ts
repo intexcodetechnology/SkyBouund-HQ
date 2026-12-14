@@ -3,6 +3,8 @@ import '../../css/scroll-reveal.css';
 
 type Rule = { selector: string; variant?: 'up' | 'fade' | 'scale'; stagger?: boolean };
 const pages: Record<string, Rule[]> = {
+    '/terms': [],
+    '/privacy': [],
     '/legal/terms': [],
     '/legal/privacy': [],
     '/': [

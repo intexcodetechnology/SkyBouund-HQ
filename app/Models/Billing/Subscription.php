@@ -30,9 +30,11 @@ class Subscription extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['onboarding_token_hash'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['snapshot' => 'array', 'billing_details' => 'array', 'period_start' => 'immutable_datetime', 'period_end' => 'immutable_datetime', 'activated_at' => 'immutable_datetime', 'cancel_at_period_end' => 'boolean'];
+        return ['snapshot' => 'array', 'billing_details' => 'array', 'period_start' => 'immutable_datetime', 'period_end' => 'immutable_datetime', 'activated_at' => 'immutable_datetime', 'cancel_at_period_end' => 'boolean', 'onboarding_expires_at' => 'immutable_datetime', 'checkout_expires_at' => 'immutable_datetime'];
     }
 }

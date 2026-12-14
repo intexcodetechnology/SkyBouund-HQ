@@ -62,6 +62,7 @@ final class BillingService
     {
         return DB::connection('billing')->transaction(function () use ($order, $reference) {
             $order = Subscription::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            abort_if($order->payment_mode === 'dummy', 409, 'Continue through the dummy bank checkout for test payments.');
             abort_unless($order->status === 'pending_payment', 409, 'This order is not awaiting payment.');
             $pending = Payment::where('subscription_id', $order->id)->whereIn('status', ['pending', 'processing'])->first();
             if ($pending) {
@@ -81,6 +82,7 @@ final class BillingService
             $payment = Payment::whereKey($paymentId)->firstOrFail();
             $order = Subscription::whereKey($payment->subscription_id)->lockForUpdate()->firstOrFail();
             $payment = Payment::whereKey($paymentId)->lockForUpdate()->firstOrFail();
+            abort_if($payment->provider === 'dummy', 409, 'Use the development bank simulator for test settlements.');
             if ($payment->status === 'paid') {
                 return $order;
             }

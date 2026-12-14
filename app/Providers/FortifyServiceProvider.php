@@ -10,6 +10,7 @@ use App\Http\Responses\PortalLoginResponse;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -95,6 +96,8 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
+            'deliveryStatus' => DB::connection('billing')->table('billing_email_outbox')
+                ->where('event_key', 'like', 'verification:'.$request->user()->id.':%')->latest('id')->value('status'),
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [

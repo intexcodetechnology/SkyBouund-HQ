@@ -19,10 +19,10 @@ final class ProcessBilling extends Command
     public function handle(): int
     {
         $service = app(BillingService::class);
-        foreach (Subscription::whereIn('status', ['active', 'past_due'])->where('period_end', '<=', now())->cursor() as $s) {
+        foreach (Subscription::whereIn('status', ['active', 'past_due', 'suspended'])->where('period_end', '<=', now())->cursor() as $s) {
             DB::connection('billing')->transaction(function () use ($s, $service) {
                 $s = Subscription::whereKey($s->id)->lockForUpdate()->first();
-                if (! in_array($s->status, ['active', 'past_due'], true) || $s->period_end->isFuture()) {
+                if (! in_array($s->status, ['active', 'past_due', 'suspended'], true) || $s->period_end->isFuture()) {
                     return;
                 }
                 $s->update(['status' => $s->cancel_at_period_end ? 'cancelled' : 'expired']);
@@ -36,6 +36,11 @@ final class ProcessBilling extends Command
             $service->email('renewal:'.$s->id, $s->billing_details['email'], 'Subscription renewal reminder', ['message' => 'Your paid period ends on '.$s->period_end->toDateString().'. No automatic debit is configured. Select a plan and complete verified manual payment to renew.', 'order_id' => $s->id]);
         }
         $count = 0;
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            $this->info('Email delivery is not configured. Notifications remain pending in the outbox.');
+
+            return self::SUCCESS;
+        }
         // Claim before sending. Ambiguous deliveries are quarantined, never automatically resent.
         while ($count++ < max(1, min(1000, (int) $this->option('limit')))) {
             $email = DB::connection('billing')->transaction(function () {

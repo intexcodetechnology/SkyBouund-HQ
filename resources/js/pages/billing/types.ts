@@ -1,4 +1,5 @@
 export type Plan = {
+    terms?: string;
     id: string;
     name: string;
     description?: string;
@@ -10,6 +11,7 @@ export type Plan = {
     limits: Record<string, number>;
 };
 export type Pricing = {
+    terms?: string | null;
     name: string;
     currency: string;
     subtotal: number;
@@ -21,6 +23,7 @@ export type Pricing = {
     payment_instructions: string;
 };
 export type Order = {
+    payment_mode?: 'dummy' | 'live';
     entitlement_source: 'paid' | 'internal_test';
     id: string;
     organisation_id: string | null;
@@ -28,6 +31,7 @@ export type Order = {
     cycle: string;
     snapshot: Pricing;
     billing_details: {
+        name?: string;
         company: string;
         email: string;
         address: string;
@@ -44,6 +48,13 @@ export type Organisation = {
     workspace_status: string;
 };
 export type Payment = {
+    payment_method?: 'dummy_card' | 'dummy_fpx' | null;
+    bank_name?: string | null;
+    simulation_scenario?: string | null;
+    invoice?: { id: string; number: string } | null;
+    provider?: string;
+    verified_reference?: string | null;
+    verified_at?: string | null;
     subscription?: Pick<Order, 'billing_details' | 'snapshot' | 'cycle'>;
     id: string;
     subscription_id: string;

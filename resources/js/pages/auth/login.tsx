@@ -158,7 +158,11 @@ export default function Login({
                                     {canResetPassword && (
                                         <Link
                                             className="textlink"
-                                            href={admin ? '/forgot-password?portal=super_admin' : '/forgot-password?portal=subscriber'}
+                                            href={
+                                                admin
+                                                    ? '/forgot-password?portal=super_admin'
+                                                    : '/forgot-password?portal=subscriber'
+                                            }
                                         >
                                             Forgot password?
                                         </Link>
@@ -209,6 +213,9 @@ export default function Login({
                                 No subscription yet?{' '}
                                 <Link href="/plans">
                                     Explore Subscription Plans →
+                                </Link>
+                                <Link href="/subscription/resume">
+                                    Already paid? Resume registration
                                 </Link>
                             </div>
                         </>

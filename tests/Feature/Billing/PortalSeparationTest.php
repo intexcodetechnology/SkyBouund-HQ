@@ -47,17 +47,16 @@ it('rejects subscriber and legacy-flag-only accounts from platform routes', func
     expect($this->subscriber->fresh()->isSuperAdmin())->toBeFalse();
 });
 
-it('upgrades only an explicitly selected existing user and retains credentials and identity', function () {
+it('refuses a second designated owner while preserving subscriber credentials and identity', function () {
     $id = $this->subscriber->id;
     $hash = $this->subscriber->password;
     $email = $this->subscriber->email;
-    $this->artisan('billing:platform-admin', ['email' => $email])->assertSuccessful();
+    $this->artisan('billing:platform-admin', ['email' => $email])->assertFailed();
     $this->subscriber->refresh();
-    expect($this->subscriber->id)->toBe($id)->and($this->subscriber->password)->toBe($hash)->and($this->subscriber->email)->toBe($email)->and($this->subscriber->platform_role)->toBe('super_admin');
+    expect($this->subscriber->id)->toBe($id)->and($this->subscriber->password)->toBe($hash)->and($this->subscriber->isSuperAdmin())->toBeFalse();
+    expect($this->owner->fresh()->isSuperAdmin())->toBeTrue();
     $this->assertDatabaseCount('users', 2);
-    $this->assertDatabaseHas('billing_audit_logs', ['action' => 'super_admin.granted_by_cli', 'entity_id' => (string) $id]);
 });
-
 it('routes logins by authority and prevents self escalation through account status endpoints', function () {
     $response = new PortalLoginResponse;
     $loginRequest = Request::create('/login', 'POST');

@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
     Panel,
-    PageHeading,
+    PageIntro,
     Field,
     Pagination,
     Empty,
@@ -239,8 +239,7 @@ export default function Products({
         <>
             <Head title="Product Catalog" />
             <Panel>
-                <PageHeading
-                    title="Product Catalog"
+                <PageIntro
                     description="Organisation-wide models and monthly pricing for customer recommendations."
                     action={
                         manage && (

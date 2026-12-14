@@ -60,14 +60,18 @@ export default function Register({
                         submit="Register & verify email"
                     />
                     <p>
-                        <a href="/legal/terms" target="_blank" rel="noreferrer">
+                        <a
+                            href="/terms"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
                             Read Terms & Conditions
                         </a>{' '}
                         ·{' '}
                         <a
-                            href="/legal/privacy"
+                            href="/privacy"
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                         >
                             Read Privacy Policy
                         </a>

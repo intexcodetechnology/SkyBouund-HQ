@@ -1,11 +1,18 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useRemember } from '@inertiajs/react';
 import {
     ArrowRight,
-    Check,
-    Info,
-    Users,
+    Building2,
     ChartNoAxesCombined,
-    ContactRound,
+    ClipboardList,
+    Database,
+    Headset,
+    Info,
+    LayoutDashboard,
+    Package,
+    Phone,
+    Settings2,
+    UsersRound,
+    type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 import PublicNavbar from '@/components/public-navbar';
@@ -29,57 +36,58 @@ const limits: Record<string, string> = {
     agents: 'Agents',
     branches: 'Branches',
 };
-const capabilities = [
-    {
-        Icon: ContactRound,
-        title: 'Customer operations',
-        description:
-            'Bring customer records, calling workflows and follow-ups into one connected workspace.',
-        items: [
-            'Customer database tools',
-            'Task and follow-up management',
-            'Calling workspace',
-            'Plan-based feature access',
-        ],
-    },
-    {
-        Icon: Users,
-        title: 'Team coordination',
-        description:
-            'Keep your organization, branches and authorized team members working together.',
-        items: [
-            'Organization workspace',
-            'Agent and team administration',
-            'Branch management',
-            'Configurable user and branch limits',
-        ],
-    },
-    {
-        Icon: ChartNoAxesCombined,
-        title: 'Performance insights',
-        description:
-            'Review customer activity and organized operational reporting from one command centre.',
-        items: [
-            'Activity dashboards',
-            'Reports and analytics',
-            'Customer outcome tracking',
-            'Plan-based reporting access',
-        ],
-    },
-];
+const featureIcons: Record<string, LucideIcon> = {
+    dashboard: LayoutDashboard,
+    customers: Database,
+    tasks: ClipboardList,
+    agents: UsersRound,
+    reports: ChartNoAxesCombined,
+    products: Package,
+    'auto-dialing': Phone,
+    'system-settings': Building2,
+};
+const limitIcons: Record<string, LucideIcon> = {
+    users: UsersRound,
+    agents: Headset,
+    branches: Building2,
+};
+function PlanListIcon({
+    name,
+    usage = false,
+}: {
+    name: string;
+    usage?: boolean;
+}) {
+    const Icon = (usage ? limitIcons : featureIcons)[name] ?? Settings2;
+    return (
+        <Icon
+            className="plan-list-icon"
+            strokeWidth={1.75}
+            aria-hidden="true"
+        />
+    );
+}
 export default function Pricing({
     plans,
     signupAvailable,
+    testMode = false,
+    selectedCycle = 'monthly',
 }: {
     plans: Plan[];
     signupAvailable: boolean;
+    testMode?: boolean;
+    selectedCycle?: 'monthly' | 'yearly';
 }) {
-    const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
+    const [cycle, setCycle] = useRemember<'monthly' | 'yearly'>(
+        selectedCycle,
+        'plans.billing-cycle',
+    );
     const [selecting, setSelecting] = useState<string | null>(null);
     const cycleName = cycle === 'monthly' ? 'Monthly' : 'Yearly';
     const purchasable =
         signupAvailable && plans.some((p) => !!p[`${cycle}_amount`]);
     const select = (plan: Plan) => {
+        if (selecting || !signupAvailable || !plan[`${cycle}_amount`]) return;
         setSelecting(plan.id);
         router.post(
             '/plans/select',
@@ -89,7 +97,10 @@ export default function Pricing({
     };
     return (
         <>
-            <PublicNavbar />
+            <PublicNavbar
+                onGetStarted={purchasable ? () => select(plans[0]) : undefined}
+                preparingCheckout={selecting !== null}
+            />
             <div className="sky-pricing">
                 <Head title="Subscription Plans" />
                 <a className="skip-link" href="#subscription-main">
@@ -114,9 +125,16 @@ export default function Pricing({
                                 relationships, team tasks and reporting
                                 together.{' '}
                                 {plans.length
-                                    ? 'Explore the published plans and choose the right fit for your organization.'
+                                    ? 'One subscription package. Choose monthly or yearly billing for your organization.'
                                     : 'Explore the platform while we finalize our subscription offerings.'}
                             </p>
+                            {testMode && (
+                                <p className="billing-note">
+                                    DEVELOPMENT / TEST ONLY — displayed amounts
+                                    are for simulated payments. No real money
+                                    will be charged.
+                                </p>
+                            )}
                             <div className="billing">
                                 <div
                                     className="switch"
@@ -128,6 +146,7 @@ export default function Pricing({
                                             <button
                                                 key={value}
                                                 type="button"
+                                                disabled={selecting !== null}
                                                 aria-pressed={cycle === value}
                                                 onClick={() => setCycle(value)}
                                             >
@@ -146,14 +165,6 @@ export default function Pricing({
                                 </span>
                             </div>
                         </section>
-                        <nav
-                            className="plan-sections"
-                            aria-label="Plan sections"
-                        >
-                            <a href="#plans">Available plans</a>
-                            <a href="#compare">Compare Plans</a>
-                            <a href="#faq">FAQs</a>
-                        </nav>
                         <section id="plans" aria-label="Subscription plans">
                             <div className="pricing-grid">
                                 {plans.map((plan, index) => {
@@ -166,7 +177,9 @@ export default function Pricing({
                                             aria-labelledby={`plan-${plan.id}`}
                                         >
                                             <div className="tier">
-                                                SkyBound HQ plan
+                                                {testMode
+                                                    ? 'TEST subscription package'
+                                                    : 'SkyBound HQ plan'}
                                             </div>
                                             <h3
                                                 className="plan-name"
@@ -178,6 +191,7 @@ export default function Pricing({
                                                 {plan.description ||
                                                     'A configurable workspace for your organization.'}
                                             </p>
+
                                             <div className="price">
                                                 <strong>
                                                     {amount
@@ -190,37 +204,6 @@ export default function Pricing({
                                                         : `${cycleName} billing is not available for this plan`}
                                                 </small>
                                             </div>
-                                            <ul>
-                                                {Object.entries(plan.features)
-                                                    .filter(([, on]) => on)
-                                                    .map(([name]) => (
-                                                        <li key={name}>
-                                                            <Check
-                                                                className="tick"
-                                                                aria-hidden="true"
-                                                            />
-                                                            {features[name] ??
-                                                                name.replaceAll(
-                                                                    '-',
-                                                                    ' ',
-                                                                )}
-                                                        </li>
-                                                    ))}
-                                                {Object.entries(
-                                                    plan.limits,
-                                                ).map(([name, value]) => (
-                                                    <li key={name}>
-                                                        <Check
-                                                            className="tick"
-                                                            aria-hidden="true"
-                                                        />
-                                                        {value}{' '}
-                                                        {(
-                                                            limits[name] ?? name
-                                                        ).toLowerCase()}
-                                                    </li>
-                                                ))}
-                                            </ul>
                                             <button
                                                 className={`button ${enabled ? 'cyan' : 'disabled'}`}
                                                 type="button"
@@ -240,13 +223,60 @@ export default function Pricing({
                                                     </>
                                                 ) : enabled ? (
                                                     <>
-                                                        Select plan
+                                                        Subscribe Now
                                                         <ArrowRight aria-hidden="true" />
                                                     </>
                                                 ) : (
                                                     'Not yet available'
                                                 )}
                                             </button>
+                                            <ul
+                                                className="plan-features"
+                                                aria-label="Included features"
+                                            >
+                                                {Object.entries(plan.features)
+                                                    .filter(([, on]) => on)
+                                                    .map(([name]) => (
+                                                        <li key={name}>
+                                                            <PlanListIcon
+                                                                name={name}
+                                                            />
+                                                            {features[name] ??
+                                                                name.replaceAll(
+                                                                    '-',
+                                                                    ' ',
+                                                                )}
+                                                        </li>
+                                                    ))}
+                                            </ul>
+                                            <div className="plan-limits">
+                                                <p className="plan-section-label">
+                                                    Usage limits
+                                                </p>
+                                                <ul aria-label="Usage limits">
+                                                    {Object.entries(
+                                                        plan.limits,
+                                                    ).map(([name, value]) => (
+                                                        <li key={name}>
+                                                            <PlanListIcon
+                                                                name={name}
+                                                                usage
+                                                            />
+                                                            {value}{' '}
+                                                            {(
+                                                                limits[name] ??
+                                                                name
+                                                            ).toLowerCase()}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                            {plan.terms && (
+                                                <p className="plan-note">
+                                                    {plan.terms}
+                                                </p>
+                                            )}
+
                                             <p className="plan-note">
                                                 {enabled
                                                     ? 'Taxes, if configured, are calculated at checkout.'
@@ -255,67 +285,25 @@ export default function Pricing({
                                         </article>
                                     );
                                 })}
-                                {plans.length === 0 &&
-                                    capabilities.map(
-                                        ({
-                                            Icon,
-                                            title,
-                                            description,
-                                            items,
-                                        }) => (
-                                            <article
-                                                className="plan animated-card"
-                                                key={title}
-                                            >
-                                                <div className="tier">
-                                                    Platform capability
-                                                </div>
-                                                <h3 className="plan-name">
-                                                    {title}
-                                                </h3>
-                                                <p className="description">
-                                                    {description}
-                                                </p>
-                                                <div className="price">
-                                                    <strong>
-                                                        Plans coming soon
-                                                    </strong>
-                                                    <small>
-                                                        {cycleName} prices and
-                                                        plan limits have not
-                                                        been published
-                                                    </small>
-                                                </div>
-                                                <ul>
-                                                    {items.map((item) => (
-                                                        <li key={item}>
-                                                            <Check
-                                                                className="tick"
-                                                                aria-hidden="true"
-                                                            />
-                                                            {item}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                                <button
-                                                    className="button disabled"
-                                                    disabled
-                                                    type="button"
-                                                >
-                                                    Not yet available
-                                                </button>
-                                                <p className="plan-note">
-                                                    <Icon
-                                                        size={13}
-                                                        aria-hidden="true"
-                                                        className="inline"
-                                                    />{' '}
-                                                    Capability preview · not a
-                                                    subscription offer
-                                                </p>
-                                            </article>
-                                        ),
-                                    )}
+                                {plans.length === 0 && (
+                                    <article className="plan animated-card">
+                                        <h3 className="plan-name">
+                                            SkyBound HQ subscription
+                                        </h3>
+                                        <p className="description">
+                                            One package with monthly or yearly
+                                            billing. Pricing and checkout will
+                                            appear after the Super Admin
+                                            configures and approves the offer.
+                                        </p>
+                                        <button
+                                            className="button disabled"
+                                            disabled
+                                        >
+                                            Not yet available
+                                        </button>
+                                    </article>
+                                )}
                             </div>
                             {!purchasable && (
                                 <div className="notice" role="status">
@@ -341,139 +329,6 @@ export default function Pricing({
                         </section>
                         <section
                             className="section"
-                            id="compare"
-                            aria-labelledby="compare-title"
-                        >
-                            <span id="compare-plans" className="plan-section-anchor" aria-hidden="true" />
-                            <h2 className="section-title" id="compare-title">
-                                Compare Plans
-                            </h2>
-                            <p className="section-sub">
-                                Explore key platform capabilities. Actual
-                                feature access depends on the published
-                                subscription plan.
-                            </p>
-                            <div className="compare">
-                                <table>
-                                    <caption>
-                                        {plans.length
-                                            ? 'Published plan features and limits'
-                                            : 'Plan entitlements will appear here after approved plans are published.'}
-                                    </caption>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">
-                                                Platform capability
-                                            </th>
-                                            {plans.length ? (
-                                                plans.map((plan) => (
-                                                    <th
-                                                        scope="col"
-                                                        key={plan.id}
-                                                    >
-                                                        {plan.name}
-                                                    </th>
-                                                ))
-                                            ) : (
-                                                <th scope="col">
-                                                    Plan availability
-                                                </th>
-                                            )}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {plans.length > 0 &&
-                                            (
-                                                ['monthly', 'yearly'] as const
-                                            ).map((billingCycle) => (
-                                                <tr key={billingCycle}>
-                                                    <th scope="row">
-                                                        {billingCycle ===
-                                                        'monthly'
-                                                            ? 'Monthly price (MYR)'
-                                                            : 'Yearly price (MYR)'}
-                                                    </th>
-                                                    {plans.map((plan) => (
-                                                        <td key={plan.id}>
-                                                            {plan[
-                                                                `${billingCycle}_amount`
-                                                            ]
-                                                                ? money(
-                                                                      plan[
-                                                                          `${billingCycle}_amount`
-                                                                      ]!,
-                                                                  )
-                                                                : 'Not offered'}
-                                                        </td>
-                                                    ))}
-                                                </tr>
-                                            ))}
-                                        {Object.entries(features).map(
-                                            ([key, label]) => (
-                                                <tr key={key}>
-                                                    <th scope="row">{label}</th>
-                                                    {plans.length ? (
-                                                        plans.map((plan) => (
-                                                            <td
-                                                                className={
-                                                                    plan
-                                                                        .features[
-                                                                        key
-                                                                    ]
-                                                                        ? 'available'
-                                                                        : undefined
-                                                                }
-                                                                key={plan.id}
-                                                            >
-                                                                {plan.features[
-                                                                    key
-                                                                ]
-                                                                    ? 'Included'
-                                                                    : 'Not included'}
-                                                            </td>
-                                                        ))
-                                                    ) : (
-                                                        <td>
-                                                            Configured per
-                                                            published plan
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            ),
-                                        )}
-                                        {Object.entries(limits).map(
-                                            ([key, label]) => (
-                                                <tr key={key}>
-                                                    <th scope="row">{label}</th>
-                                                    {plans.length ? (
-                                                        plans.map((plan) => (
-                                                            <td key={plan.id}>
-                                                                {
-                                                                    plan.limits[
-                                                                        key
-                                                                    ]
-                                                                }
-                                                            </td>
-                                                        ))
-                                                    ) : (
-                                                        <td>
-                                                            To be configured
-                                                        </td>
-                                                    )}
-                                                </tr>
-                                            ),
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p className="muted-hint">
-                                {plans.length
-                                    ? 'Review the selected billing cycle and checkout details before confirming your subscription.'
-                                    : 'No plan names, prices or entitlements are being offered before approval.'}
-                            </p>
-                        </section>
-                        <section
-                            className="section"
                             id="faq"
                             aria-labelledby="faq-title"
                         >
@@ -490,7 +345,7 @@ export default function Pricing({
                                     </summary>
                                     <p>
                                         {purchasable
-                                            ? 'Yes. Select an available plan and billing cycle to continue through registration, verification and checkout.'
+                                            ? 'Yes. Choose a billing interval, complete test payment, register your account, and verify your email to activate your workspace.'
                                             : 'Checkout opens only after approved subscription plans, billing details and legal policies are configured. Unavailable offers cannot be purchased.'}
                                     </p>
                                 </details>

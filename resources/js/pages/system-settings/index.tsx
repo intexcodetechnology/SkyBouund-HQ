@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import { Panel, PageHeading } from '@/components/workspace';
+import { Panel, PageIntro } from '@/components/workspace';
 export default function SystemSettings({
     database,
     timezone,
@@ -12,8 +12,7 @@ export default function SystemSettings({
         <>
             <Head title="System Settings" />
             <Panel>
-                <PageHeading
-                    title="System Settings & Configuration"
+                <PageIntro
                     description="Current application configuration and integration availability."
                 />
                 <div className="hq-summary mt-6">
