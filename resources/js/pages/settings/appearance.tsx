@@ -8,7 +8,6 @@ export default function Appearance() {
     return (
         <div className="settings-appearance">
             <Head title="Appearance" />
-            <h2>Appearance</h2>
             <p className="settings-appearance-description">
                 Choose Light or Dark for your workspace. Changes apply immediately
                 and are saved automatically to your account.

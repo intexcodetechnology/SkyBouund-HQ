@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import AppSidebar from '@/components/app-sidebar';
 import { platformNavigation, subscriberNavigation } from '@/lib/app-navigation';
 import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
+import { AppNavigationContext } from '@/hooks/use-app-navigation';
 import { Button } from '@/components/ui/button';
 import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
@@ -100,7 +101,7 @@ export default function AppLayout({
                 onClose={() => setOpen(false)}
             />
             <div className="hq-main" inert={mobile && open}>
-                <header className="hq-header">
+                {!accountSettings && <header className="hq-header">
                     <Button
                         id="mobile-navigation-toggle"
                         className="hq-mobile-toggle"
@@ -140,14 +141,16 @@ export default function AppLayout({
                             </span>
                         </Link>
                     )}
-                </header>
+                </header>}
                 <div className="hq-content">
                     {flash?.notice && (
                         <div className="hq-notice" role="status">
                             {flash.notice}
                         </div>
                     )}
-                    {children}
+                    <AppNavigationContext.Provider value={{ mobile, open, toggle: () => setOpen(current => !current) }}>
+                        {children}
+                    </AppNavigationContext.Provider>
                 </div>
             </div>
         </div>

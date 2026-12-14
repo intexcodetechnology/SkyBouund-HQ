@@ -17,6 +17,8 @@ test('both portals synchronize Appearance and sidebar controls, keep profile in 
         await expect(settings.getByRole('link')).toHaveText(portal === 'admin' ? ['Profile', 'Security', 'Appearance'] : ['Profile', 'Billing', 'Security', 'Appearance']);
         await settings.getByRole('link', { name: 'Appearance', exact: true }).click();
         await page.waitForURL('**/settings/appearance');
+        await expect(page.locator('.hq-header')).toHaveCount(0);
+        await expect(page.locator('#settings-page-title')).toHaveText('Appearance');
         await expect(settings.getByRole('link', { name: 'Appearance', exact: true })).toHaveAttribute('aria-current', 'page');
         await expect(header.locator('.hq-topbar-profile')).toHaveCount(0);
         const appearance = page.getByRole('radiogroup', { name: 'Appearance preference', exact: true });
