@@ -40,7 +40,14 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'theme' => fn () => $request->attributes->get('theme'),
             'workspace' => fn () => $request->attributes->get('workspace'),
-            'flash' => ['success' => fn () => $request->session()->get('success'), 'notice' => fn () => $request->session()->get('notice')],
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'notice' => fn () => $request->session()->get('notice'),
+                'error' => fn () => $request->session()->get('error'),
+                // Optional popup heading and follow-up link, e.g. ['label' => 'View in Catalog', 'url' => '/products'].
+                'title' => fn () => $request->session()->get('flash_title'),
+                'action' => fn () => $request->session()->get('flash_action'),
+            ],
             'auth' => [
                 'user' => $request->user(),
                 'platformAdmin' => (bool) $request->user()?->isSuperAdmin(),

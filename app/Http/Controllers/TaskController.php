@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SaveTaskRequest;
 use App\Models\Customer;
 use App\Models\Lead;
+use App\Models\ProductCategory;
 use App\Models\Task;
+use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -22,14 +24,14 @@ class TaskController extends Controller
     public function index(Request $request): Response
     {
         abort_unless($request->user()->can('tasks.view'), 403);
-        $tasks = Task::with(['lead.customer', 'assignee:id,name'])->when(! $request->user()->can('tasks.manage'), fn ($q) => $q->where('assigned_user_id', $request->user()->id))->orderBy('due_on')->paginate(15);
-        $choices = $request->user()->can('tasks.manage') ? Lead::with('customer')->whereHas('customer')->latest()->limit(200)->get()->map(fn ($lead) => ['id' => $lead->id, 'name' => $lead->customer->display_name]) : [];
         $scope = app(TenantContext::class)->current();
         $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->select('u.id', 'u.name')->get();
 
-        app(AuditLog::class)->record($request->user()->id, 'task.list_viewed', 'task', metadata: ['count' => $tasks->count()]);
-
-        return Inertia::render('tasks/index', ['tasks' => $tasks, 'leads' => $choices, 'agents' => $agents, 'statuses' => config('crm.task_statuses')]);
+        return Inertia::render('tasks/index', [
+            'agents' => $agents,
+            'categories' => $request->user()->can('products.manage') ? ProductCategory::orderBy('name')->pluck('name') : [],
+            'whatsapp' => WhatsAppTemplate::payloadFor($request->user()),
+        ]);
     }
 
     public function store(SaveTaskRequest $request): RedirectResponse
@@ -49,7 +51,7 @@ class TaskController extends Controller
             $task = Task::create($data);
             app(AuditLog::class)->record($request->user()->id, 'task.created', 'task', $task->id);
 
-            return back()->with('success', 'Follow-up task created.');
+            return back()->with(['success' => 'Follow-up task created and assigned.', 'flash_title' => 'Task assigned']);
         });
     }
 

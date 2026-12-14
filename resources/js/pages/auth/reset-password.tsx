@@ -6,14 +6,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/password';
+import TextLink from '@/components/text-link';
 
 type Props = {
     token: string;
     email: string;
     passwordRules: string;
+    loginUrl?: string;
 };
 
-export default function ResetPassword({ token, email, passwordRules }: Props) {
+export default function ResetPassword({ token, email, passwordRules, loginUrl = '/login' }: Props) {
     return (
         <>
             <Head title="Reset password" />
@@ -86,6 +88,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                     </div>
                 )}
             </Form>
+            <div className="recovery-back"><TextLink href={loginUrl}>Back to Login</TextLink></div>
         </>
     );
 }

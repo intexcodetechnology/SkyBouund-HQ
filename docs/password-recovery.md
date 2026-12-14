@@ -1,0 +1,9 @@
+# Password recovery screens
+
+Forgot Password, Reset Password and Email Verification share RecoveryLayout: a centered, responsive 480px card, approved SB branding, the fixed public Dark background and a reduced-motion-aware entrance. These pages omit PublicNavbar, PublicFooter, the application sidebar and theme controls. Subscriber and Super Admin login pages retain their existing layouts.
+
+The existing Fortify password broker still creates, hashes, expires and consumes reset tokens. PasswordRecoveryController extends only the link-request controller, adding a five-request-per-minute IP limit. Both successful and failed broker statuses use PasswordRecoveryLinkResponse, so known, unknown and broker-throttled email addresses receive the same confirmation. Delivery failures also return that confirmation and log only the exception class, without addresses, credentials or tokens. Invalid email formats retain normal validation errors. Actual delivery continues through the configured Laravel notification/mail transport.
+
+Login links identify the originating portal using a validated subscriber/super_admin query parameter. That choice is retained in the recovery session. Private reset email URLs include the account's portal so Back to Login also works when the email opens in a fresh browser session. These destinations are restricted to the two internal login routes; they do not change authentication or permissions.
+
+Run `php artisan test tests/Feature/Auth/PasswordResetTest.php tests/Feature/Auth/EmailVerificationTest.php` for broker, expiry, replay, generic-response, delivery-failure and rate-limit checks. Run `php scripts/prepare-recovery-browser-tests.php` to provision a private unverified account only in the isolated browser-testing database, then run `tests/Browser/recovery-design.spec.ts`. Previews are saved under `design/previews/recovery-*`.

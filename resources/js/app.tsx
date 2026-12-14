@@ -1,11 +1,13 @@
 import { createInertiaApp } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
+import { SystemPopup } from '@/components/system-popup';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import AppearanceLayout from '@/layouts/appearance-layout';
+import RecoveryLayout from '@/layouts/auth/recovery-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -20,6 +22,15 @@ void createInertiaApp({
             case name === 'auth/login':
                 return AppearanceLayout;
             case name.startsWith('auth/'):
+                if (
+                    [
+                        'auth/forgot-password',
+                        'auth/reset-password',
+                        'auth/verify-email',
+                    ].includes(name)
+                ) {
+                    return [AppearanceLayout, RecoveryLayout];
+                }
                 return [AppearanceLayout, AuthLayout];
             case name.startsWith('platform/'):
                 return [AppearanceLayout, AppLayout];
@@ -35,6 +46,7 @@ void createInertiaApp({
             <TooltipProvider delayDuration={0}>
                 {app}
                 <Toaster />
+                <SystemPopup />
             </TooltipProvider>
         );
     },

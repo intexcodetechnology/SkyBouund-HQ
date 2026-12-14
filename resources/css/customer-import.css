@@ -2,27 +2,6 @@
     width: min(1080px, calc(100vw - 32px)) !important;
     max-width: min(1080px, calc(100vw - 32px)) !important;
 }
-.customer-import-counts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-    gap: 12px;
-}
-.customer-import-counts > div {
-    padding: 12px 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-}
-.customer-import-counts span {
-    display: block;
-    text-transform: capitalize;
-    color: var(--text-secondary);
-    font-size: 12px;
-}
-.customer-import-counts strong {
-    font-size: 22px;
-    color: var(--primary);
-}
 .customer-import-preview {
     max-height: 390px;
     overflow: auto;
@@ -30,7 +9,7 @@
     border-radius: 10px;
 }
 .customer-import-preview table {
-    min-width: 850px;
+    min-width: 960px;
 }
 .customer-import-preview th {
     position: sticky;
@@ -54,8 +33,7 @@
 .customer-import-preview details {
     margin-top: 8px;
 }
-.customer-import-preview summary,
-.customer-import-mapping summary {
+.customer-import-preview summary {
     cursor: pointer;
 }
 .customer-import-preview dl {
@@ -68,10 +46,6 @@
 .customer-import-preview dd {
     margin-bottom: 6px;
     white-space: pre-wrap;
-}
-.customer-import-mapping ul {
-    padding: 12px 0;
-    font-size: 12px;
 }
 
 .customer-import-correction {

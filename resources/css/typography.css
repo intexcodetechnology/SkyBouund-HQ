@@ -19,6 +19,24 @@
     --font-weight-bold: 700;
     --line-height-body: 1.6;
     --line-height-heading: 1.25;
+    /* Console figures: phone numbers, IDs, prices, dates and counters. */
+    --font-mono:
+        'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas,
+        monospace;
+}
+
+/*
+ * The calling workspace (both portals, plus dialogs/popups portalled from it)
+ * uses a crisp operations typeface. Public marketing pages keep Raleway.
+ */
+:root:has(.hq-shell) {
+    --font-primary: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
+    --font-size-page-title: 22px;
+}
+:root:has(.hq-shell) body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 @layer base {

@@ -89,7 +89,7 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
         });
         await expect(toggle).toBeVisible();
         await expect(
-            page.getByRole('img', { name: 'SkyBound HQ', exact: true }),
+            page.locator('.public-navbar').getByRole('img', { name: 'SkyBound HQ', exact: true }),
         ).toBeVisible();
         expect(
             await page.evaluate(
@@ -138,7 +138,7 @@ test('tablet and mobile menus expose every option, close with Escape and navigat
     }
 });
 
-test('recovery, registration and legal views keep the navbar while login portals exclude it', async ({
+test('recovery and login screens exclude the navbar while registration and legal pages keep it', async ({
     page,
 }) => {
     for (const path of [
@@ -151,7 +151,7 @@ test('recovery, registration and legal views keep the navbar while login portals
     ]) {
         await page.goto(path);
         await expect(page.locator('.public-navbar')).toHaveCount(
-            path === '/login' || path === '/super-admin/login' ? 0 : 1,
+            path.startsWith('/legal/') ? 1 : 0,
         );
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',

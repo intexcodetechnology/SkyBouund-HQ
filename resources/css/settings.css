@@ -3,15 +3,41 @@
     gap: 0;
 }
 .settings-shell {
+    --settings-content-top: 28px;
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    min-height: calc(100svh - 83px);
+    grid-template-columns: 320px minmax(0, 1fr);
+    min-height: 100dvh;
 }
 .settings-panel {
-    padding: 32px 24px;
     background: var(--background);
     border-right: 1px solid var(--border);
     min-width: 0;
+}
+.settings-panel-heading,
+.settings-content-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 72px;
+    min-height: 72px;
+    padding: 20px 26px;
+    border-bottom: 1px solid transparent;
+    box-sizing: border-box;
+}
+.settings-content-heading {
+    padding-inline: var(--page-gutter);
+    border-bottom: 1px solid var(--border);
+}
+.settings-panel .settings-panel-heading h1,
+.settings-content-heading h2 {
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 28px;
+    letter-spacing: -0.03em;
+    margin: 0;
+}
+.settings-panel-body {
+    padding: 24px 26px 32px;
 }
 .settings-panel h1,
 .profile-overview h2,
@@ -20,7 +46,7 @@
     font-size: 24px;
     font-weight: 500;
     letter-spacing: -0.03em;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 .account-billing {
     min-width: 0;
@@ -48,7 +74,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 18px 14px;
+    padding: 14px 12px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -60,12 +86,14 @@
     display: block;
     font-size: 14px;
     font-weight: 500;
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 .settings-user-card span:not(.settings-avatar) {
     display: block;
-    margin-top: 5px;
+    margin-top: 3px;
     font-size: 12px;
+    line-height: 1.4;
     color: var(--text-secondary);
     overflow-wrap: anywhere;
 }
@@ -89,22 +117,28 @@
     object-fit: cover;
 }
 .settings-section-label {
-    margin: 32px 12px 14px;
+    margin: 24px 12px 10px;
     color: var(--text-secondary);
     font-size: 12px;
 }
 .settings-panel nav {
     display: grid;
-    gap: 6px;
+    gap: 4px;
 }
 .settings-panel nav a {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 13px 14px;
+    min-height: 44px;
+    padding: 10px 12px;
     border-radius: 8px;
     color: var(--text-secondary);
     font-size: 14px;
+}
+.settings-panel nav a svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
 }
 .settings-panel nav a:hover {
     background: var(--surface);
@@ -116,59 +150,64 @@
 }
 .settings-content {
     min-width: 0;
-    padding: 32px var(--page-gutter) 48px;
     background: linear-gradient(
         180deg,
         color-mix(in srgb, var(--header) 85%, var(--background)),
         var(--background) 420px
     );
 }
-.settings-content > * {
+.settings-content-body {
+    min-width: 0;
+    padding: var(--settings-content-top) var(--page-gutter) 48px;
+}
+.settings-content-body > * {
     max-width: none;
     margin-left: 0;
     margin-right: 0;
 }
-.settings-content > div:not(.profile-overview):not(.settings-danger-card),
-.settings-content > details {
+.settings-content-body > div:not(.profile-overview):not(.settings-danger-card),
+.settings-content-body > details {
     margin-bottom: 28px;
 }
-.settings-content > .space-y-6 {
+.settings-content-body > .space-y-6 {
     padding: 28px;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--surface);
 }
+.profile-overview {
+    display: flow-root;
+}
 .profile-avatar-area {
     display: flex;
     justify-content: center;
-    padding: 12px 0 40px;
+    padding: 12px 0 34px;
 }
 .settings-avatar-large {
-    width: 104px;
-    height: 104px;
-    font-size: 36px;
+    width: 128px;
+    height: 128px;
+    font-size: 44px;
 }
 .profile-overview h3 {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 500;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
 }
 .profile-information-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 10px 28px;
+    border-radius: 12px;
+    padding: 12px 24px;
 }
 .profile-information-card > div {
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 21px 0;
-}
-.profile-information-card > div + div {
-    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    gap: 14px;
+    padding: 10px 0;
 }
 .profile-information-card svg {
+    width: 18px;
+    height: 18px;
     color: var(--text-secondary);
     flex-shrink: 0;
     stroke-width: 1.5;
@@ -176,10 +215,12 @@
 .profile-information-card dt {
     font-size: 12px;
     color: var(--text-secondary);
-    margin-bottom: 6px;
+    margin-bottom: 2px;
+    line-height: 1.4;
 }
 .profile-information-card dd {
     font-size: 15px;
+    line-height: 1.5;
     color: var(--text-primary);
     overflow-wrap: anywhere;
 }
@@ -221,21 +262,28 @@
     .settings-shell {
         grid-template-columns: 230px minmax(0, 1fr);
     }
-    .settings-panel {
-        padding: 28px 16px;
+    .settings-panel-heading {
+        padding-inline: 16px;
+    }
+    .settings-panel-body {
+        padding: 24px 16px 32px;
     }
 }
 @media (max-width: 800px) {
     .settings-shell {
+        --settings-content-top: 24px;
         grid-template-columns: minmax(0, 1fr);
     }
     .settings-panel {
         border-right: 0;
         border-bottom: 1px solid var(--border);
-        padding: 22px;
     }
-    .settings-panel h1 {
-        margin-bottom: 18px;
+    .settings-panel-heading {
+        padding-inline: 22px;
+        padding-block: 12px;
+    }
+    .settings-panel-body {
+        padding: 16px 22px 24px;
     }
     .settings-section-label {
         margin-top: 20px;
@@ -245,8 +293,11 @@
         flex-wrap: wrap;
         gap: 4px;
     }
-    .settings-content {
-        padding: 24px var(--page-gutter) 36px;
+    .settings-content-body {
+        padding: var(--settings-content-top) var(--page-gutter) 36px;
+    }
+    .profile-avatar-area {
+        padding-block: 28px;
     }
     .profile-information-card,
     .settings-edit-card,
@@ -262,4 +313,79 @@
 .settings-content form {
     width: 100%;
     max-width: 680px;
+}
+.settings-appearance {
+    min-width: 0;
+}
+.settings-appearance > h2 {
+    font-size: 24px;
+    font-weight: 500;
+    margin-bottom: 16px;
+}
+.settings-appearance-description {
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 24px;
+}
+.settings-appearance-card,
+.settings-appearance-preview {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: clamp(20px, 3vw, 28px);
+    margin-bottom: 24px;
+    background: var(--surface);
+}
+.settings-appearance-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.settings-appearance-heading > svg {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+.settings-appearance h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+.settings-appearance-heading p,
+.appearance-preview-card p,
+.appearance-preview-caption {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.7;
+}
+.appearance-preview-card {
+    margin-top: 20px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+}
+.appearance-preview-label {
+    color: var(--primary);
+    font-weight: 600;
+}
+.appearance-preview-card h4 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-block: 12px;
+}
+.appearance-preview-action {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--text-on-primary);
+    font-size: 14px;
+    font-weight: 600;
+}
+.appearance-preview-caption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
 }

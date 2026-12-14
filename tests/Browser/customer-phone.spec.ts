@@ -33,9 +33,9 @@ test('phone column updates after editing, supports formatted search and scrolls 
         .click();
     await expect(dialog).not.toBeVisible();
     await page
-        .getByRole('textbox', { name: 'Search customers', exact: true })
+        .getByRole('searchbox', { name: 'Search customers', exact: true })
         .fill('+60 (17) 000-1122');
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    // Filters sync automatically after a short pause; no Search button.
     await page.waitForURL(
         (url) => url.searchParams.get('search') === '+60 (17) 000-1122',
     );

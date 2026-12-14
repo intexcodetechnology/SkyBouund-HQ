@@ -9,8 +9,8 @@ export default function Legal({
     version: string;
 }) {
     return (
-        <BillingLayout title={title}>
-            <Panel>
+        <BillingLayout title={title} showFooter={false}>
+            <Panel animated={false}>
                 <small>Published version: {version}</small>
                 <div className="billing-pre">{content}</div>
             </Panel>

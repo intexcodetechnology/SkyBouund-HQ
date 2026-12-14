@@ -22,6 +22,10 @@ final class CustomerService
                 }
             }
             $customer->fill(collect($data)->only(['display_name', 'phone', 'address', 'legacy_hp_code', 'lifecycle_status', 'do_not_call'])->all());
+            if (! $id && ! empty($data['customer_list_id'])) {
+                // The list is set once at creation; edits never move a customer between lists.
+                $customer->customer_list_id = $data['customer_list_id'];
+            }
             if (! $id && ! array_key_exists('do_not_call', $data)) {
                 $customer->do_not_call = false;
             }

@@ -43,6 +43,9 @@ beforeEach(function () {
     PaidWorkspace::create($this->org, $this->actor);
     $this->actingAs($this->actor);
     $this->payload = ['display_name' => 'Example Customer', 'phone' => '+60123456789', 'ic' => '900101101234', 'lifecycle_status' => 'pending', 'action_status' => 'follow_up', 'do_not_call' => false, 'existing_product' => 'Existing Model', 'installed_on' => '2025-01-01', 'expires_on' => '2027-01-01', 'contract_months' => 24, 'remark' => 'Follow up next week.'];
+    // An earlier upload's list: duplicate checks only look inside the chosen list.
+    $this->list = (string) Str::uuid();
+    DB::table('customer_lists')->insert(['id' => $this->list, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Earlier upload', 'created_at' => now(), 'updated_at' => now()]);
     $this->foreign = (string) Str::uuid();
     $this->sibling = (string) Str::uuid();
     foreach ([[$this->otherOrg, $this->otherBranch, $this->foreign], [$this->org, $this->siblingBranch, $this->sibling]] as [$org, $branch, $id]) {
@@ -51,7 +54,7 @@ beforeEach(function () {
 });
 
 it('creates an encrypted customer, installation and lead atomically', function () {
-    $this->post('/customers', $this->payload)->assertSessionHasNoErrors()->assertRedirect('/customers');
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors()->assertRedirect('/customers?list=manual');
     $stored = DB::table('customers')->where('display_name', 'Example Customer')->first();
     expect($stored->organisation_id)->toBe($this->org)->and($stored->branch_id)->toBe($this->branch)->and($stored->ic)->not->toBe('900101101234');
     expect(decrypt($stored->ic, false))->toBe('900101101234');
@@ -129,11 +132,28 @@ it('imports Excel customers with status defaults encrypted IC and current branch
     expect($this->get('/customers')->getContent())->not->toContain('900101101234');
 });
 
+it('does not import rows the user removed during review', function () {
+    $file = UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number\nKept row,+60123456781\nRemoved row,+60123456782\n");
+    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 2);
+    $path = '/customers/import/'.$preview->json('id').'/confirm';
+    $this->postJson($path, ['updates' => [3], 'excluded' => [3]])->assertUnprocessable();
+    $this->postJson($path, ['updates' => [], 'excluded' => [3]])->assertOk()
+        ->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.removed', 1);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Kept row']);
+    $this->assertDatabaseMissing('customers', ['display_name' => 'Removed row']);
+});
+
 it('previews every import row and confirms only valid rows with a safe error report', function () {
     $file = UploadedFile::fake()->createWithContent('customers.csv', "Customer Name,Phone Number,IC Number\nValid row,+60123456789,\nInvalid row,6.01999E+10,PRIVATE-INVALID-IC\n");
     $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.invalid', 1)->assertJsonPath('summary.valid', 1);
-    $message = $this->get($preview->json('report_url'))->assertOk()->streamedContent();
-    expect($message)->toContain('3,invalid')->not->toContain('PRIVATE-INVALID-IC')->not->toContain('6.01999E+10');
+    $message = $this->get($preview->json('report_url'))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8')->getContent();
+    expect($message)->toContain('3,Invalid')->not->toContain('PRIVATE-INVALID-IC')->not->toContain('6.01999E+10');
+    $xlsx = $this->get($preview->json('report_url').'?format=xlsx')->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename="customer-import-errors.xlsx"')->getContent();
+    expect(substr($xlsx, 0, 2))->toBe('PK')->and($xlsx)->toContain('Invalid')->not->toContain('PRIVATE-INVALID-IC');
+    $pdf = $this->get($preview->json('report_url').'?format=pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+    expect(substr($pdf, 0, 5))->toBe('%PDF-');
+    $this->get($preview->json('report_url').'?format=doc')->assertSessionHasErrors('format');
     expect(DB::table('customers')->whereIn('display_name', ['Valid row', 'Invalid row'])->exists())->toBeFalse();
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.failed', 1);
     $this->assertDatabaseHas('customers', ['display_name' => 'Valid row', 'lifecycle_status' => 'pending', 'do_not_call' => false]);
@@ -215,14 +235,14 @@ it('rejects malformed workbooks and unauthorized imports without creating custom
 });
 
 it('requires explicit duplicate updates and preserves blank fields and suppression flags', function () {
-    $this->post('/customers', [...$this->payload, 'do_not_call' => true, 'address' => 'Keep this address', 'lifecycle_status' => 'active'])->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'customer_list_id' => $this->list, 'do_not_call' => true, 'address' => 'Keep this address', 'lifecycle_status' => 'active'])->assertSessionHasNoErrors();
     $file = fn () => UploadedFile::fake()->createWithContent('duplicates.csv', "Name,Phone Number,Customer Address\nRenamed customer,+60123456789,\n");
-    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.duplicate', 1)->assertJsonPath('rows.0.can_update', true);
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.duplicate', 1)->assertJsonPath('rows.0.can_update', true);
     $raw = DB::table('customer_import_batches')->where('id', $preview->json('id'))->first();
     expect($raw->payload)->not->toContain('Renamed customer')->not->toContain('+60123456789');
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.skipped', 1)->assertJsonPath('summary.updated', 0);
     $this->assertDatabaseHas('customers', ['display_name' => 'Example Customer', 'version' => 1]);
-    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
     $path = '/customers/import/'.$preview->json('id').'/confirm';
     $this->postJson($path, ['updates' => [2]])->assertOk()->assertJsonPath('summary.updated', 1)->assertJsonPath('summary.imported', 0);
     $this->postJson($path, ['updates' => [2]])->assertOk()->assertJsonPath('summary.updated', 1);
@@ -233,9 +253,9 @@ it('requires explicit duplicate updates and preserves blank fields and suppressi
 });
 
 it('skips file duplicates and blocks ambiguous or conflicting identity updates', function () {
-    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'customer_list_id' => $this->list])->assertSessionHasNoErrors();
     $file = UploadedFile::fake()->createWithContent('duplicates.csv', "Customer Name,Phone Number,IC Number\nConflicting IC,+60123456789,910101101234\nNew customer,+60193334444,\nRepeated row,+60193334444,\n");
-    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('summary.duplicate', 2)->assertJsonPath('rows.0.can_update', false)->assertJsonPath('rows.2.can_update', false);
+    $preview = $this->post('/customers/import', ['file' => $file, 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('summary.duplicate', 2)->assertJsonPath('rows.0.can_update', false)->assertJsonPath('rows.2.can_update', false);
     $path = '/customers/import/'.$preview->json('id').'/confirm';
     $this->postJson($path, ['updates' => [2]])->assertUnprocessable();
     $this->postJson($path, ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('summary.skipped', 2);
@@ -245,9 +265,9 @@ it('skips file duplicates and blocks ambiguous or conflicting identity updates',
 });
 
 it('rechecks changes after preview and binds previews and reports to their uploader and branch', function () {
-    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'customer_list_id' => $this->list])->assertSessionHasNoErrors();
     $file = UploadedFile::fake()->createWithContent('update.csv', "Customer Name,Phone Number\nStale overwrite,+60123456789\n");
-    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated();
+    $preview = $this->post('/customers/import', ['file' => $file, 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
     $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
     $this->patch('/customers/'.$id, [...$this->payload, 'version' => 1, 'display_name' => 'Changed after preview'])->assertSessionHasNoErrors();
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => [2]])->assertOk()->assertJsonPath('summary.failed', 1)->assertJsonPath('summary.updated', 0);
@@ -268,7 +288,7 @@ it('provides a genuine text-formatted Excel template and reads legacy xls text i
     expect($workbook->rows()[0])->toBe(CustomerImport::HEADERS);
     $xls = LegacyCustomerWorkbook::make([['Customer Name', 'Phone Number', 'IC Number', 'HP Code'], ['Legacy customer', '+60191112222', '010101101234', '000045']]);
     $file = UploadedFile::fake()->createWithContent('legacy.xls', $xls);
-    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('rows.0.fields.legacy_hp_code', '000045')->assertJsonPath('rows.0.fields.ic', '••••••••1234');
+    $preview = $this->post('/customers/import', ['file' => $file, 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.valid', 1)->assertJsonPath('rows.0.fields.legacy_hp_code', '000045')->assertJsonPath('rows.0.fields.ic', '••••••••1234');
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
     $customer = DB::table('customers')->where('display_name', 'Legacy customer')->first();
     expect(decrypt($customer->ic, false))->toBe('010101101234');
@@ -277,11 +297,11 @@ it('provides a genuine text-formatted Excel template and reads legacy xls text i
 
 it('expires and cancels previews without saving customers and prunes staged personal data', function () {
     $file = fn () => UploadedFile::fake()->createWithContent('new.csv', "Customer Name,Phone Number\nExpires safely,+60192223333\n");
-    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
     $this->deleteJson('/customers/import/'.$preview->json('id'))->assertNoContent();
     $this->assertDatabaseHas('customer_import_batches', ['id' => $preview->json('id'), 'payload' => null, 'status' => 'cancelled']);
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertUnprocessable();
-    $preview = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
     DB::table('customer_import_batches')->where('id', $preview->json('id'))->update(['expires_at' => now()->subMinute()]);
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertUnprocessable();
     $this->artisan('customers:prune-imports')->assertSuccessful();
@@ -293,15 +313,69 @@ it('enforces file and row limits and rechecks duplicate update permission at con
     $this->post('/customers/import', ['file' => UploadedFile::fake()->create('large.xlsx', 2049)], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('file');
     $csv = "Customer Name,Phone Number\n".str_repeat("Too many,+60192223333\n", 501);
     $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent('too-many.csv', $csv)], ['Accept' => 'application/json'])->assertUnprocessable();
-    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'customer_list_id' => $this->list])->assertSessionHasNoErrors();
     $file = UploadedFile::fake()->createWithContent('update.csv', "Customer Name,Phone Number\nUnpermitted rename,+60123456789\n");
-    $preview = $this->post('/customers/import', ['file' => $file], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('rows.0.can_update', true);
+    $preview = $this->post('/customers/import', ['file' => $file, 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('rows.0.can_update', true);
     $permission = DB::table('permissions')->where('name', 'customers.update')->value('id');
     $role = DB::table('roles')->where('organisation_id', $this->org)->where('name', 'organization_admin')->value('id');
     DB::table('role_has_permissions')->where('role_id', $role)->where('permission_id', $permission)->delete();
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => [2]])->assertForbidden();
     $this->assertDatabaseHas('customers', ['display_name' => 'Example Customer', 'version' => 1]);
+});
+
+it('puts each upload in its own list and shows one list per tab', function () {
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Manual customer'])->assertSessionHasNoErrors();
+    $upload = fn (string $name) => $this->post('/customers/import', ['file' => UploadedFile::fake()->createWithContent($name, "Customer Name,Phone Number\nSame person,+60123456789\nSecond person,+60123450000\n")], ['Accept' => 'application/json']);
+    // A new list does not look at other lists: the manual customer's phone is not a duplicate.
+    $first = $upload('october-leads.csv')->assertCreated()->assertJsonPath('summary.valid', 2)->assertJsonPath('list.is_new', true)->assertJsonPath('list.name', 'october-leads');
+    expect(DB::table('customer_lists')->count())->toBe(1);
+    $firstList = $this->postJson('/customers/import/'.$first->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 2)->json('list.id');
+    $second = $upload('november-leads.csv')->assertCreated()->assertJsonPath('summary.valid', 2);
+    $secondList = $this->postJson('/customers/import/'.$second->json('id').'/confirm', ['updates' => []])->assertOk()->json('list.id');
+    expect($firstList)->not->toBe($secondList);
+    expect(DB::table('customers')->where('customer_list_id', $firstList)->count())->toBe(2)
+        ->and(DB::table('customers')->where('customer_list_id', $secondList)->count())->toBe(2);
+    $names = fn (string $query) => collect($this->get('/customers?'.$query)->assertOk()->viewData('page')['props']['customers']['data'])->pluck('display_name')->sort()->values()->all();
+    // Default tab is the newest upload; other tabs never mix in.
+    $this->get('/customers')->assertInertia(fn ($page) => $page->where('filters.list', $secondList)->has('lists', 3)->where('manual_count', 1)->where('lists.0.id', $secondList)->where('lists.0.count', 2));
+    expect($names('list='.$firstList))->toBe(['Same person', 'Second person'])
+        ->and($names('list=manual'))->toBe(['Manual customer'])
+        ->and($names('list=all'))->toHaveCount(5)
+        // Searches from other pages (no list) look across every list.
+        ->and($names('search=Manual'))->toBe(['Manual customer']);
+    // Adding a customer from a list's tab puts it in that list.
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Added in tab', 'phone' => '+60127770000', 'ic' => '', 'customer_list_id' => $firstList])->assertRedirect('/customers?list='.$firstList);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Added in tab', 'customer_list_id' => $firstList]);
+    // The page now opens on the list that received the latest customer, newest first.
+    $this->get('/customers')->assertInertia(fn ($page) => $page->where('filters.list', $firstList)->where('customers.data.0.display_name', 'Added in tab'));
+    // Editing never moves a customer between lists.
+    $id = DB::table('customers')->where('display_name', 'Added in tab')->value('id');
+    $this->patch('/customers/'.$id, [...$this->payload, 'display_name' => 'Added in tab', 'phone' => '+60127770000', 'ic' => '', 'version' => 1, 'customer_list_id' => $secondList])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('customers', ['id' => $id, 'customer_list_id' => $firstList]);
+});
+
+it('checks duplicates inside a chosen existing list and rejects lists from other branches', function () {
+    $this->post('/customers', [...$this->payload, 'customer_list_id' => $this->list])->assertSessionHasNoErrors();
+    $file = fn () => UploadedFile::fake()->createWithContent('more.csv', "Customer Name,Phone Number\nExample again,+60123456789\nBrand new,+60123450001\n");
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()
+        ->assertJsonPath('summary.duplicate', 1)->assertJsonPath('summary.valid', 1)->assertJsonPath('list.id', $this->list)->assertJsonPath('list.is_new', false);
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1)->assertJsonPath('list.id', $this->list);
+    $this->assertDatabaseHas('customers', ['display_name' => 'Brand new', 'customer_list_id' => $this->list]);
+    expect(DB::table('customer_lists')->count())->toBe(1);
+    $foreign = (string) Str::uuid();
+    DB::table('customer_lists')->insert(['id' => $foreign, 'organisation_id' => $this->org, 'branch_id' => $this->siblingBranch, 'name' => 'Sibling list', 'created_at' => now(), 'updated_at' => now()]);
+    $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $foreign], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('customer_list_id');
+    $this->post('/customers', [...$this->payload, 'phone' => '+60123450002', 'ic' => '', 'customer_list_id' => $foreign])->assertSessionHasErrors('customer_list_id');
+    $this->get('/customers?list='.$foreign)->assertInertia(fn ($page) => $page->where('filters.list', $this->list)->has('lists', 1));
+    // An empty list is never the default tab.
+    DB::table('customer_lists')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Emptied list', 'created_at' => now()->addMinute(), 'updated_at' => now()]);
+    $this->get('/customers')->assertInertia(fn ($page) => $page->where('filters.list', $this->list)->has('lists', 2));
+    DB::table('customer_lists')->where('name', 'Emptied list')->delete();
+    // An upload where nothing is imported creates no empty list.
+    $empty = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
+    $this->postJson('/customers/import/'.$empty->json('id').'/confirm', ['updates' => [], 'excluded' => [2, 3]])->assertOk()->assertJsonPath('summary.removed', 2)->assertJsonPath('list', null);
+    expect(DB::table('customer_lists')->where('branch_id', $this->branch)->count())->toBe(1);
 });
 
 it('denies foreign and sibling branch IDs for reads, updates and archives', function () {
@@ -332,15 +406,39 @@ it('enforces role restrictions and administrative two factor setup', function ()
     $this->get('/customers')->assertOk();
 });
 
-it('saves edits, rejects stale versions and archives without deleting history', function () {
+it('saves edits, rejects stale versions and permanently deletes a customer with its records', function () {
     $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
     $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
     $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'display_name' => 'Updated Customer', 'version' => 1])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('customers', ['id' => $id, 'display_name' => 'Updated Customer', 'version' => 2]);
     $this->patch('/customers/'.$id, [...$this->payload, 'version' => 1])->assertSessionHasErrors('version');
-    $this->delete('/customers/'.$id, ['version' => 2])->assertRedirect();
-    expect(DB::table('customers')->where('id', $id)->value('deleted_at'))->not->toBeNull();
-    expect(DB::table('leads')->where('customer_id', $id)->exists())->toBeTrue();
+    $lead = DB::table('leads')->where('customer_id', $id)->value('id');
+    $this->post('/tasks', ['title' => 'Open follow-up', 'lead_id' => $lead, 'assigned_user_id' => $this->actor->id, 'due_on' => '2027-01-01'])->assertSessionHasNoErrors();
+    $this->delete('/customers/'.$id, ['version' => 1])->assertSessionHasErrors('version');
+    $this->delete('/customers/'.$id, ['version' => 2])->assertRedirect()->assertSessionHas('flash_title', 'Customer deleted');
+    expect(DB::table('customers')->where('id', $id)->exists())->toBeFalse()
+        ->and(DB::table('leads')->where('customer_id', $id)->exists())->toBeFalse()
+        ->and(DB::table('customer_products')->where('customer_id', $id)->exists())->toBeFalse()
+        ->and(DB::table('tasks')->where('lead_id', $lead)->exists())->toBeFalse();
+    $this->assertDatabaseHas('audit_events', ['action' => 'customer.deleted', 'entity_id' => $id]);
+});
+
+it('filters the customer list by outcome, do not call, installation, HP code and sorts it', function () {
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Alpha Caller', 'legacy_hp_code' => 'HP-777'])->assertSessionHasNoErrors();
+    $this->post('/customers', [...$this->payload, 'display_name' => 'Zulu Blocked', 'phone' => '+60129999999', 'ic' => '', 'action_status' => 'interested', 'do_not_call' => true, 'installed_on' => '', 'expires_on' => '', 'contract_months' => '', 'existing_product' => ''])->assertSessionHasNoErrors();
+    $names = fn (string $query) => collect($this->get('/customers?'.$query)->assertOk()->viewData('page')['props']['customers']['data'])->pluck('display_name')->all();
+    expect($names('outcome=interested'))->toBe(['Zulu Blocked'])
+        ->and($names('dnc=yes'))->toBe(['Zulu Blocked'])
+        ->and($names('dnc=no'))->toBe(['Alpha Caller'])
+        ->and($names('installed=yes'))->toBe(['Alpha Caller'])
+        ->and($names('installed=no'))->toBe(['Zulu Blocked'])
+        ->and($names('search=HP-777'))->toBe(['Alpha Caller'])
+        ->and($names('sort=name'))->toBe(['Alpha Caller', 'Zulu Blocked'])
+        ->and($names('sort=name_desc'))->toBe(['Zulu Blocked', 'Alpha Caller']);
+    // Sibling-branch "Hidden Customer" never leaks through any filter.
+    expect($names('dnc=no&installed=no'))->not->toContain('Hidden Customer');
+    $this->get('/customers?sort=price')->assertSessionHasErrors('sort');
+    $this->get('/customers')->assertInertia(fn ($page) => $page->where('filters.sort', 'newest')->where('filters.outcome', ''));
 });
 
 it('filters reports and exports only authorised rows with CSV formula protection', function () {
@@ -365,6 +463,34 @@ it('rejects task assignment across branches and permits a valid follow up', func
     $this->assertDatabaseHas('tasks', ['id' => $id, 'status' => 'completed', 'version' => 2]);
 });
 
+it('lets managers set the branch WhatsApp template and approved editors', function () {
+    $this->get('/tasks')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('whatsapp.version', null)->where('whatsapp.can_manage', true)->has('categories'));
+    $agent = User::factory()->create();
+    $outsider = User::factory()->create();
+    DB::table('branch_memberships')->insert(['user_id' => $agent->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
+    $save = ['body' => 'Hello from the branch.', 'editor_limit' => 1, 'editor_ids' => [$agent->id], 'version' => null];
+    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$agent->id, $this->actor->id]])->assertSessionHasErrors('editor_ids');
+    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$outsider->id]])->assertSessionHasErrors('editor_ids');
+    $this->assertDatabaseCount('whatsapp_templates', 0);
+    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('whatsapp_templates', ['organisation_id' => $this->org, 'branch_id' => $this->branch, 'body' => 'Hello from the branch.', 'version' => 1]);
+    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
+    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasErrors('version');
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('whatsapp.body', 'Hello from the branch.'));
+
+    setPermissionsTeamId($this->org);
+    $agent->assignRole('agent');
+    setPermissionsTeamId(null);
+    $this->actingAs($agent);
+    $this->put('/tasks/whatsapp-template', ['body' => 'Agent wording', 'version' => 1, 'editor_limit' => 9, 'editor_ids' => []])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('whatsapp_templates', ['body' => 'Agent wording', 'editor_limit' => 1, 'version' => 2]);
+    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
+
+    DB::table('whatsapp_template_editors')->delete();
+    $this->put('/tasks/whatsapp-template', ['body' => 'Not allowed', 'version' => 2])->assertForbidden();
+});
+
 it('keeps the product catalog within its organisation and rejects foreign product IDs', function () {
     $data = ['category' => 'Water', 'name' => 'Example Model', 'model_code' => 'EXAMPLE-1', 'monthly_price' => '77.00', 'is_active' => true];
     $this->post('/products', $data)->assertSessionHasNoErrors();
@@ -375,6 +501,31 @@ it('keeps the product catalog within its organisation and rejects foreign produc
     $this->patch('/products/'.$foreignProduct, [...$data, 'model_code' => 'OTHER', 'version' => 1])->assertNotFound();
     $response = $this->get('/products')->assertOk();
     expect($response->getContent())->not->toContain('Hidden Product');
+    $this->delete('/products/'.$foreignProduct, ['version' => 1])->assertNotFound();
+    $this->assertDatabaseHas('product_models', ['id' => $foreignProduct]);
+});
+
+it('filters, sorts and deletes catalog products', function () {
+    $base = ['monthly_price' => '50.00', 'is_active' => true];
+    $this->post('/products', [...$base, 'category' => 'Water Filter', 'name' => 'Aqua One', 'model_code' => 'AQ-1', 'monthly_price' => '120.00'])->assertSessionHasNoErrors();
+    $this->post('/products', [...$base, 'category' => 'Mattress', 'name' => 'Sleep Lite', 'model_code' => 'SL-1', 'is_active' => false])->assertSessionHasNoErrors();
+    $this->get('/products?search=aq')->assertOk()->assertInertia(fn ($page) => $page->has('products.data', 1)->where('products.data.0.name', 'Aqua One'));
+    $this->get('/products?category=Mattress')->assertInertia(fn ($page) => $page->has('products.data', 1)->where('products.data.0.model_code', 'SL-1'));
+    $this->get('/products?status=inactive')->assertInertia(fn ($page) => $page->has('products.data', 1)->where('filters.status', 'inactive'));
+    $this->get('/products?sort=price_asc')->assertInertia(fn ($page) => $page->where('products.data.0.name', 'Sleep Lite'));
+    $this->get('/products?sort=bogus')->assertSessionHasErrors('sort');
+
+    $id = DB::table('product_models')->where('model_code', 'AQ-1')->value('id');
+    $this->delete('/products/'.$id, ['version' => 2])->assertSessionHasErrors('version');
+    $this->delete('/products/'.$id, ['version' => 1])->assertSessionHasNoErrors();
+    $this->assertDatabaseMissing('product_models', ['id' => $id]);
+    $this->assertDatabaseHas('audit_events', ['action' => 'product.deleted', 'entity_id' => $id]);
+
+    setPermissionsTeamId($this->org);
+    $this->actor->syncRoles(['agent']);
+    setPermissionsTeamId(null);
+    $other = DB::table('product_models')->where('model_code', 'SL-1')->value('id');
+    $this->delete('/products/'.$other, ['version' => 1])->assertForbidden();
 });
 
 it('clears tenant state and permission scope after a failed request', function () {

@@ -1,0 +1,772 @@
+/*
+ * SkyBound HQ calling console.
+ * A presentation layer over workspace.css: typography, depth, motion and the
+ * agent console. It introduces no new palette colours — every tone is an
+ * existing theme token (optionally mixed with transparency), so Light and Dark
+ * stay in step with themes.css.
+ */
+
+:root {
+    --console-grid: color-mix(in srgb, var(--border) 22%, transparent);
+    --console-edge: color-mix(in srgb, var(--text-primary) 7%, transparent);
+    --console-live: var(--primary);
+    --console-offline: var(--error-text);
+    --console-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hq-mono,
+.hq-shell :is(.hq-stat-value, .hq-table td time) {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: -0.01em;
+}
+
+/* ---------- Canvas: a quiet operations grid that fades out down the page. */
+.hq-main {
+    position: relative;
+    isolation: isolate;
+}
+.hq-main::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 640px;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(var(--console-grid) 1px, transparent 1px) 0 0 / 18px
+            18px,
+        linear-gradient(90deg, var(--console-grid) 1px, transparent 1px) 0 0 /
+            18px 18px;
+    /* Soft-focus grid: blurred and faded so it stays in the background. */
+    filter: blur(0.8px);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+}
+
+/* ---------- Header: sticky glass bar. */
+.hq-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: color-mix(in srgb, var(--header-background) 78%, transparent);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+.hq-header h2 {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+}
+.hq-topbar-profile .hq-avatar {
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+/* ---------- Panels: layered surface, hairline highlight, console headings. */
+.hq-panel {
+    border-radius: 18px;
+    background-color: var(--card);
+    background-image: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--primary) 4%, var(--card)) 0%,
+        var(--card) 140px
+    );
+    box-shadow:
+        inset 0 1px 0 var(--console-edge),
+        var(--panel-shadow);
+}
+.hq-panel-heading {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom-color: color-mix(in srgb, var(--border) 80%, transparent);
+}
+.hq-panel-heading h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.hq-panel-heading h2::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--primary);
+    flex-shrink: 0;
+}
+.hq-panel-heading > svg {
+    box-sizing: content-box;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--accent);
+    flex-shrink: 0;
+}
+
+.hq-page-heading h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+}
+
+/* ---------- Metrics. */
+/* The top accent is drawn by cards.css and extends on hover. */
+.hq-stat {
+    background-image: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--primary) 6%, var(--card)),
+        var(--card) 120px
+    );
+}
+.hq-stat-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+}
+.hq-stat-value {
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.1;
+    margin: 12px 0 8px;
+    letter-spacing: -0.05em;
+}
+
+/* ---------- Badges & status. */
+.hq-badge {
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+}
+.hq-badge-danger::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+}
+.hq-status {
+    border-radius: 999px;
+    padding: 3px 10px;
+    letter-spacing: 0.02em;
+}
+
+/* ---------- Tables. */
+.hq-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.hq-table td {
+    font-variant-numeric: tabular-nums;
+}
+.hq-table th {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.hq-table th:first-child {
+    border-top-left-radius: 10px;
+}
+.hq-table th:last-child {
+    border-top-right-radius: 10px;
+}
+.hq-table td {
+    padding: 15px 14px;
+}
+.hq-table tbody tr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* ---------- Controls. */
+.hq-shell select,
+.hq-dialog select {
+    min-height: 40px;
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+.hq-shell :is(input, select, textarea):focus-visible,
+.hq-dialog :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 1px;
+}
+.hq-gold-button {
+    letter-spacing: 0.01em;
+    box-shadow: none !important;
+    transition:
+        transform 120ms ease,
+        background-color 160ms ease;
+}
+.hq-gold-button:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.hq-empty {
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+/* Flash notices read as a status strip. */
+.hq-notice {
+    border-left: 3px solid var(--brand-text);
+    border-radius: 12px;
+}
+
+/* ---------- Dashboard. */
+.hq-banner.hq-panel {
+    position: relative;
+    overflow: hidden;
+    background-image: var(--banner-gradient);
+}
+.hq-banner h2 {
+    font-size: clamp(24px, 2.4vw, 32px);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    max-width: 560px;
+}
+.hq-banner-signal {
+    position: absolute;
+    right: clamp(-40px, -2vw, 0px);
+    top: 50%;
+    width: 260px;
+    height: 260px;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    z-index: 0;
+}
+.hq-banner > :not(.hq-banner-signal) {
+    position: relative;
+    z-index: 2;
+}
+.hq-banner-signal i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    transition:
+        transform 480ms var(--console-ease),
+        border-color 220ms ease;
+}
+.hq-banner-signal i:nth-child(2) {
+    inset: 40px;
+}
+.hq-banner-signal i:nth-child(3) {
+    inset: 80px;
+    border-color: var(--border-strong);
+}
+.hq-banner-signal svg {
+    width: 52px;
+    height: 52px;
+    padding: 20px;
+    box-sizing: content-box;
+    border-radius: 50%;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    border: 1px solid var(--border-strong);
+}
+.hq-summary > div {
+    align-items: center;
+    border: 1px solid transparent;
+    transition: border-color 160ms ease;
+}
+.hq-summary > div:hover {
+    border-color: var(--border);
+}
+.hq-summary b {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+.hq-pipeline-bar {
+    gap: 3px;
+    height: 16px;
+    padding: 3px;
+    box-sizing: content-box;
+    border: 1px solid var(--border);
+}
+.hq-pipeline-bar span {
+    border-radius: 999px;
+}
+.hq-pipeline-bar:empty {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--border) 70%, transparent) 0 8px,
+        transparent 8px 16px
+    );
+    background-size: 200% 100%;
+}
+.hq-pipeline-legend b,
+.hq-queue-note b {
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+.hq-queue-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.04em;
+}
+.hq-queue-state::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* ================================================================
+ * Auto Dialing — agent console
+ * ============================================================== */
+
+.hq-line-status {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--console-offline) 10%, var(--card)),
+        var(--card) 45%
+    );
+    box-shadow: inset 0 1px 0 var(--console-edge);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+}
+.hq-line-status strong {
+    color: var(--foreground);
+    font-weight: 800;
+}
+.hq-line-led {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    color: var(--console-offline);
+    background: color-mix(in srgb, var(--console-offline) 12%, transparent);
+    border: 1px solid
+        color-mix(in srgb, var(--console-offline) 35%, transparent);
+}
+.hq-line-led::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--console-offline);
+    box-shadow: 0 0 0 2px var(--card);
+}
+
+@media (min-width: 1201px) {
+    .hq-console-grid {
+        grid-template-columns:
+            minmax(0, 0.95fr) minmax(0, 1.15fr)
+            minmax(0, 1fr);
+        align-items: start;
+    }
+}
+
+/* Customer queue */
+.hq-queue {
+    display: grid;
+    gap: 6px;
+    max-height: 560px;
+    overflow-y: auto;
+    padding: 4px 6px 4px 2px;
+    margin: 0 -6px 0 -2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+.hq-queue .hq-customer-card {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+    text-decoration: none;
+    color: var(--foreground);
+}
+.hq-queue .hq-customer-card[data-active='true'] {
+    background: var(--accent);
+    border-color: var(--brand-text);
+    box-shadow: inset 3px 0 0 var(--brand-text);
+}
+.hq-queue .hq-customer-card > .hq-badge {
+    grid-column: 3;
+    justify-self: start;
+    margin-top: -6px;
+}
+.hq-queue .hq-customer-card small {
+    white-space: nowrap;
+}
+.hq-queue-index {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    min-width: 2ch;
+    font-variant-numeric: tabular-nums;
+}
+.hq-monogram {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--brand-text);
+    background: color-mix(in srgb, var(--primary) 12%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+}
+[data-active='true'] > .hq-monogram {
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border-color: var(--primary);
+}
+.hq-queue-copy {
+    min-width: 0;
+}
+.hq-queue-copy strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hq-queue .hq-customer-card small {
+    margin-top: 2px;
+    font-size: 11.5px;
+}
+
+/* Caller ID card */
+.hq-caller {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background-color: var(--accent);
+}
+.hq-caller-avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--primary-foreground);
+    background: var(--primary);
+}
+.hq-caller-meta {
+    min-width: 0;
+}
+.hq-caller-meta h2 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+}
+.hq-caller-number {
+    margin-top: 4px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--brand-text);
+    letter-spacing: 0.02em;
+}
+.hq-caller-meta .hq-badge {
+    margin-top: 10px;
+}
+
+.hq-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.hq-facts > div {
+    min-width: 0;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+.hq-facts > div:first-child {
+    grid-column: span 2;
+}
+.hq-facts dt {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+.hq-facts dd {
+    margin-top: 3px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--brand-text);
+    overflow-wrap: anywhere;
+}
+.hq-caller-note {
+    margin-top: 16px;
+    padding: 2px 0 2px 14px;
+    border-left: 2px solid var(--border-strong);
+}
+.hq-caller-note h3 {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+.hq-caller-note .hq-subtitle {
+    margin-top: 4px;
+    font-size: 12.5px;
+}
+
+/* Product recommendation */
+.hq-field-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+.hq-offer {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.hq-offer h3 {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+.hq-offer-price {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 10px;
+    color: var(--brand-text);
+}
+.hq-offer-price b {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+.hq-offer-price span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+}
+
+/* WhatsApp follow-up as a chat window */
+.hq-console-chat.hq-wa-access {
+    padding: 0;
+    overflow: hidden;
+    border-radius: 14px;
+}
+.hq-console-chat .hq-wa-access-head {
+    margin: 0;
+    padding: 12px 14px;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    background: var(--accent);
+}
+.hq-chat-thread {
+    padding: 18px 14px;
+    background-color: color-mix(in srgb, var(--muted) 70%, transparent);
+    background-image: radial-gradient(
+        color-mix(in srgb, var(--border) 55%, transparent) 1px,
+        transparent 1px
+    );
+    background-size: 14px 14px;
+}
+.hq-chat-thread .hq-wa-bubble {
+    position: relative;
+    max-width: 92%;
+    border-radius: 14px 14px 4px 14px;
+    padding: 10px 13px;
+}
+.hq-chat-actions {
+    padding: 14px;
+    border-top: 1px solid var(--border);
+}
+
+/* Call history: an idle line waveform */
+.hq-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 56px;
+    margin: 0 auto 14px;
+    max-width: 360px;
+}
+.hq-wave span {
+    flex: 1;
+    max-width: 5px;
+    height: 20%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary) 45%, var(--border));
+    transform-origin: center;
+}
+
+/* Banner hover: the signal rings spread out and the call-to-action arrow leans forward. */
+.hq-banner .hq-gold-button svg:last-child {
+    transition: transform 220ms var(--console-ease);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .hq-banner:hover .hq-banner-signal i:nth-child(1) {
+        transform: scale(1.08);
+    }
+    .hq-banner:hover .hq-banner-signal i:nth-child(2) {
+        transform: scale(1.12);
+    }
+    .hq-banner:hover .hq-banner-signal i:nth-child(3) {
+        transform: scale(1.18);
+        border-color: var(--primary);
+    }
+    .hq-banner:hover .hq-gold-button svg:last-child {
+        transform: translateX(3px);
+    }
+}
+
+/* ---------- Motion (only when the user allows it). */
+@media (prefers-reduced-motion: no-preference) {
+    .hq-content > * {
+        animation: console-rise 560ms var(--console-ease) backwards;
+    }
+    .hq-content > :nth-child(2) {
+        animation-delay: 60ms;
+    }
+    .hq-content > :nth-child(3) {
+        animation-delay: 120ms;
+    }
+    .hq-content > :nth-child(4) {
+        animation-delay: 180ms;
+    }
+    .hq-content > :nth-child(n + 5) {
+        animation-delay: 240ms;
+    }
+    .hq-stats > :nth-child(2) {
+        animation: console-rise 560ms 80ms var(--console-ease) backwards;
+    }
+    .hq-stats > :nth-child(3) {
+        animation: console-rise 560ms 140ms var(--console-ease) backwards;
+    }
+    .hq-stats > :nth-child(4) {
+        animation: console-rise 560ms 200ms var(--console-ease) backwards;
+    }
+    .hq-line-led::after {
+        animation: console-blink 1.6s ease-in-out infinite;
+    }
+    .hq-queue-state::before {
+        animation: console-blink 1.6s ease-in-out infinite;
+    }
+    .hq-pipeline-bar:empty {
+        animation: console-stripes 2.4s linear infinite;
+    }
+    .hq-wave span {
+        animation: console-wave 1.8s ease-in-out infinite;
+        animation-delay: calc(var(--i) * -90ms);
+    }
+}
+
+@keyframes console-rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+@keyframes console-blink {
+    50% {
+        opacity: 0.35;
+    }
+}
+@keyframes console-stripes {
+    to {
+        background-position: -32px 0;
+    }
+}
+@keyframes console-wave {
+    0%,
+    100% {
+        transform: scaleY(0.6);
+    }
+    50% {
+        transform: scaleY(var(--h, 1.6));
+    }
+}
+
+/* ---------- Responsive. */
+@media (min-width: 1001px) {
+    .hq-banner.hq-panel {
+        padding-right: 210px;
+    }
+}
+@media (max-width: 1000px) {
+    .hq-banner-signal {
+        opacity: 0.45;
+    }
+}
+@media (max-width: 640px) {
+    .hq-banner-signal {
+        display: none;
+    }
+    .hq-stat-value {
+        font-size: 30px;
+    }
+    .hq-line-status {
+        align-items: flex-start;
+        padding: 12px 14px;
+    }
+    .hq-caller {
+        padding: 16px;
+        gap: 14px;
+    }
+    .hq-caller-avatar {
+        width: 52px;
+        height: 52px;
+        font-size: 17px;
+    }
+    .hq-facts {
+        grid-template-columns: 1fr;
+    }
+    .hq-facts > div:first-child {
+        grid-column: auto;
+    }
+    .hq-queue {
+        max-height: 420px;
+    }
+}

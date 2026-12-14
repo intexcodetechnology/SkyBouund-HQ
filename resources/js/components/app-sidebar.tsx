@@ -3,6 +3,7 @@ import {
     ChevronsLeft,
     ChevronsRight,
     LogOut,
+    UserRound,
     X,
     type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ type Props = {
     isPlatform: boolean;
     items: NavigationItem[];
     currentUrl?: string;
+    accountSettings: boolean;
     collapsed: boolean;
     mobile: boolean;
     open: boolean;
@@ -34,6 +36,7 @@ export default function AppSidebar({
     isPlatform,
     items,
     currentUrl,
+    accountSettings,
     collapsed,
     mobile,
     open,
@@ -218,6 +221,22 @@ export default function AppSidebar({
                     </nav>
                 </div>
                 <div className="hq-sidebar-footer">
+                    <nav className="hq-nav hq-footer-nav" aria-label="Account">
+                        {tip(
+                            'my-profile',
+                            'My Profile',
+                            <Link
+                                href="/settings/profile"
+                                aria-label="My Profile"
+                                data-active={accountSettings}
+                                aria-current={accountSettings ? 'location' : undefined}
+                                onClick={close}
+                            >
+                                <UserRound aria-hidden="true" />
+                                <span>My Profile</span>
+                            </Link>,
+                        )}
+                    </nav>
                     <AppearanceToggleTab
                         className="hq-sidebar-appearance"
                         aria-label="Sidebar appearance"

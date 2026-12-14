@@ -322,6 +322,12 @@ test('both portals reserve exactly 290px or 80px in Light and Dark with identica
                     };
                     return {
                         sidebar: rect('.hq-sidebar'),
+                        sidebarHeader: rect('.hq-sidebar-top'),
+                        pageHeader: rect('.hq-header'),
+                        dividers: ['.hq-sidebar-top', '.hq-header'].map(selector => {
+                            const style = getComputedStyle(document.querySelector(selector)!);
+                            return { width: style.borderBottomWidth, color: style.borderBottomColor };
+                        }),
                         main: rect('.hq-main'),
                         row: rect('.hq-nav a'),
                         icon: rect('.hq-nav a svg'),
@@ -343,6 +349,19 @@ test('both portals reserve exactly 290px or 80px in Light and Dark with identica
                     };
                 });
                 expect(geometry.sidebar.height).toBe(916);
+                expect(geometry.sidebarHeader.height).toBe(90);
+                expect(geometry.pageHeader.height).toBe(90);
+                expect(geometry.sidebarHeader.y + geometry.sidebarHeader.height).toBe(
+                    geometry.pageHeader.y + geometry.pageHeader.height,
+                );
+                expect(geometry.dividers[0]).toEqual(geometry.dividers[1]);
+                expect(geometry.dividers[0].width).toBe('1px');
+                for (const element of [geometry.logo, geometry.toggle]) {
+                    expect(element.y).toBeGreaterThanOrEqual(geometry.sidebarHeader.y);
+                    expect(element.y + element.height).toBeLessThanOrEqual(
+                        geometry.sidebarHeader.y + geometry.sidebarHeader.height - 1,
+                    );
+                }
                 expect(geometry.main.x).toBe(width);
                 expect(geometry.row.height).toBe(48);
                 expect(geometry.icon.width).toBe(20);
