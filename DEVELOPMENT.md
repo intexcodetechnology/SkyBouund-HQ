@@ -1,4 +1,13 @@
-# Current delivery — 15 November 2026
+# Update — 14 December 2026: Task Management page
+
+The Task Management page (`/tasks`, resources/js/pages/tasks/index.tsx) now holds two tools only. Both save to MySQL.
+
+- **Removed:** the task table (list, assignee, due date, progress dropdown) and the Assign Task button/dialog. TaskController@index no longer loads tasks, leads or statuses, and no longer writes the `task.list_viewed` audit event. The backend routes `POST /tasks` (create) and `PATCH /tasks/{task}` (status) are kept and still tested, but no screen calls them now. Due tasks still appear on the dashboard, read-only. Each dashboard reminder's "View Customer" button opens Customer Database searched for that customer, where progress is tracked through the lead Action Status.
+- **Add Product** (`ProductQuickAdd`, resources/js/components/task-tools.tsx): shown only with `products.manage`. Posts to `POST /products`, the same ProductController@store used by the Product Catalog page. Writes `product_models` and creates the `product_categories` row if the category is new. Audited as a normal product save.
+- **WhatsApp Follow-up Template** (`WhatsAppTemplateCard`): one template per branch. Saved by `PUT /tasks/whatsapp-template` (WhatsAppTemplateController@update, throttled 30/min). Managers (`tasks.manage`) edit the wording, set an editor limit (0–20, default 2) and choose approved editors from active branch members. Approved editors may change the wording only. Body is required, up to 1,000 characters. Optimistic `version` check rejects stale saves. Audited as `whatsapp_template.managed` or `whatsapp_template.edited` (no message body in metadata). If no template is saved yet, a default English message is shown. Auto Dialing uses the same template to build the copy-to-clipboard WhatsApp message (template + selected product). No message is sent from the app.
+- **Database:** migration 2026_12_14_000001_create_whatsapp_templates adds `whatsapp_templates` and `whatsapp_template_editors` (see database.md). Applied locally. database/runtime-role.sql now grants `skybound_app` SELECT/INSERT/UPDATE on `whatsapp_templates` and SELECT/INSERT/DELETE on `whatsapp_template_editors`. Run those grants on any server that uses the restricted account.
+- **Tests:** Pest feature tests cover template saving, editor limits, outsiders, version conflicts and approved-editor rights. The Playwright workspace test no longer assigns or completes a task; it checks the Task Management page loads without Assign Task.
+
 
 This section supersedes the historical progress notes below. MySQL 8.4 is final. The Laravel app now has real CRM operations backed by the existing local database, with the original prototype's black-and-gold sidebar/header/panels/tables translated into responsive English React components. No source prototype changes were made.
 

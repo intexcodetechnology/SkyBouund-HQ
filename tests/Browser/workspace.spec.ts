@@ -83,24 +83,12 @@ test('administrator completes TOTP and manages customers, products, tasks and re
     await page
         .getByRole('link', { name: 'Task Management', exact: true })
         .click();
-    await page.getByRole('button', { name: 'Assign Task' }).click();
-    await page.getByLabel('Task title').fill(`Follow up ${name}`);
-    await page.getByLabel('Customer lead').selectOption({ label: name });
-    await page
-        .getByLabel('Assigned to', { exact: true })
-        .selectOption({ label: 'Browser Test Administrator' });
-    await page.getByLabel('Due date', { exact: true }).fill('2026-11-20');
-    await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Assign Task', exact: true })
-        .click();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-    await page
-        .getByLabel(`Status for Follow up ${name}`)
-        .selectOption('completed');
-    await expect(page.getByLabel(`Status for Follow up ${name}`)).toHaveValue(
-        'completed',
-    );
+    await expect(
+        page.getByText('WhatsApp Follow-up Template', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Assign Task' }),
+    ).toHaveCount(0);
 
     await page
         .getByRole('link', { name: 'Reports & Analytics', exact: true })

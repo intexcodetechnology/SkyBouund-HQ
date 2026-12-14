@@ -10,12 +10,13 @@ The running Laravel application preserves the original black-and-gold prototype 
 - Four organisation-aware Spatie roles, explicit branch membership, policies, tenant scopes and composite foreign keys.
 - MySQL dashboard counts and status summary.
 - Customer create/search/edit/archive, encrypted/masked optional Malaysian IC, primary installation, do-not-call flag and latest lead outcome/remark. Archive preserves history and refuses outstanding tasks.
-- Assigned follow-up tasks, due dates and progress/completion.
+- Follow-up tasks stored with due dates and progress. Due tasks appear on the dashboard. The Task Management page no longer lists tasks or offers task assignment (removed 14 December 2026).
+- Task Management tools: Add Product (quick catalog entry, saved to the product catalog) and a per-branch WhatsApp follow-up template with manager-approved editors, saved in MySQL and reused by Auto Dialing.
 - Organisation-wide product categories/models, monthly prices, edits and deactivation.
 - Branch member directory; filtered customer reporting and audited CSV export with formula protection.
 - Three-column profile/catalog workspace and actual configuration display, with pending integrations clearly identified.
 
-Agent invitations/profile editing, telephony/media, WhatsApp workflows, automatic reminders, historical notes/assignments, PDF/stored exports, retention, monitoring and deployment remain pending. See DEVELOPMENT.md.
+Agent invitations/profile editing, telephony/media, WhatsApp sending/delivery tracking, automatic reminders, historical notes/assignments, PDF/stored exports, retention, monitoring and deployment remain pending. See DEVELOPMENT.md.
 
 ## Existing Windows development setup
 

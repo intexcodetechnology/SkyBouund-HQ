@@ -1,8 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
-import { Headset, Bell, ArrowRight, ContactRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Panel, Empty } from '@/components/workspace';
-import type { TaskRecord } from '@/pages/tasks';
+import { Head, Link } from "@inertiajs/react";
+import { Headset, Bell, ArrowRight, ContactRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Panel, Empty } from "@/components/workspace";
+import type { TaskRecord } from "@/pages/tasks";
 export default function Dashboard({
     metrics,
     outcomes,
@@ -29,13 +29,13 @@ export default function Dashboard({
     const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
     const stats = [
         [
-            'Total Customers',
+            "Total Customers",
             metrics.customers,
-            'Company records in this branch',
+            "Company records in this branch",
         ],
-        ['Closed Leads', metrics.closed, 'Current lead outcome'],
-        ['Branch Members', metrics.agents, 'Active branch memberships'],
-        ['Follow-up Tasks', metrics.follow_up, 'Open or in progress'],
+        ["Closed Leads", metrics.closed, "Current lead outcome"],
+        ["Branch Members", metrics.agents, "Active branch memberships"],
+        ["Follow-up Tasks", metrics.follow_up, "Open or in progress"],
     ];
     return (
         <>
@@ -93,7 +93,7 @@ export default function Dashboard({
                         role="img"
                         aria-label={pipeline
                             .map((item) => `${item.label} ${item.total}`)
-                            .join(', ')}
+                            .join(", ")}
                     >
                         {pipeline
                             .filter((item) => item.total > 0)
@@ -121,16 +121,16 @@ export default function Dashboard({
                     title="Today's call queue"
                     action={
                         <span className="hq-queue-state">
-                            {callQueue.connected ? 'Running' : 'Not connected'}
+                            {callQueue.connected ? "Running" : "Not connected"}
                         </span>
                     }
                 >
                     <div className="hq-pipeline-bar" aria-hidden="true" />
                     <p className="hq-queue-note">
-                        <b>{callQueue.ready}</b>{' '}
+                        <b>{callQueue.ready}</b>{" "}
                         {callQueue.ready === 1
-                            ? 'customer is'
-                            : 'customers are'}{' '}
+                            ? "customer is"
+                            : "customers are"}{" "}
                         ready to call (New, No Answer, Call Back or Follow Up,
                         excluding Do Not Call). Call progress appears here once
                         the dialer is connected.
@@ -157,15 +157,15 @@ export default function Dashboard({
                                 <tr key={task.id}>
                                     <td className="font-semibold">
                                         {task.lead.customer?.display_name ??
-                                            'Archived customer'}
+                                            "Archived customer"}
                                     </td>
                                     <td>{task.title}</td>
                                     <td>{task.due_on}</td>
                                     <td>
                                         <span className="hq-badge">
-                                            {task.status === 'in_progress'
-                                                ? 'In Progress'
-                                                : 'Open'}
+                                            {task.status === "in_progress"
+                                                ? "In Progress"
+                                                : "Open"}
                                         </span>
                                     </td>
                                     <td>
@@ -174,7 +174,15 @@ export default function Dashboard({
                                             size="sm"
                                             variant="outline"
                                         >
-                                            <Link href="/tasks">View Task</Link>
+                                            <Link
+                                                href={
+                                                    task.lead.customer
+                                                        ? `/customers?search=${encodeURIComponent(task.lead.customer.display_name)}`
+                                                        : "/customers"
+                                                }
+                                            >
+                                                View Customer
+                                            </Link>
                                         </Button>
                                     </td>
                                 </tr>
@@ -185,8 +193,7 @@ export default function Dashboard({
                 {reminders.length === 0 && (
                     <Empty>
                         <ContactRound className="mx-auto mb-3" />
-                        No outstanding follow-up tasks. Create customers and
-                        assign work to start.
+                        No outstanding follow-up tasks.
                     </Empty>
                 )}
             </Panel>

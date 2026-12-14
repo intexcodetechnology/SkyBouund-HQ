@@ -24,15 +24,11 @@ class TaskController extends Controller
     public function index(Request $request): Response
     {
         abort_unless($request->user()->can('tasks.view'), 403);
-        $tasks = Task::with(['lead.customer', 'assignee:id,name'])->when(! $request->user()->can('tasks.manage'), fn ($q) => $q->where('assigned_user_id', $request->user()->id))->orderBy('due_on')->paginate(15);
-        $choices = $request->user()->can('tasks.manage') ? Lead::with('customer')->whereHas('customer')->latest()->limit(200)->get()->map(fn ($lead) => ['id' => $lead->id, 'name' => $lead->customer->display_name]) : [];
         $scope = app(TenantContext::class)->current();
         $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->select('u.id', 'u.name')->get();
 
-        app(AuditLog::class)->record($request->user()->id, 'task.list_viewed', 'task', metadata: ['count' => $tasks->count()]);
-
         return Inertia::render('tasks/index', [
-            'tasks' => $tasks, 'leads' => $choices, 'agents' => $agents, 'statuses' => config('crm.task_statuses'),
+            'agents' => $agents,
             'categories' => $request->user()->can('products.manage') ? ProductCategory::orderBy('name')->pluck('name') : [],
             'whatsapp' => WhatsAppTemplate::payloadFor($request->user()),
         ]);
