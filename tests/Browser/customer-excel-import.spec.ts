@@ -74,9 +74,15 @@ test('real xlsx and xls files preview valid invalid and duplicate rows, confirm 
         await dialog
             .getByRole('button', { name: 'Preview import', exact: true })
             .click();
-        await expect(count(dialog, 'valid').first()).toHaveText('1');
-        await expect(count(dialog, 'invalid')).toHaveText('1');
-        await expect(count(dialog, 'duplicate')).toHaveText('1');
+        // Review rows has no summary cards: count the row status badges instead.
+        await expect(dialog.locator('.customer-import-counts')).toHaveCount(0);
+        await expect(dialog.locator('.hq-import-status-valid')).toHaveCount(1);
+        await expect(dialog.locator('.hq-import-status-invalid')).toHaveCount(
+            1,
+        );
+        await expect(dialog.locator('.hq-import-status-duplicate')).toHaveCount(
+            1,
+        );
         await expect(dialog).toContainText('••••••••' + ic.slice(-4));
         await expect(dialog).not.toContainText(ic);
         await expect(
@@ -85,13 +91,9 @@ test('real xlsx and xls files preview valid invalid and duplicate rows, confirm 
         await page.screenshot({
             path: `design/previews/customer-excel-preview-${format}-${theme.toLowerCase()}.png`,
         });
-        const reportDownload = page.waitForEvent('download');
-        await dialog
-            .getByRole('link', { name: 'Download error report', exact: true })
-            .click();
-        expect((await reportDownload).suggestedFilename()).toBe(
-            'customer-import-errors.csv',
-        );
+        await expect(
+            dialog.getByRole('link', { name: /Download error report/ }),
+        ).toHaveCount(0);
         await dialog
             .getByRole('button', { name: 'Confirm import', exact: true })
             .click();
@@ -104,6 +106,18 @@ test('real xlsx and xls files preview valid invalid and duplicate rows, confirm 
         await expect(count(dialog, 'imported')).toHaveText('1');
         await expect(count(dialog, 'skipped')).toHaveText('1');
         await expect(count(dialog, 'failed')).toHaveText('1');
+        for (const format of ['pdf', 'xlsx', 'csv']) {
+            const reportDownload = page.waitForEvent('download');
+            await dialog
+                .getByRole('link', {
+                    name: `Download error report as ${format === 'xlsx' ? 'Excel' : format.toUpperCase()}`,
+                    exact: true,
+                })
+                .click();
+            expect((await reportDownload).suggestedFilename()).toBe(
+                `customer-import-errors.${format}`,
+            );
+        }
         await dialog.getByRole('button', { name: 'Done', exact: true }).click();
         const row = page.getByRole('row').filter({ hasText: name });
         await expect(row).toBeVisible();

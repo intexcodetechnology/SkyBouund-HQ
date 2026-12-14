@@ -18,7 +18,7 @@ type Flash = {
     title?: string | null;
     action?: Action | null;
 };
-type Popup = {
+export type Popup = {
     kind: 'success' | 'error' | 'info';
     title: string;
     message: string;
@@ -58,6 +58,17 @@ const HTTP_MESSAGES: Record<number, Omit<Popup, 'kind'>> = {
 };
 
 const AUTO_CLOSE_MS = 4000;
+const POPUP_EVENT = 'hq:popup';
+
+/**
+ * Show the system popup from code that does not go through an Inertia visit,
+ * such as JSON fetch requests (for example the customer import).
+ */
+export function showSystemPopup(popup: Popup) {
+    window.dispatchEvent(
+        new CustomEvent<Popup>(POPUP_EVENT, { detail: popup }),
+    );
+}
 
 /**
  * One popup for the whole system: confirms saved changes and explains
@@ -149,6 +160,10 @@ export function SystemPopup() {
                 });
             }),
         ];
+        const manual = (event: Event) =>
+            setPopup((event as CustomEvent<Popup>).detail);
+        window.addEventListener(POPUP_EVENT, manual);
+        off.push(() => window.removeEventListener(POPUP_EVENT, manual));
         return () => off.forEach((stop) => stop());
     }, []);
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Customer;
 use App\Models\CustomerImportBatch;
+use App\Models\CustomerList;
 use App\Models\User;
 use App\Services\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,10 +20,16 @@ final class CustomerImport
 
     public const FIELDS = ['display_name', 'phone', 'lifecycle_status', 'action_status', 'ic', 'legacy_hp_code', 'address', 'existing_product', 'installed_on', 'expires_on', 'contract_months', 'do_not_call', 'remark'];
 
-    public function preview(UploadedFile $file, User $actor): CustomerImportBatch
+    /**
+     * Each upload goes into its own customer list: a new list named after the file,
+     * or an existing list the user picked. Duplicate checks only look inside that list.
+     */
+    public function preview(UploadedFile $file, User $actor, ?string $listId = null): CustomerImportBatch
     {
         Gate::authorize('create', Customer::class);
         Gate::authorize('viewAny', Customer::class);
+        $list = $listId ? CustomerList::findOrFail($listId) : null;
+        $target = $list ? ['id' => $list->id, 'name' => $list->name] : ['id' => null, 'name' => $this->listName($file)];
         $source = app(CustomerSpreadsheetReader::class)->read($file);
         $normalizer = app(CustomerImportNormalizer::class);
         $headers = [];
@@ -74,7 +81,7 @@ final class CustomerImport
                 if (! empty($data['ic'])) {
                     $keys[] = 'ic:'.$data['ic'];
                 }
-                $matches = $this->matches($data);
+                $matches = $this->matches($data, $target['id']);
                 foreach ($matches as $match) {
                     $keys[] = 'customer:'.$match->id;
                 }
@@ -91,7 +98,7 @@ final class CustomerImport
                         $row['existing_name'] = $customer->display_name;
                         $conflict = ! empty($data['ic']) && $customer->ic && ! hash_equals($customer->ic, $data['ic']);
                         $row['can_update'] = ! $conflict && Gate::allows('update', $customer);
-                        $row['errors'] = [$conflict ? 'Phone match has a different IC. Review this customer manually.' : 'Potential match by exact phone or IC in this branch. Skipped unless explicitly selected for update.'];
+                        $row['errors'] = [$conflict ? 'Phone match has a different IC. Review this customer manually.' : 'Potential match by exact phone or IC in this customer list. Skipped unless explicitly selected for update.'];
                     } else {
                         $row['errors'] = ['Multiple existing customers match. Resolve this duplicate manually; no automatic update is allowed.'];
                     }
@@ -109,7 +116,7 @@ final class CustomerImport
         foreach ($rows as $row) {
             $summary[$row['status']]++;
         }
-        $batch = CustomerImportBatch::create(['user_id' => $actor->id, 'status' => 'preview', 'payload' => ['rows' => $rows, 'mapping' => $mapping], 'report' => $this->report($rows), 'summary' => $summary, 'expires_at' => now()->addMinutes(30)]);
+        $batch = CustomerImportBatch::create(['user_id' => $actor->id, 'status' => 'preview', 'payload' => ['rows' => $rows, 'mapping' => $mapping, 'list' => $target], 'report' => $this->report($rows), 'summary' => $summary, 'expires_at' => now()->addMinutes(30)]);
         app(AuditLog::class)->record($actor->id, 'customer_import.previewed', 'customer_import', $batch->id, $summary);
 
         return $batch;
@@ -130,9 +137,15 @@ final class CustomerImport
     /** @return array<string, mixed> */
     public function present(CustomerImportBatch $batch): array
     {
-        $result = ['id' => $batch->id, 'status' => $batch->status, 'summary' => $batch->summary, 'expires_at' => $batch->expires_at->toIso8601String(), 'report_url' => '/customers/import/'.$batch->id.'/errors', 'mapping' => [], 'rows' => []];
+        $result = ['id' => $batch->id, 'status' => $batch->status, 'summary' => $batch->summary, 'expires_at' => $batch->expires_at->toIso8601String(), 'report_url' => '/customers/import/'.$batch->id.'/errors', 'mapping' => [], 'rows' => [], 'list' => null];
+        if ($batch->customer_list_id) {
+            $list = CustomerList::find($batch->customer_list_id);
+            $result['list'] = $list ? ['id' => $list->id, 'name' => $list->name, 'is_new' => false] : null;
+        }
         if ($batch->status === 'preview') {
             $payload = $batch->payload;
+            $target = $payload['list'] ?? ['id' => null, 'name' => 'Customer upload'];
+            $result['list'] = ['id' => $target['id'], 'name' => $target['name'], 'is_new' => $target['id'] === null];
             $result['mapping'] = $payload['mapping'];
             foreach ($payload['rows'] as $row) {
                 $fields = $row['data'];
@@ -144,10 +157,13 @@ final class CustomerImport
         return $result;
     }
 
-    /** @param list<int> $updates */
-    public function confirm(string $id, array $updates, User $actor): CustomerImportBatch
+    /**
+     * @param  list<int>  $updates  duplicate rows the user chose to update
+     * @param  list<int>  $excluded  rows the user deselected or removed during review
+     */
+    public function confirm(string $id, array $updates, User $actor, array $excluded = []): CustomerImportBatch
     {
-        return DB::transaction(function () use ($id, $updates, $actor) {
+        return DB::transaction(function () use ($id, $updates, $actor, $excluded) {
             $batch = $this->find($id, $actor);
             $batch = CustomerImportBatch::where('user_id', $actor->id)->lockForUpdate()->findOrFail($batch->id);
             if ($batch->status === 'completed') {
@@ -157,25 +173,36 @@ final class CustomerImport
                 $this->fail('This import is no longer available. Upload the spreadsheet again.');
             }
             $rows = $batch->payload['rows'];
+            $target = $batch->payload['list'] ?? ['id' => null, 'name' => 'Customer upload'];
+            $listId = $target['id'];
+            if ($listId && ! CustomerList::whereKey($listId)->lockForUpdate()->exists()) {
+                $this->fail('The customer list chosen for this import no longer exists. Upload the spreadsheet again.');
+            }
             foreach ($updates as $number) {
                 $row = collect($rows)->firstWhere('row', $number);
                 if (! $row || $row['status'] !== 'duplicate' || ! $row['can_update']) {
                     $this->fail('Only explicitly permitted duplicate rows may update an existing customer.');
                 }
             }
+            if (array_intersect($updates, $excluded)) {
+                $this->fail('A removed row cannot also be selected to update an existing customer.');
+            }
             if ($updates && ! $actor->can('customers.update')) {
                 abort(403);
             }
             $scope = app(TenantContext::class)->current();
             DB::table('branches')->where('organisation_id', $scope['organisation_id'])->where('id', $scope['branch_id'])->lockForUpdate()->first();
-            $summary = ['total' => count($rows), 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+            $summary = ['total' => count($rows), 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'removed' => 0, 'failed' => 0];
             foreach ($rows as &$row) {
-                if ($row['status'] === 'invalid') {
+                if (in_array($row['row'], $excluded, true)) {
+                    $row['status'] = 'removed';
+                    $row['errors'] = ['Removed during review. Not imported.'];
+                } elseif ($row['status'] === 'invalid') {
                     $row['status'] = 'failed';
                 } elseif ($row['status'] === 'duplicate' && ! in_array($row['row'], $updates, true)) {
                     $row['status'] = 'skipped';
                 } else {
-                    $matches = $this->matches($row['data'], true);
+                    $matches = $this->matches($row['data'], $listId, true);
                     $customer = null;
                     $data = $row['data'];
                     if ($row['status'] === 'duplicate') {
@@ -202,7 +229,13 @@ final class CustomerImport
                         $row['errors'] = $validator->errors()->all();
                     } else {
                         try {
-                            app(CustomerService::class)->save($customer?->id, $validator->validated(), $actor->id);
+                            $values = $validator->validated();
+                            if (! $customer) {
+                                // Create the new list only when its first customer is saved: no empty tabs.
+                                $listId ??= CustomerList::create(['name' => $target['name'], 'created_by' => $actor->id])->id;
+                                $values['customer_list_id'] = $listId;
+                            }
+                            app(CustomerService::class)->save($customer?->id, $values, $actor->id);
                             $row['status'] = $customer ? 'updated' : 'imported';
                             $row['errors'] = [];
                         } catch (ValidationException $exception) {
@@ -214,7 +247,7 @@ final class CustomerImport
                 $summary[$row['status']]++;
             }
             unset($row);
-            $batch->update(['status' => 'completed', 'payload' => null, 'report' => $this->report($rows), 'summary' => $summary, 'expires_at' => now()->addDay()]);
+            $batch->update(['status' => 'completed', 'customer_list_id' => $listId, 'payload' => null, 'report' => $this->report($rows), 'summary' => $summary, 'expires_at' => now()->addDay()]);
             app(AuditLog::class)->record($actor->id, 'customer_import.completed', 'customer_import', $batch->id, $summary);
 
             return $batch;
@@ -236,9 +269,13 @@ final class CustomerImport
      * @param  array<string, mixed>  $data
      * @return Collection<int, Customer>
      */
-    private function matches(array $data, bool $lock = false): Collection
+    private function matches(array $data, ?string $listId, bool $lock = false): Collection
     {
-        $query = Customer::where(function ($query) use ($data) {
+        if (! $listId) {
+            // A new list starts empty; in-file duplicates are caught separately.
+            return new Collection;
+        }
+        $query = Customer::where('customer_list_id', $listId)->where(function ($query) use ($data) {
             $query->where('phone', $data['phone']);
             if (! empty($data['ic'])) {
                 $query->orWhere('ic_last_four', substr($data['ic'], -4));
@@ -280,6 +317,14 @@ final class CustomerImport
     private function validator(array $data): \Illuminate\Contracts\Validation\Validator
     {
         return Validator::make($data, CustomerValidation::forData($data, isset($data['version'])), CustomerValidation::messages(), CustomerValidation::attributes());
+    }
+
+    /** Default list name: the uploaded file's name without its extension. */
+    private function listName(UploadedFile $file): string
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?? '');
+
+        return mb_substr($name !== '' ? $name : 'Customer upload', 0, 150);
     }
 
     private function key(string $value): string

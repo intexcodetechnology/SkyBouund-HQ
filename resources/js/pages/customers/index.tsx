@@ -4,13 +4,19 @@ import {
     Plus,
     Search,
     Pencil,
-    Archive,
+    Trash2,
+    SlidersHorizontal,
+    X,
     Upload,
     Phone,
     MessageCircle,
+    UserPlus,
+    UserRound,
+    ClipboardList,
+    Wrench,
+    PhoneOff,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -32,6 +38,7 @@ import {
     can,
     type Paginated,
 } from '@/components/workspace';
+import '../../../css/customer-dialogs.css';
 
 export type Customer = {
     id: string;
@@ -82,28 +89,157 @@ function monthYear(date: string | null | undefined): string {
               timeZone: 'UTC',
           });
 }
+type Filters = {
+    search: string;
+    status: string;
+    outcome: string;
+    dnc: string;
+    installed: string;
+    sort: string;
+    /** 'all', 'manual' (no list) or a customer list id: one upload per list. */
+    list: string;
+};
+export type CustomerList = {
+    id: string;
+    name: string;
+    created_at: string;
+    count: number;
+};
+const EMPTY_FILTERS: Omit<Filters, 'sort' | 'list'> = {
+    search: '',
+    status: '',
+    outcome: '',
+    dnc: '',
+    installed: '',
+};
 type Props = {
     customers: Paginated<Customer>;
-    filters: { search?: string; status?: string };
+    filters: Filters;
+    sorts: Record<string, string>;
     lifecycle: Record<string, string>;
     outcomes: Record<string, string>;
+    lists: CustomerList[];
+    manual_count: number;
 };
+function uploadedOn(iso: string): string {
+    return new Date(iso).toLocaleDateString('en-MY', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+}
 export default function Customers({
     customers,
     filters,
+    sorts,
     lifecycle,
     outcomes,
+    lists,
+    manual_count,
 }: Props) {
     const { workspace } = useWorkspace();
     const [open, setOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [editing, setEditing] = useState<Customer | null>(null);
-    const [archive, setArchive] = useState<Customer | null>(null);
-    const [archiveError, setArchiveError] = useState('');
-    const [search, setSearch] = useState(filters.search ?? '');
-    const [status, setStatus] = useState(filters.status ?? '');
+    const [removing, setRemoving] = useState<Customer | null>(null);
+    const [removeError, setRemoveError] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [search, setSearch] = useState(filters.search);
+    const [loading, setLoading] = useState(false);
     const [savingOutcome, setSavingOutcome] = useState<string | null>(null);
     const form = useForm(defaults);
+    const typed = useRef(false);
+    const canDelete = can('customers.archive', workspace);
+    const currentList = lists.find((list) => list.id === filters.list);
+    const listLabel = currentList
+        ? currentList.name
+        : filters.list === 'manual'
+          ? 'Added manually'
+          : 'All customers';
+    /** Switching tab keeps search and filters but starts at page 1. */
+    function openList(list: string) {
+        if (list !== filters.list) applyFilters({ list });
+    }
+
+    /** Filters live in the URL so links, refresh and Back/Forward all keep them. */
+    function applyFilters(next: Partial<Filters>) {
+        const merged = { ...filters, search, ...next };
+        const query = Object.fromEntries(
+            Object.entries(merged).filter(
+                ([key, value]) =>
+                    value !== '' && !(key === 'sort' && value === 'newest'),
+            ),
+        );
+        router.get('/customers', query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
+        });
+    }
+    // Search as the user types, without a request per keystroke.
+    useEffect(() => {
+        if (!typed.current) return;
+        const timer = setTimeout(() => {
+            typed.current = false;
+            if (search.trim() !== filters.search) {
+                applyFilters({ search: search.trim() });
+            }
+        }, 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+    // Keep the box in sync when the URL changes elsewhere (Back, dashboard links).
+    useEffect(() => {
+        if (!typed.current) setSearch(filters.search);
+    }, [filters.search]);
+    const chips = [
+        filters.search && {
+            key: 'search',
+            label: `Search: “${filters.search}”`,
+        },
+        filters.status && {
+            key: 'status',
+            label: `Lifecycle: ${lifecycle[filters.status] ?? filters.status}`,
+        },
+        filters.outcome && {
+            key: 'outcome',
+            label: `Action: ${outcomes[filters.outcome] ?? filters.outcome}`,
+        },
+        filters.dnc && {
+            key: 'dnc',
+            label: filters.dnc === 'yes' ? 'Do Not Call only' : 'Callable only',
+        },
+        filters.installed && {
+            key: 'installed',
+            label:
+                filters.installed === 'yes'
+                    ? 'Has installation date'
+                    : 'No installation date',
+        },
+    ].filter(Boolean) as { key: keyof Filters; label: string }[];
+    function clearFilters() {
+        typed.current = false;
+        setSearch('');
+        applyFilters({ ...EMPTY_FILTERS });
+    }
+    function confirmDelete() {
+        if (!removing) return;
+        setDeleting(true);
+        setRemoveError('');
+        router.delete(`/customers/${removing.id}`, {
+            data: { version: removing.version },
+            preserveScroll: true,
+            onSuccess: () => setRemoving(null),
+            onError: (errors) =>
+                setRemoveError(
+                    Object.values(errors)[0] ??
+                        'Delete failed. Reload the page and try again.',
+                ),
+            onFinish: () => setDeleting(false),
+        });
+    }
     function changeOutcome(customer: Customer, actionStatus: string) {
         setSavingOutcome(customer.id);
         router.patch(
@@ -112,11 +248,7 @@ export default function Customers({
             {
                 preserveScroll: true,
                 preserveState: true,
-                onError: (errors) =>
-                    toast.error(
-                        Object.values(errors)[0] ??
-                            'Action status could not be saved.',
-                    ),
+                // Errors are shown by the system popup; no second toast.
                 onFinish: () => setSavingOutcome(null),
             },
         );
@@ -155,13 +287,17 @@ export default function Customers({
             preserveScroll: true,
             onSuccess: () => setOpen(false),
         };
-        editing
-            ? form.patch(`/customers/${editing.id}`, options)
-            : form.post('/customers', options);
-    }
-    function filter(event: FormEvent) {
-        event.preventDefault();
-        router.get('/customers', { search, status }, { preserveState: true });
+        if (editing) {
+            form.transform((data) => data);
+            form.patch(`/customers/${editing.id}`, options);
+            return;
+        }
+        // A new customer joins the upload list being viewed; otherwise "Added manually".
+        form.transform((data) => ({
+            ...data,
+            customer_list_id: currentList?.id ?? null,
+        }));
+        form.post('/customers', options);
     }
     return (
         <>
@@ -192,30 +328,170 @@ export default function Customers({
                         )
                     }
                 />
-                <form className="hq-toolbar mt-5 mb-6" onSubmit={filter}>
-                    <Input
-                        aria-label="Search customers"
-                        placeholder="Search name or phone…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
+                <div
+                    className="hq-catalog-toolbar hq-customer-filters mt-6"
+                    role="search"
+                    aria-label="Filter customers"
+                >
+                    <span className="hq-toolbar-label">
+                        <SlidersHorizontal size={14} aria-hidden="true" />
+                        Filter
+                    </span>
+                    {/* One list per upload: pick which one to view. */}
+                    <select
+                        className="hq-list-select"
+                        aria-label="Customer list"
+                        value={filters.list}
+                        onChange={(e) => openList(e.target.value)}
+                    >
+                        {lists.length > 0 && (
+                            <optgroup label="Uploads (newest first)">
+                                {lists.map((list) => (
+                                    <option key={list.id} value={list.id}>
+                                        {list.name} ·{' '}
+                                        {uploadedOn(list.created_at)} (
+                                        {list.count})
+                                    </option>
+                                ))}
+                            </optgroup>
+                        )}
+                        {(manual_count > 0 || filters.list === 'manual') && (
+                            <option value="manual">
+                                Added manually ({manual_count})
+                            </option>
+                        )}
+                        <option value="all">All customers</option>
+                    </select>
+                    <label className="hq-search">
+                        <Search size={14} aria-hidden="true" />
+                        <span className="sr-only">Search customers</span>
+                        <input
+                            type="search"
+                            placeholder="Search name, phone or HP code"
+                            value={search}
+                            onChange={(e) => {
+                                typed.current = true;
+                                setSearch(e.target.value);
+                            }}
+                            onKeyDown={(e) => {
+                                // Enter applies immediately instead of waiting for the pause.
+                                if (e.key === 'Enter') {
+                                    typed.current = false;
+                                    applyFilters({ search: search.trim() });
+                                }
+                            }}
+                        />
+                    </label>
                     <select
                         aria-label="Filter lifecycle"
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
+                        value={filters.status}
+                        data-active={filters.status !== ''}
+                        onChange={(e) =>
+                            applyFilters({ status: e.target.value })
+                        }
                     >
-                        <option value="">All lifecycle statuses</option>
+                        <option value="">All lifecycles</option>
                         {Object.entries(lifecycle).map(([key, label]) => (
                             <option key={key} value={key}>
                                 {label}
                             </option>
                         ))}
                     </select>
-                    <Button variant="outline" type="submit">
-                        <Search size={14} />
-                        Search
-                    </Button>
-                </form>
+                    <select
+                        aria-label="Filter action status"
+                        value={filters.outcome}
+                        data-active={filters.outcome !== ''}
+                        onChange={(e) =>
+                            applyFilters({ outcome: e.target.value })
+                        }
+                    >
+                        <option value="">All action statuses</option>
+                        {Object.entries(outcomes).map(([key, label]) => (
+                            <option key={key} value={key}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                    <select
+                        aria-label="Filter Do Not Call"
+                        value={filters.dnc}
+                        data-active={filters.dnc !== ''}
+                        onChange={(e) => applyFilters({ dnc: e.target.value })}
+                    >
+                        <option value="">Calling: all</option>
+                        <option value="no">Callable only</option>
+                        <option value="yes">Do Not Call only</option>
+                    </select>
+                    <select
+                        aria-label="Filter installation"
+                        value={filters.installed}
+                        data-active={filters.installed !== ''}
+                        onChange={(e) =>
+                            applyFilters({ installed: e.target.value })
+                        }
+                    >
+                        <option value="">Installation: all</option>
+                        <option value="yes">Has installation date</option>
+                        <option value="no">No installation date</option>
+                    </select>
+                    <select
+                        aria-label="Sort customers"
+                        value={filters.sort}
+                        onChange={(e) => applyFilters({ sort: e.target.value })}
+                    >
+                        {Object.entries(sorts).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                Sort: {label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <div className="hq-filter-summary" aria-live="polite">
+                    <span>
+                        {loading ? (
+                            'Updating…'
+                        ) : customers.total === 0 ? (
+                            'No customers'
+                        ) : (
+                            <>
+                                Showing{' '}
+                                <strong>
+                                    {customers.from}–{customers.to}
+                                </strong>{' '}
+                                of <strong>{customers.total}</strong> customer
+                                {customers.total === 1 ? '' : 's'} in{' '}
+                                <strong>{listLabel}</strong>
+                            </>
+                        )}
+                    </span>
+                    {chips.map((chip) => (
+                        <button
+                            key={chip.key}
+                            type="button"
+                            className="hq-filter-chip"
+                            aria-label={`Remove filter ${chip.label}`}
+                            onClick={() => {
+                                if (chip.key === 'search') {
+                                    typed.current = false;
+                                    setSearch('');
+                                }
+                                applyFilters({ [chip.key]: '' });
+                            }}
+                        >
+                            {chip.label}
+                            <X size={12} aria-hidden="true" />
+                        </button>
+                    ))}
+                    {chips.length > 1 && (
+                        <button
+                            type="button"
+                            className="hq-filter-clear"
+                            onClick={clearFilters}
+                        >
+                            Clear all
+                        </button>
+                    )}
+                </div>
                 <div
                     className="hq-table-wrap"
                     role="region"
@@ -370,6 +646,23 @@ export default function Customers({
                                                         <Pencil size={13} />
                                                     </Button>
                                                 )}
+                                                {canDelete && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="hq-row-delete"
+                                                        title="Delete"
+                                                        aria-label={`Delete ${customer.display_name}`}
+                                                        onClick={() => {
+                                                            setRemoveError('');
+                                                            setRemoving(
+                                                                customer,
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Trash2 size={13} />
+                                                    </Button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -378,56 +671,100 @@ export default function Customers({
                         </tbody>
                     </table>
                 </div>
-                {customers.data.length === 0 && (
-                    <Empty>
-                        No customers found. Add a customer to begin working with
-                        real records.
-                    </Empty>
-                )}
+                {customers.data.length === 0 &&
+                    (chips.length > 0 ? (
+                        <Empty>
+                            No customers match these filters.{' '}
+                            <button
+                                type="button"
+                                className="hq-filter-clear"
+                                onClick={clearFilters}
+                            >
+                                Clear filters
+                            </button>
+                        </Empty>
+                    ) : (
+                        <Empty>
+                            {currentList
+                                ? `No customers left in “${currentList.name}”.`
+                                : 'No customers found. Import a spreadsheet or add a customer to begin working with real records.'}
+                        </Empty>
+                    ))}
                 <Pagination page={customers} />
-                {archive && (
-                    <div className="hq-modal-confirm" role="alert">
-                        <p>
-                            Archive {archive.display_name}? Their history will
-                            be retained.
+            </Panel>
+            <Dialog
+                open={removing !== null}
+                onOpenChange={(value) => {
+                    if (!value && !deleting) setRemoving(null);
+                }}
+            >
+                <DialogContent className="hq-dialog hq-delete-dialog">
+                    <DialogHeader className="hq-dialog-head">
+                        <span
+                            className="hq-dialog-icon hq-dialog-icon-danger"
+                            aria-hidden="true"
+                        >
+                            <Trash2 size={18} />
+                        </span>
+                        <div>
+                            <DialogTitle>Delete customer?</DialogTitle>
+                            <DialogDescription>
+                                <strong>{removing?.display_name}</strong>
+                                {removing?.phone
+                                    ? ` (${removing.phone})`
+                                    : ''}{' '}
+                                will be permanently deleted.
+                            </DialogDescription>
+                        </div>
+                    </DialogHeader>
+                    <ul className="hq-delete-notes">
+                        <li>
+                            Their lead outcome and remarks, installation details
+                            and follow-up tasks are deleted too.
+                        </li>
+                        <li>
+                            <strong>This cannot be undone.</strong> Only an
+                            audit entry (who deleted it and when) is kept.
+                        </li>
+                    </ul>
+                    {removeError && (
+                        <p role="alert" className="hq-error">
+                            {removeError}
                         </p>
+                    )}
+                    <div className="hq-form-footer">
                         <Button
+                            type="button"
                             variant="outline"
-                            onClick={() => setArchive(null)}
+                            disabled={deleting}
+                            onClick={() => setRemoving(null)}
                         >
                             Cancel
                         </Button>
                         <Button
-                            onClick={() =>
-                                router.delete(`/customers/${archive.id}`, {
-                                    data: { version: archive.version },
-                                    onSuccess: () => setArchive(null),
-                                    onError: () =>
-                                        setArchiveError(
-                                            'Archive failed. Check for outstanding tasks or reload the record.',
-                                        ),
-                                })
-                            }
+                            type="button"
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={confirmDelete}
                         >
-                            Archive customer
+                            <Trash2 size={14} />
+                            {deleting ? 'Deleting…' : 'Delete customer'}
                         </Button>
-                        {archiveError && (
-                            <p className="hq-error">{archiveError}</p>
-                        )}
                     </div>
-                )}
-            </Panel>
+                </DialogContent>
+            </Dialog>
             <CustomerImportDialog
                 open={importOpen}
                 onOpenChange={setImportOpen}
-                onImported={() => {
+                lists={lists}
+                onImported={(listId) => {
+                    // Open the list this upload went into, filters cleared, page 1.
+                    typed.current = false;
                     setSearch('');
-                    setStatus('');
-                    router.get(
-                        '/customers',
-                        {},
-                        { preserveState: true, preserveScroll: true },
-                    );
+                    router.get('/customers', listId ? { list: listId } : {}, {
+                        preserveState: true,
+                        preserveScroll: true,
+                    });
                 }}
             />
             <Dialog
@@ -436,308 +773,349 @@ export default function Customers({
                     if (!form.processing) setOpen(value);
                 }}
             >
-                <DialogContent className="hq-dialog">
-                    <DialogHeader>
-                        <DialogTitle>
-                            {editing ? 'Edit Customer' : 'Add Customer'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Save customer details, their current lead outcome
-                            and primary installation.
-                        </DialogDescription>
+                <DialogContent className="hq-dialog hq-customer-dialog">
+                    <DialogHeader className="hq-dialog-head">
+                        <span className="hq-dialog-icon" aria-hidden="true">
+                            {editing ? (
+                                <Pencil size={18} />
+                            ) : (
+                                <UserPlus size={18} />
+                            )}
+                        </span>
+                        <div>
+                            <DialogTitle>
+                                {editing ? 'Edit Customer' : 'Add Customer'}
+                            </DialogTitle>
+                            <DialogDescription>
+                                Customer details, current lead outcome and
+                                primary installation. Fields marked * are
+                                required.
+                                {!editing && (
+                                    <>
+                                        {' '}
+                                        Saved to{' '}
+                                        <strong>
+                                            {currentList?.name ??
+                                                'Added manually'}
+                                        </strong>
+                                        .
+                                    </>
+                                )}
+                            </DialogDescription>
+                        </div>
                     </DialogHeader>
-                    <form onSubmit={submit}>
-                        <div className="hq-grid-form">
-                            <Field
-                                name="display_name"
-                                label="Customer name"
-                                required
-                                error={form.errors.display_name}
-                            >
-                                <Input
-                                    id="display_name"
-                                    required
-                                    maxLength={150}
-                                    value={form.data.display_name}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'display_name',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="phone"
-                                label="Phone (international format)"
-                                required
-                                error={form.errors.phone}
-                            >
-                                <Input
-                                    id="phone"
-                                    type="tel"
-                                    pattern="\+[1-9][0-9]{7,14}"
-                                    maxLength={16}
-                                    title="Use international format, for example +60123456789."
-                                    placeholder="+60123456789"
-                                    required
-                                    value={form.data.phone}
-                                    onChange={(e) =>
-                                        form.setData('phone', e.target.value)
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="ic"
-                                label={
-                                    editing
-                                        ? 'Replace IC (leave blank to keep)'
-                                        : 'IC number (optional)'
-                                }
-                                error={form.errors.ic}
-                            >
-                                <Input
-                                    id="ic"
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    maxLength={12}
-                                    placeholder="12 digits · stored encrypted"
-                                    value={form.data.ic}
-                                    onChange={(e) =>
-                                        form.setData('ic', e.target.value)
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="legacy_hp_code"
-                                label="HP Code / source reference (optional)"
-                                error={form.errors.legacy_hp_code}
-                            >
-                                <Input
-                                    id="legacy_hp_code"
-                                    value={form.data.legacy_hp_code}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'legacy_hp_code',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="lifecycle_status"
-                                label="Customer lifecycle"
-                                required
-                                error={form.errors.lifecycle_status}
-                            >
-                                <select
-                                    id="lifecycle_status"
-                                    required
-                                    value={form.data.lifecycle_status}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'lifecycle_status',
-                                            e.target.value,
-                                        )
-                                    }
-                                >
-                                    {Object.entries(lifecycle).map(
-                                        ([key, label]) => (
-                                            <option key={key} value={key}>
-                                                {label}
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                            </Field>
-                            <Field
-                                name="action_status"
-                                label="Lead outcome"
-                                required
-                                error={form.errors.action_status}
-                            >
-                                <select
-                                    id="action_status"
-                                    required
-                                    value={form.data.action_status}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'action_status',
-                                            e.target.value,
-                                        )
-                                    }
-                                >
-                                    {Object.entries(outcomes).map(
-                                        ([key, label]) => (
-                                            <option key={key} value={key}>
-                                                {label}
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                            </Field>
-                            <div className="hq-span-2">
+                    <form onSubmit={submit} className="hq-customer-form">
+                        <section className="hq-form-section">
+                            <header>
+                                <UserRound size={15} aria-hidden="true" />
+                                <h3>Customer details</h3>
+                            </header>
+                            <div className="hq-grid-form">
                                 <Field
-                                    name="address"
-                                    label="Customer address (optional)"
-                                    error={form.errors.address}
-                                >
-                                    <Textarea
-                                        id="address"
-                                        value={form.data.address}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'address',
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </Field>
-                            </div>
-                            <div className="hq-span-2">
-                                <Field
-                                    name="existing_product"
-                                    label="Existing product / model (optional)"
-                                    error={form.errors.existing_product}
+                                    name="display_name"
+                                    label="Customer name"
+                                    required
+                                    error={form.errors.display_name}
                                 >
                                     <Input
-                                        id="existing_product"
-                                        value={form.data.existing_product}
+                                        id="display_name"
+                                        required
+                                        maxLength={150}
+                                        placeholder="Full name"
+                                        value={form.data.display_name}
                                         onChange={(e) =>
                                             form.setData(
-                                                'existing_product',
+                                                'display_name',
                                                 e.target.value,
                                             )
                                         }
                                     />
                                 </Field>
-                            </div>
-                            <Field
-                                name="installed_on"
-                                label="Installation date (optional)"
-                                error={form.errors.installed_on}
-                            >
-                                <Input
-                                    id="installed_on"
-                                    type="date"
-                                    value={form.data.installed_on}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'installed_on',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="expires_on"
-                                label="Expiry date (optional)"
-                                error={form.errors.expires_on}
-                            >
-                                <Input
-                                    id="expires_on"
-                                    type="date"
-                                    value={form.data.expires_on}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'expires_on',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="contract_months"
-                                label="Contract length (months, optional)"
-                                error={form.errors.contract_months}
-                            >
-                                <Input
-                                    id="contract_months"
-                                    type="number"
-                                    min={1}
-                                    max={240}
-                                    value={form.data.contract_months}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'contract_months',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                            <div className="flex items-center gap-3">
-                                <Checkbox
-                                    id="do_not_call"
-                                    checked={form.data.do_not_call}
-                                    onCheckedChange={(value) =>
-                                        form.setData(
-                                            'do_not_call',
-                                            value === true,
-                                        )
-                                    }
-                                />
-                                <label
-                                    htmlFor="do_not_call"
-                                    className="text-xs"
-                                >
-                                    Do Not Call (optional)
-                                </label>
-                            </div>
-                            <div className="hq-span-2">
                                 <Field
-                                    name="remark"
-                                    label="Latest lead remark (optional)"
-                                    error={form.errors.remark}
+                                    name="phone"
+                                    label="Phone (international format)"
+                                    required
+                                    error={form.errors.phone}
                                 >
-                                    <Textarea
-                                        id="remark"
-                                        value={form.data.remark}
+                                    <Input
+                                        id="phone"
+                                        type="tel"
+                                        pattern="\+[1-9][0-9]{7,14}"
+                                        maxLength={16}
+                                        title="Use international format, for example +60123456789."
+                                        placeholder="+60123456789"
+                                        required
+                                        value={form.data.phone}
                                         onChange={(e) =>
                                             form.setData(
-                                                'remark',
+                                                'phone',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    name="ic"
+                                    label={
+                                        editing
+                                            ? 'Replace IC (leave blank to keep)'
+                                            : 'IC number (optional)'
+                                    }
+                                    error={form.errors.ic}
+                                >
+                                    <Input
+                                        id="ic"
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        maxLength={12}
+                                        placeholder="12 digits · stored encrypted"
+                                        value={form.data.ic}
+                                        onChange={(e) =>
+                                            form.setData('ic', e.target.value)
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    name="legacy_hp_code"
+                                    label="HP Code / source reference (optional)"
+                                    error={form.errors.legacy_hp_code}
+                                >
+                                    <Input
+                                        id="legacy_hp_code"
+                                        value={form.data.legacy_hp_code}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'legacy_hp_code',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <div className="hq-span-2">
+                                    <Field
+                                        name="address"
+                                        label="Customer address (optional)"
+                                        error={form.errors.address}
+                                    >
+                                        <Textarea
+                                            id="address"
+                                            rows={2}
+                                            placeholder="Street, area, postcode, city, state"
+                                            value={form.data.address}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'address',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Field>
+                                </div>
+                            </div>
+                        </section>
+                        <section className="hq-form-section">
+                            <header>
+                                <ClipboardList size={15} aria-hidden="true" />
+                                <h3>Status &amp; lead outcome</h3>
+                            </header>
+                            <div className="hq-grid-form">
+                                <Field
+                                    name="lifecycle_status"
+                                    label="Customer lifecycle"
+                                    required
+                                    error={form.errors.lifecycle_status}
+                                >
+                                    <select
+                                        id="lifecycle_status"
+                                        required
+                                        value={form.data.lifecycle_status}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'lifecycle_status',
+                                                e.target.value,
+                                            )
+                                        }
+                                    >
+                                        {Object.entries(lifecycle).map(
+                                            ([key, label]) => (
+                                                <option key={key} value={key}>
+                                                    {label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
+                                </Field>
+                                <Field
+                                    name="action_status"
+                                    label="Lead outcome"
+                                    required
+                                    error={form.errors.action_status}
+                                >
+                                    <select
+                                        id="action_status"
+                                        required
+                                        value={form.data.action_status}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'action_status',
+                                                e.target.value,
+                                            )
+                                        }
+                                    >
+                                        {Object.entries(outcomes).map(
+                                            ([key, label]) => (
+                                                <option key={key} value={key}>
+                                                    {label}
+                                                </option>
+                                            ),
+                                        )}
+                                    </select>
+                                </Field>
+                                <div className="hq-span-2">
+                                    <Field
+                                        name="remark"
+                                        label="Latest lead remark (optional)"
+                                        error={form.errors.remark}
+                                    >
+                                        <Textarea
+                                            id="remark"
+                                            rows={2}
+                                            placeholder="Notes from the latest call or visit"
+                                            value={form.data.remark}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'remark',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Field>
+                                </div>
+                            </div>
+                        </section>
+                        <section className="hq-form-section">
+                            <header>
+                                <Wrench size={15} aria-hidden="true" />
+                                <h3>Primary installation</h3>
+                            </header>
+                            <div className="hq-grid-form hq-grid-form-3">
+                                <div className="hq-span-3">
+                                    <Field
+                                        name="existing_product"
+                                        label="Existing product / model (optional)"
+                                        error={form.errors.existing_product}
+                                    >
+                                        <Input
+                                            id="existing_product"
+                                            placeholder="e.g. CHP-18AR (VILLAEM 2)"
+                                            value={form.data.existing_product}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'existing_product',
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </Field>
+                                </div>
+                                <Field
+                                    name="installed_on"
+                                    label="Installation date (optional)"
+                                    error={form.errors.installed_on}
+                                >
+                                    <Input
+                                        id="installed_on"
+                                        type="date"
+                                        value={form.data.installed_on}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'installed_on',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    name="expires_on"
+                                    label="Expiry date (optional)"
+                                    error={form.errors.expires_on}
+                                >
+                                    <Input
+                                        id="expires_on"
+                                        type="date"
+                                        value={form.data.expires_on}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'expires_on',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    name="contract_months"
+                                    label="Contract (months, optional)"
+                                    error={form.errors.contract_months}
+                                >
+                                    <Input
+                                        id="contract_months"
+                                        type="number"
+                                        min={1}
+                                        max={240}
+                                        placeholder="e.g. 60"
+                                        value={form.data.contract_months}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'contract_months',
                                                 e.target.value,
                                             )
                                         }
                                     />
                                 </Field>
                             </div>
-                        </div>
+                        </section>
+                        <label
+                            htmlFor="do_not_call"
+                            className="hq-dnc-card"
+                            data-checked={form.data.do_not_call}
+                        >
+                            <PhoneOff size={16} aria-hidden="true" />
+                            <span>
+                                <strong>Do Not Call</strong>
+                                <small>
+                                    Keep this customer out of calling lists.
+                                    Leaving this off does not mean the customer
+                                    has agreed to be called.
+                                </small>
+                            </span>
+                            <Checkbox
+                                id="do_not_call"
+                                checked={form.data.do_not_call}
+                                onCheckedChange={(value) =>
+                                    form.setData('do_not_call', value === true)
+                                }
+                            />
+                        </label>
                         {form.errors.version && (
-                            <p role="alert" className="hq-error mt-4">
+                            <p role="alert" className="hq-error">
                                 {form.errors.version}
                             </p>
                         )}
-                        <p className="hq-subtitle">
-                            Fields marked * are required. IC is encrypted and
-                            masked. Leaving Do Not Call unchecked does not
-                            establish consent or permission to call.
-                        </p>
-                        <div className="hq-form-footer">
-                            {editing && can('customers.archive', workspace) && (
+                        <div className="hq-form-footer hq-sticky-footer">
+                            {editing && canDelete && (
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    className="mr-auto"
+                                    className="hq-row-delete mr-auto"
                                     disabled={form.processing}
                                     onClick={() => {
-                                        setArchive(editing);
-                                        setArchiveError('');
+                                        setRemoveError('');
+                                        setRemoving(editing);
                                         setOpen(false);
-                                        // The confirmation sits below the table; bring it into view.
-                                        setTimeout(() =>
-                                            document
-                                                .querySelector(
-                                                    '.hq-modal-confirm',
-                                                )
-                                                ?.scrollIntoView({
-                                                    behavior: 'smooth',
-                                                    block: 'center',
-                                                }),
-                                        );
                                     }}
                                 >
-                                    <Archive size={14} />
-                                    Archive customer
+                                    <Trash2 size={14} />
+                                    Delete customer
                                 </Button>
                             )}
                             <Button

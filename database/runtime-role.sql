@@ -25,6 +25,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.product_models TO 'skybound_app
 GRANT SELECT, INSERT ON skybound.audit_events TO 'skybound_app'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.passkeys TO 'skybound_app'@'%';
 
+-- Customer Excel import staging/report batches: run after the 11 December 2026 migrations.
+GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.customer_import_batches TO 'skybound_app'@'%';
+
 -- Task Management WhatsApp template: run only after the 14 December 2026 migration.
 GRANT SELECT, INSERT, UPDATE ON skybound.whatsapp_templates TO 'skybound_app'@'%';
 GRANT SELECT, INSERT, DELETE ON skybound.whatsapp_template_editors TO 'skybound_app'@'%';
+
+-- Customer lists (one per spreadsheet upload): run only after the 2026_12_14_000002 migration.
+GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.customer_lists TO 'skybound_app'@'%';
