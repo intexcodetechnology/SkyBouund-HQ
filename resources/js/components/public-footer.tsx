@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
 import LegalLink from '@/components/legal-link';
+import CheckoutLink from '@/components/checkout-link';
 import '../../css/public-footer.css';
 
 const groups = [
@@ -17,6 +18,7 @@ const groups = [
         links: [
             ['Subscriber', '/login'],
             ['Super Admin', '/super-admin/login'],
+            ['Get Started', '/checkout/start'],
         ],
     },
     {
@@ -65,6 +67,10 @@ export default function PublicFooter() {
                                                 >
                                                     {label}
                                                 </LegalLink>
+                                            ) : href === '/checkout/start' ? (
+                                                <CheckoutLink>
+                                                    {label}
+                                                </CheckoutLink>
                                             ) : (
                                                 <Link href={href}>{label}</Link>
                                             )}

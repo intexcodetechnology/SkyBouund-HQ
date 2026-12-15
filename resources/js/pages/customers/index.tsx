@@ -1,3 +1,4 @@
+import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
 import { Head, router, useForm } from '@inertiajs/react';
 import CustomerImportDialog from '@/components/customer-import-dialog';
 import {
@@ -113,6 +114,12 @@ const EMPTY_FILTERS: Omit<Filters, 'sort' | 'list'> = {
     installed: '',
 };
 type Props = {
+    catalogProducts?: {
+        id: string;
+        name: string;
+        model_code: string;
+        contract_months: number | null;
+    }[];
     customers: Paginated<Customer>;
     filters: Filters;
     sorts: Record<string, string>;
@@ -121,13 +128,6 @@ type Props = {
     lists: CustomerList[];
     manual_count: number;
 };
-function uploadedOn(iso: string): string {
-    return new Date(iso).toLocaleDateString('en-MY', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-    });
-}
 export default function Customers({
     customers,
     filters,
@@ -136,8 +136,10 @@ export default function Customers({
     outcomes,
     lists,
     manual_count,
+    catalogProducts = [],
 }: Props) {
     const { workspace } = useWorkspace();
+    const { date: uploadedOn } = useWorkspaceClock();
     const [open, setOpen] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
     const [editing, setEditing] = useState<Customer | null>(null);
@@ -1006,15 +1008,33 @@ export default function Customers({
                                     >
                                         <Input
                                             id="existing_product"
+                                            list="workspace-product-catalog"
                                             placeholder="e.g. CHP-18AR (VILLAEM 2)"
                                             value={form.data.existing_product}
                                             onChange={(e) =>
-                                                form.setData(
-                                                    'existing_product',
-                                                    e.target.value,
-                                                )
+                                                form.setData((data) => ({
+                                                    ...data,
+                                                    existing_product:
+                                                        e.target.value,
+                                                    contract_months: String(
+                                                        catalogProducts.find(
+                                                            (p) =>
+                                                                `${p.name} · ${p.model_code}` ===
+                                                                e.target.value,
+                                                        )?.contract_months ??
+                                                            data.contract_months,
+                                                    ),
+                                                }))
                                             }
                                         />
+                                        <datalist id="workspace-product-catalog">
+                                            {catalogProducts.map((p) => (
+                                                <option
+                                                    key={p.id}
+                                                    value={`${p.name} · ${p.model_code}`}
+                                                />
+                                            ))}
+                                        </datalist>
                                     </Field>
                                 </div>
                                 <Field

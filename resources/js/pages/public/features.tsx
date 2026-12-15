@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import CheckoutLink from '@/components/checkout-link';
 import {
     ArrowRight,
     Building2,
@@ -128,13 +129,10 @@ export default function Features() {
                                         conversations.
                                     </p>
                                     <div className="features-actions">
-                                        <Link
-                                            href="/plans"
-                                            className="btn primary"
-                                        >
-                                            Explore Plans{' '}
+                                        <CheckoutLink className="btn primary">
+                                            Get Started{' '}
                                             <ArrowRight aria-hidden="true" />
-                                        </Link>
+                                        </CheckoutLink>
                                         <a
                                             href="#demo"
                                             className="btn secondary"
@@ -227,9 +225,10 @@ export default function Features() {
                                         start auto-dialing your customers.
                                     </p>
                                 </div>
-                                <Link href="/plans" className="btn primary">
-                                    View Plans <ArrowRight aria-hidden="true" />
-                                </Link>
+                                <CheckoutLink className="btn primary">
+                                    Get Started{' '}
+                                    <ArrowRight aria-hidden="true" />
+                                </CheckoutLink>
                             </section>
                         </main>
                     </div>

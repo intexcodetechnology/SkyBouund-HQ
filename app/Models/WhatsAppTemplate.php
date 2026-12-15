@@ -50,6 +50,7 @@ class WhatsAppTemplate extends Model
         $manage = $user->can('tasks.manage');
 
         return [
+            'templates' => array_values(app(\App\Services\WorkspacePreferences::class)->all(app(\App\Services\Tenancy\TenantContext::class)->current()['organisation_id'])['workspace']['whatsapp'][app(\App\Services\Tenancy\TenantContext::class)->current()['branch_id']] ?? []),
             'body' => $template->body ?? self::DEFAULT_BODY,
             'editor_limit' => $template->editor_limit ?? 2,
             'editor_ids' => $editors,

@@ -139,6 +139,7 @@ final class BillingService
             app(InvoicePdf::class)->render($invoice);
             app(BillingAccess::class)->audit($admin->id, 'payment.verified_and_subscription.activated', $payment->id, $orgId, ['subscription_id' => $order->id, 'invoice_id' => $invoice->id]);
             $this->email('invoice:'.$invoice->id, $order->billing_details['email'], 'Payment received — invoice '.$number, ['message' => 'Your payment has been verified. Your invoice is attached.', 'invoice_id' => $invoice->id, 'order_id' => $order->id]);
+            app(SubscriberBilling::class)->queueReceipt($order, $invoice);
             $this->email('activation:'.$order->id, User::on('billing')->findOrFail($order->buyer_id)->email, 'Subscription activated', ['message' => 'Your subscription and workspace are ready. Your purchased period starts '.$start->toDateString().'.', 'order_id' => $order->id]);
 
             return $order;

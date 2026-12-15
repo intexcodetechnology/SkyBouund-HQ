@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     BedDouble,
     Clock,
@@ -78,166 +78,57 @@ export default function AutoDialing({
     selected: loaded,
     products,
     whatsapp,
-    outcomes,
 }: {
     customers: Customer[];
     selected: Customer | null;
     products: Product[];
     whatsapp: WhatsAppTemplate;
-    outcomes: Record<string, string>;
 }) {
-    /* ---------- Open customer ---------- */
-    // The queue already carries full profiles, so opening one is instant. The
-    // server copy is used when it is newer or the customer is not in the queue.
-    const [openId, setOpenId] = useState(loaded?.id ?? null);
-    const queued = customers.find((c) => c.id === openId) ?? null;
-    const selected =
-        loaded?.id === openId && loaded.version >= (queued?.version ?? 0)
-            ? loaded
-            : queued;
-
-    function openCustomer(id: string) {
-        if (id === openId) return;
-        setOpenId(id);
-        // In the background: record the view and refresh this profile.
-        router.get(
-            '/auto-dialing',
-            { customer: id },
-            {
-                only: ['selected'],
-                async: true,
-                showProgress: false,
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
-    }
-
-    /* ---------- Call queue ---------- */
-    const [calls, setCalls] = useState<Record<string, CallState>>({});
-    const [current, setCurrent] = useState(-1);
-    const [dialer, setDialer] = useState<DialerState>('ready');
-    // How long each call rings before moving on; the agent's choice is remembered.
-    const [ringSeconds, setRingSeconds] = useState(storedRingSeconds);
-    const [seconds, setSeconds] = useState(ringSeconds);
-    function chooseRingSeconds(value: number) {
-        setRingSeconds(value);
-        window.localStorage.setItem(RING_STORAGE_KEY, String(value));
-        // A paused call keeps its remaining time; the new length applies next.
-        if (dialer !== 'paused') setSeconds(value);
-    }
-    // Customers the agent has ticked for auto-dialing (all callable by default).
-    const callable = customers.filter((c) => !c.do_not_call);
-    const [picked, setPicked] = useState<string[]>(() =>
-        callable.map((c) => c.id),
-    );
-
-    function togglePick(id: string) {
-        setPicked((ids) =>
-            ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
-        );
-    }
-
-    // Only ticked customers are dialled; Do Not Call customers never are.
-    function nextDialable(from: number) {
-        for (let i = from; i < customers.length; i++) {
-            const c = customers[i];
-            if (!c.do_not_call && picked.includes(c.id)) return i;
-        }
-        return -1;
-    }
-    function dial(index: number) {
-        if (index === -1) {
-            setCurrent(-1);
-            setDialer('finished');
-            setSeconds(ringSeconds);
-            return;
-        }
-        setCurrent(index);
-        setSeconds(ringSeconds);
-        setCalls((c) => ({ ...c, [customers[index].id]: 'calling' }));
-        // Show the customer being called in the Customer Information panel.
-        openCustomer(customers[index].id);
-    }
-    function leaveCurrent(outcome: CallState) {
-        const customer = customers[current];
-        if (customer) setCalls((c) => ({ ...c, [customer.id]: outcome }));
-    }
-    function start() {
-        if (dialer === 'paused' && current !== -1) {
-            setDialer('running');
-            return;
-        }
-        const first = nextDialable(0);
-        if (first === -1) return;
-        setCalls({});
-        setDialer('running');
-        dial(first);
-    }
-    function pause() {
-        setDialer('paused');
-    }
-    // Call one chosen customer right away, then carry on down the queue.
-    function callNow(index: number) {
-        const customer = customers[index];
-        if (!customer || customer.do_not_call) return;
-        if (current !== -1 && current !== index) leaveCurrent('skipped');
-        if (!picked.includes(customer.id)) {
-            setPicked((ids) => [...ids, customer.id]);
-        }
-        setDialer('running');
-        dial(index);
-    }
-
-    // Count down while running; on timeout mark the call missed and move on.
-    useEffect(() => {
-        if (dialer !== 'running') return;
-        const timer = window.setInterval(
-            () => setSeconds((s) => Math.max(0, s - 1)),
-            1000,
-        );
-        return () => window.clearInterval(timer);
-    }, [dialer]);
-    useEffect(() => {
-        if (dialer !== 'running' || seconds > 0) return;
-        leaveCurrent('missed');
-        dial(nextDialable(current + 1));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [seconds, dialer]);
-
-    // After talking to a customer: mark them called and ring the next one.
-    function proceedNext() {
-        const at = customers.findIndex((c) => c.id === selected?.id);
-        const from = Math.max(current, at);
-        const customer = customers[from];
-        if (customer) setCalls((c) => ({ ...c, [customer.id]: 'done' }));
-        const next = nextDialable(from + 1);
-        if (next !== -1) setDialer('running');
-        dial(next);
-    }
-
-    /* ---------- Product + WhatsApp ---------- */
-    const categories = [...new Set(products.map((p) => p.category.name))];
-    const [category, setCategory] = useState(categories[0] ?? '');
-    const models = products.filter((p) => p.category.name === category);
-    const [modelId, setModelId] = useState('');
-    const product = models.find((p) => p.id === modelId) ?? models[0];
-
-    const generated = product
-        ? `${whatsapp.body}\n\n📌 *${product.name}*\n💰 Price: ${money(product)}${product.description ? `\n✨ ${product.description}` : ''}`
+    const [model, setModel] = useState('');
+    const [copied, setCopied] = useState('');
+    const product = products.find((p) => p.id === model);
+    const message = product
+        ? `${whatsapp.body}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
         : whatsapp.body;
-    // Agents may reword the message; a new product starts a fresh draft.
-    const [draft, setDraft] = useState<{ key: string; text: string } | null>(
-        null,
-    );
-    const draftKey = product?.id ?? '';
-    const message = draft?.key === draftKey ? draft.text : generated;
     const waPhone = selected?.phone.replace(/\D/g, '');
-    const canSend = Boolean(selected && waPhone && !selected.do_not_call);
-
-    const liveId = current === -1 ? null : customers[current]?.id;
-
+    async function copyMessage() {
+        try {
+            await navigator.clipboard.writeText(message);
+            setCopied('WhatsApp message copied.');
+        } catch {
+            setCopied('Clipboard access failed. Select and copy the message.');
+        }
+    }
+    async function copyProduct() {
+        if (!product) return;
+        try {
+            await navigator.clipboard.writeText(
+                `${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`,
+            );
+            setCopied('Product information copied.');
+        } catch {
+            setCopied(
+                'Clipboard access failed. Select and copy the product text below.',
+            );
+        }
+    }
+    const facts: [string, string, boolean][] = selected
+        ? [
+              ['IC Number', selected.masked_ic, true],
+              ['Lifecycle', selected.lifecycle_status, false],
+              [
+                  'Existing Product',
+                  selected.installations[0]?.legacy_product_name ?? '—',
+                  false,
+              ],
+              [
+                  'Installation',
+                  selected.installations[0]?.installed_on ?? '—',
+                  true,
+              ],
+              ['Expiry', selected.installations[0]?.expires_on ?? '—', true],
+          ]
+        : [];
     return (
         <>
             <Head title="Auto Dialing" />
@@ -251,22 +142,14 @@ export default function AutoDialing({
                     real calls are placed until Asterisk / SIP.js is connected.
                 </p>
             </div>
-
-            <div className="hq-dial-grid">
-                {/* ---------- Call Queue ---------- */}
-                <section className="hq-panel hq-dial-panel animated-card">
-                    <header className="hq-dial-head">
-                        <h2>
-                            <ListOrdered size={18} /> Call Queue
-                        </h2>
-                        <span className="hq-dial-pill" data-state={dialer}>
-                            {DIALER_LABEL[dialer]}
-                        </span>
-                    </header>
-                    <p className="hq-dial-intro">
-                        Tick the customers you want to call, or press the phone
-                        button to call one now. Click a name to view their
-                        details.
+            <div className="hq-three-col hq-console-grid">
+                <Panel
+                    title="Customer List"
+                    action={<Headset size={17} className="hq-brand-text" />}
+                >
+                    <p className="hq-subtitle mb-5">
+                        Browse the first 100 customers in this branch. This is
+                        not an active call queue.
                     </p>
                     {callable.length > 0 && (
                         <div className="hq-dial-pickbar">
@@ -581,28 +464,72 @@ export default function AutoDialing({
                     <div className="hq-dial-send">
                         {canSend ? (
                             <Button
-                                asChild
-                                className="hq-gold-button hq-dial-btn w-full"
+                                className="hq-gold-button mt-5 w-full"
+                                onClick={copyProduct}
                             >
-                                <a
-                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <MessageCircle size={17} />
-                                    Send Directly to WhatsApp
-                                </a>
+                                Copy Product Information
                             </Button>
-                        ) : (
-                            <>
+                            {copied && (
+                                <p role="status" className="hq-subtitle">
+                                    {copied}
+                                </p>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="mt-5">
+                            <Empty>
+                                {products.length
+                                    ? 'Choose a model to review its details.'
+                                    : 'No active products in the catalog.'}
+                            </Empty>
+                        </div>
+                    )}
+                    <div className="hq-wa-access hq-console-chat mt-6">
+                        <div className="hq-wa-access-head">
+                            <strong>
+                                <MessageCircle size={14} /> WhatsApp follow-up
+                            </strong>
+                            <Link
+                                href="/tasks"
+                                className="hq-muted text-[11px] underline-offset-2 hover:underline"
+                            >
+                                {whatsapp.can_edit
+                                    ? 'Edit template'
+                                    : 'View template'}
+                            </Link>
+                        </div>
+                        <div className="hq-chat-thread">
+                            <div className="hq-wa-bubble">{message}</div>
+                        </div>
+                        <div className="hq-chat-actions grid gap-2">
+                            <Button
+                                variant="outline"
+                                className="w-full"
+                                onClick={copyMessage}
+                            >
+                                Copy WhatsApp Message
+                            </Button>
+                            {copied && !product && (
+                                <p role="status" className="hq-subtitle">
+                                    {copied}
+                                </p>
+                            )}
+                            {selected && waPhone && !selected.do_not_call ? (
                                 <Button
-                                    className="hq-gold-button hq-dial-btn w-full"
-                                    disabled
+                                    asChild
+                                    className="hq-gold-button w-full"
                                 >
-                                    <MessageCircle size={17} />
-                                    Send Directly to WhatsApp
+                                    <a
+                                        href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Open WhatsApp for{' '}
+                                        {selected.display_name}
+                                    </a>
                                 </Button>
-                                <p className="hq-dial-hint text-center">
+                            ) : (
+                                <p className="hq-subtitle">
                                     {selected?.do_not_call
                                         ? 'This customer is marked Do Not Call.'
                                         : 'Select a customer from the call queue first.'}

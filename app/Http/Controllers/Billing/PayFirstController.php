@@ -86,6 +86,7 @@ final class PayFirstController extends Controller
         $token = $r->session()->get('onboarding.'.$order->id);
 
         return Inertia::render('public/dummy-bank', ['order' => $order,
+            'backupAvailable' => $order->organisation_id && app(\App\Services\Billing\SubscriberBilling::class)->state($order->organisation_id)['preferences']['backup_methods'],
             'payment' => Payment::where('subscription_id', $order->id)->latest('id')->first(),
             'invoice' => Invoice::where('subscription_id', $order->id)->first(['id', 'number']),
             'registrationUrl' => $token && $order->status === 'pending_registration' ? '/onboarding/'.$order->id.'/'.$token : null]);
@@ -103,12 +104,13 @@ final class PayFirstController extends Controller
     {
         $checkout = $this->owned($r, $order);
         // Never accept or flash arbitrary card fields. The browser submits only these synthetic selectors.
-        abort_if(array_diff(array_keys($r->all()), ['payment_method', 'bank', 'test_profile', 'scenario', '_token']), 422, 'Only synthetic test selectors are accepted.');
+        abort_if(array_diff(array_keys($r->all()), ['payment_method', 'bank', 'test_profile', 'scenario', 'use_saved_methods', 'backup_scenario', '_token']), 422, 'Only synthetic test selectors are accepted.');
         $data = $r->validate([
             'payment_method' => 'required|in:dummy_card,dummy_fpx',
             'bank' => 'nullable|required_if:payment_method,dummy_fpx|in:Demo Bank A,Demo Bank B,Demo Bank C,Demo Bank D',
             'test_profile' => 'nullable|required_if:payment_method,dummy_card|in:skybound_synthetic_card_v1',
             'scenario' => 'nullable|required_if:payment_method,dummy_card|in:paid,declined,failed,cancelled,pending',
+            'use_saved_methods' => 'sometimes|boolean', 'backup_scenario' => 'nullable|required_if:use_saved_methods,true|in:paid,declined,failed,cancelled,pending',
         ]);
         DB::connection('billing')->transaction(function () use ($data, $checkout, $r) {
             $service = app(PayFirstService::class);
@@ -117,9 +119,27 @@ final class PayFirstController extends Controller
             if ($locked->status !== 'pending_payment' && Payment::where('subscription_id', $locked->id)->where('status', 'paid')->exists()) {
                 return;
             }
+            $saved = null;
+            $backup = null;
+            if ($data['use_saved_methods'] ?? false) {
+                $state = app(\App\Services\Billing\SubscriberBilling::class)->state($locked->organisation_id);
+                abort_unless($locked->organisation_id && $data['payment_method'] === 'dummy_card' && $state['preferences']['backup_methods'] && count($state['methods']) >= 2, 422, 'Saved-card backup simulation is unavailable.');
+                $saved = collect($state['methods'])->firstWhere('id', $state['default_method_id']);
+                $backup = collect($state['methods'])->first(fn ($method) => $method['id'] !== $state['default_method_id']);
+                abort_unless($saved && $backup, 422);
+                $pending = Payment::where('subscription_id', $locked->id)->where('status', 'pending')->first();
+                if ($pending && str_starts_with($pending->review_note ?? '', 'Backup test card')) return;
+            }
             $payment = $service->attempt($locked, $data['bank'] ?? null, $data['payment_method']);
             if ($data['payment_method'] === 'dummy_card') {
+                if ($saved) $payment->update(['review_note' => 'Default test card •••• '.$saved['last_four']]);
                 $settled = $service->settle($locked, $payment->id, $data['scenario']);
+                if ($backup && $payment->fresh()->status === 'failed') {
+                    $fallback = $service->attempt($locked, null, 'dummy_card');
+                    $fallback->update(['review_note' => 'Backup test card •••• '.$backup['last_four']]);
+                    $settled = $service->settle($locked, $fallback->id, $data['backup_scenario']);
+                    app(BillingAccess::class)->audit($r->user()?->id, 'dummy.backup_method_simulated', $fallback->id, $locked->organisation_id, ['default_method_id' => $saved['id'], 'backup_method_id' => $backup['id']]);
+                }
                 if ($settled->status === 'pending_registration' && $service->issuedToken) {
                     $r->session()->put('onboarding.'.$locked->id, $service->issuedToken);
                 }

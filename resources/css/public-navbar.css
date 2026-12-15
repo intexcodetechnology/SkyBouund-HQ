@@ -145,15 +145,6 @@ html:has(.public-navbar) {
     border-color: var(--primary-hover);
     transform: translateY(-1px);
 }
-.public-navbar button.public-navbar__cta {
-    font-family: inherit;
-    cursor: pointer;
-}
-.public-navbar button.public-navbar__cta:disabled {
-    opacity: 0.65;
-    cursor: wait;
-    transform: none;
-}
 .public-navbar :is(a, button):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 4px;

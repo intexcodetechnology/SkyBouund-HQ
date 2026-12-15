@@ -45,7 +45,7 @@ beforeEach(function () {
     $this->payload = ['display_name' => 'Example Customer', 'phone' => '+60123456789', 'ic' => '900101101234', 'lifecycle_status' => 'pending', 'action_status' => 'follow_up', 'do_not_call' => false, 'existing_product' => 'Existing Model', 'installed_on' => '2025-01-01', 'expires_on' => '2027-01-01', 'contract_months' => 24, 'remark' => 'Follow up next week.'];
     // An earlier upload's list: duplicate checks only look inside the chosen list.
     $this->list = (string) Str::uuid();
-    DB::table('customer_lists')->insert(['id' => $this->list, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Earlier upload', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('customer_lists')->insert(['id' => $this->list, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Earlier upload', 'created_at' => now()->subDay(), 'updated_at' => now()->subDay()]);
     $this->foreign = (string) Str::uuid();
     $this->sibling = (string) Str::uuid();
     foreach ([[$this->otherOrg, $this->otherBranch, $this->foreign], [$this->org, $this->siblingBranch, $this->sibling]] as [$org, $branch, $id]) {
@@ -376,6 +376,19 @@ it('checks duplicates inside a chosen existing list and rejects lists from other
     $empty = $this->post('/customers/import', ['file' => $file()], ['Accept' => 'application/json'])->assertCreated();
     $this->postJson('/customers/import/'.$empty->json('id').'/confirm', ['updates' => [], 'excluded' => [2, 3]])->assertOk()->assertJsonPath('summary.removed', 2)->assertJsonPath('list', null);
     expect(DB::table('customer_lists')->where('branch_id', $this->branch)->count())->toBe(1);
+});
+
+it('serializes imports on customer lists without locking branch metadata', function () {
+    $queries = [];
+    DB::listen(function ($query) use (&$queries) { $queries[] = strtolower($query->sql); });
+    $file = fn () => UploadedFile::fake()->createWithContent('restricted-runtime.csv', "Customer Name,Phone Number\nTest List Import,+60125550000\n");
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
+    expect(collect($queries)->contains(fn ($sql) => str_contains($sql, '`customer_lists`') && str_contains($sql, 'for update')))->toBeTrue();
+    expect(collect($queries)->contains(fn ($sql) => str_contains($sql, '`branches`') && str_contains($sql, 'for update')))->toBeFalse();
+    $duplicate = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.duplicate', 1);
+    $this->postJson('/customers/import/'.$duplicate->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.skipped', 1);
+    expect(DB::table('customers')->where('customer_list_id', $this->list)->count())->toBe(1);
 });
 
 it('denies foreign and sibling branch IDs for reads, updates and archives', function () {

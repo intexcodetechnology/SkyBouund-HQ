@@ -6,7 +6,6 @@ use App\Models\Customer;
 use App\Models\CustomerImportBatch;
 use App\Models\CustomerList;
 use App\Models\User;
-use App\Services\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -175,7 +174,8 @@ final class CustomerImport
             $rows = $batch->payload['rows'];
             $target = $batch->payload['list'] ?? ['id' => null, 'name' => 'Customer upload'];
             $listId = $target['id'];
-            if ($listId && ! CustomerList::whereKey($listId)->lockForUpdate()->exists()) {
+            // Serialize imports into this list without requiring write privileges on branch metadata.
+            if ($listId && ! CustomerList::whereKey($listId)->lockForUpdate()->first()) {
                 $this->fail('The customer list chosen for this import no longer exists. Upload the spreadsheet again.');
             }
             foreach ($updates as $number) {
@@ -190,8 +190,6 @@ final class CustomerImport
             if ($updates && ! $actor->can('customers.update')) {
                 abort(403);
             }
-            $scope = app(TenantContext::class)->current();
-            DB::table('branches')->where('organisation_id', $scope['organisation_id'])->where('id', $scope['branch_id'])->lockForUpdate()->first();
             $summary = ['total' => count($rows), 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'removed' => 0, 'failed' => 0];
             foreach ($rows as &$row) {
                 if (in_array($row['row'], $excluded, true)) {
