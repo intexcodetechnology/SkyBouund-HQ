@@ -97,6 +97,7 @@ class WorkspaceController extends Controller
             'products' => fn () => ProductModel::with('category')->where('is_active', true)->limit(100)->get(),
             'whatsapp' => fn () => WhatsAppTemplate::payloadFor($request->user()),
             'outcomes' => config('crm.outcomes'),
-        , 'callingPreferences' => app(WorkspacePreferences::class)->section(app(TenantContext::class)->current()['organisation_id'], 'calling')]);
+            'callingPreferences' => fn () => app(WorkspacePreferences::class)->section(app(TenantContext::class)->current()['organisation_id'], 'calling'),
+        ]);
     }
 }
