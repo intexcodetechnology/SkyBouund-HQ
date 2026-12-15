@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     BedDouble,
     Clock,
@@ -78,18 +78,40 @@ export default function AutoDialing({
     selected: loaded,
     products,
     whatsapp,
+    callingPreferences,
+    outcomes,
 }: {
     customers: Customer[];
     selected: Customer | null;
     products: Product[];
     whatsapp: WhatsAppTemplate;
+    callingPreferences?: {
+        start: string;
+        end: string;
+        retry_minutes: number;
+        max_attempts: number;
+    };
 }) {
     const [model, setModel] = useState('');
     const [copied, setCopied] = useState('');
+    const [templateId, setTemplateId] = useState('');
+    const { auth } = usePage<{ auth: { user: { name: string } } }>().props;
     const product = products.find((p) => p.id === model);
+    const templateBody =
+        whatsapp.templates?.find((t) => t.id === templateId)?.body ??
+        whatsapp.body;
+    const resolvedBody = templateBody.replace(
+        /\{\{\s*(customer_name|product_name|agent_name)\s*\}\}/g,
+        (_, key: string) =>
+            ({
+                customer_name: selected?.display_name ?? 'Customer',
+                product_name: product?.name ?? 'Product',
+                agent_name: auth.user.name,
+            })[key as 'customer_name' | 'product_name' | 'agent_name'],
+    );
     const message = product
-        ? `${whatsapp.body}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
-        : whatsapp.body;
+        ? `${resolvedBody}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
+        : resolvedBody;
     const waPhone = selected?.phone.replace(/\D/g, '');
     async function copyMessage() {
         try {
@@ -142,14 +164,32 @@ export default function AutoDialing({
                     real calls are placed until Asterisk / SIP.js is connected.
                 </p>
             </div>
-            <div className="hq-three-col hq-console-grid">
-                <Panel
-                    title="Customer List"
-                    action={<Headset size={17} className="hq-brand-text" />}
-                >
-                    <p className="hq-subtitle mb-5">
-                        Browse the first 100 customers in this branch. This is
-                        not an active call queue.
+            {callingPreferences && (
+                <p className="hq-subtitle mb-5">
+                    Manual calling preferences: {callingPreferences.start}–
+                    {callingPreferences.end} · Retry after{' '}
+                    {callingPreferences.retry_minutes} minutes · Up to{' '}
+                    {callingPreferences.max_attempts} attempts. Automatic
+                    enforcement remains pending telephony integration. Do Not
+                    Call restrictions always apply.
+                </p>
+            )}
+
+            <div className="hq-dial-grid">
+                {/* ---------- Call Queue ---------- */}
+                <section className="hq-panel hq-dial-panel animated-card">
+                    <header className="hq-dial-head">
+                        <h2>
+                            <ListOrdered size={18} /> Call Queue
+                        </h2>
+                        <span className="hq-dial-pill" data-state={dialer}>
+                            {DIALER_LABEL[dialer]}
+                        </span>
+                    </header>
+                    <p className="hq-dial-intro">
+                        Tick the customers you want to call, or press the phone
+                        button to call one now. Click a name to view their
+                        details.
                     </p>
                     {callable.length > 0 && (
                         <div className="hq-dial-pickbar">
@@ -464,6 +504,28 @@ export default function AutoDialing({
                     <div className="hq-dial-send">
                         {canSend ? (
                             <Button
+                                asChild
+                                className="hq-gold-button hq-dial-btn w-full"
+                            >
+                                <a
+                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <MessageCircle size={17} />
+                                    Send Directly to WhatsApp
+                                </a>
+                            </Button>
+                        ) : (
+                            <>
+                                <Button
+                                    className="hq-gold-button hq-dial-btn w-full"
+                                    disabled
+                                >
+                                    <MessageCircle size={17} />
+                                    Send Directly to WhatsApp
+                                </Button>
+                                <p className="hq-dial-hint text-center">
                                 className="hq-gold-button mt-5 w-full"
                                 onClick={copyProduct}
                             >
@@ -485,6 +547,27 @@ export default function AutoDialing({
                         </div>
                     )}
                     <div className="hq-wa-access hq-console-chat mt-6">
+                        {!!whatsapp.templates?.length && (
+                            <label className="hq-subtitle">
+                                Message template
+                                <select
+                                    className="hq-select w-full"
+                                    value={templateId}
+                                    onChange={(e) =>
+                                        setTemplateId(e.target.value)
+                                    }
+                                >
+                                    <option value="">
+                                        Existing branch follow-up template
+                                    </option>
+                                    {whatsapp.templates.map((t) => (
+                                        <option value={t.id} key={t.id}>
+                                            {t.title}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
                         <div className="hq-wa-access-head">
                             <strong>
                                 <MessageCircle size={14} /> WhatsApp follow-up
