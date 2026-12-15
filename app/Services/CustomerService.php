@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Customer;
 use App\Models\Lead;
+use App\Models\Task;
+use App\Services\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -49,8 +51,29 @@ final class CustomerService
                 $installation ? $installation->update($values) : $customer->installations()->create($values);
             }
             app(AuditLog::class)->record($actorId, $id ? 'customer.updated' : 'customer.created', 'customer', $customer->id, ['fields' => array_keys($data)]);
+            if (! empty($data['remind_in_months'])) {
+                $this->remind($customer, $lead, (int) $data['remind_in_months'], $actorId, $data['remark'] ?? null);
+            }
 
             return $customer;
         });
+    }
+
+    /** A call-back reminder becomes a follow-up task for the agent who set it. */
+    private function remind(Customer $customer, Lead $lead, int $months, int $actorId, ?string $remark): void
+    {
+        $member = DB::table('branch_memberships')->where(app(TenantContext::class)->current())
+            ->where('user_id', $actorId)->where('active', true)->exists();
+        if (! $member) {
+            throw ValidationException::withMessages(['remind_in_months' => 'Only active branch members can set a reminder.']);
+        }
+        $task = Task::create([
+            'lead_id' => $lead->id,
+            'assigned_user_id' => $actorId,
+            'title' => 'Call back '.$customer->display_name,
+            'description' => filled($remark) ? $remark : null,
+            'due_on' => now()->addMonthsNoOverflow($months)->toDateString(),
+        ]);
+        app(AuditLog::class)->record($actorId, 'task.created', 'task', $task->id);
     }
 }

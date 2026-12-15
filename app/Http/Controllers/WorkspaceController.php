@@ -77,7 +77,20 @@ class WorkspaceController extends Controller
             app(AuditLog::class)->record($request->user()->id, 'customer.viewed', 'customer', $selected->id);
         }
 
-        return Inertia::render('auto-dialing/index', ['customers' => Customer::select('id', 'display_name', 'phone', 'do_not_call')->orderBy('display_name')->limit(100)->get(), 'selected' => $selected, 'products' => ProductModel::with('category')->where('is_active', true)->limit(100)->get(), 'whatsapp' => WhatsAppTemplate::payloadFor($request->user())]);
+        return Inertia::render('auto-dialing/index', [
+            // Full profiles, so the console can switch customer without waiting for the server.
+            // Closures are skipped by the background "selected" visit that records each view.
+            'customers' => function () use ($request) {
+                $customers = Customer::with(['installations', 'leads'])->orderBy('display_name')->limit(100)->get();
+                app(AuditLog::class)->record($request->user()->id, 'customer.list_viewed', 'customer', metadata: ['count' => $customers->count()]);
+
+                return $customers;
+            },
+            'selected' => $selected,
+            'products' => fn () => ProductModel::with('category')->where('is_active', true)->limit(100)->get(),
+            'whatsapp' => fn () => WhatsAppTemplate::payloadFor($request->user()),
+            'outcomes' => config('crm.outcomes'),
+        ]);
     }
 
     public function settings(Request $request): Response

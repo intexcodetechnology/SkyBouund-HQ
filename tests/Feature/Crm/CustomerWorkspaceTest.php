@@ -564,3 +564,31 @@ it('revokes workspace access when branch membership is disabled', function () {
     $this->post('/customers', $this->payload)->assertForbidden();
     $this->get('/reports/customers.csv')->assertForbidden();
 });
+
+it('sends full branch profiles to the auto dialing queue without exposing the IC', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->has('customers', 1)
+        ->where('customers.0.display_name', 'Example Customer')
+        ->where('customers.0.masked_ic', '••••••••1234')
+        ->where('customers.0.installations.0.legacy_product_name', 'Existing Model')
+        ->where('customers.0.leads.0.remark', 'Follow up next week.')
+        ->missing('customers.0.ic')->missing('customers.0.ic_last_four'));
+});
+
+it('saves the auto dialing profile edit with a call-back reminder task', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('outcomes.change_package', 'Change Package'));
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'action_status' => 'change_package', 'remark' => 'Waiting for bonus.', 'remind_in_months' => 6, 'version' => 1])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    $lead = DB::table('leads')->where('customer_id', $id)->first();
+    expect($lead->action_status)->toBe('change_package')->and($lead->remark)->toBe('Waiting for bonus.');
+    $task = DB::table('tasks')->where('lead_id', $lead->id)->first();
+    expect($task->title)->toBe('Call back Example Customer')
+        ->and($task->assigned_user_id)->toBe($this->actor->id)
+        ->and((string) $task->due_on)->toStartWith(now()->addMonthsNoOverflow(6)->toDateString());
+    // No reminder means no task; an unsupported period is rejected.
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'version' => 2])->assertSessionHasNoErrors();
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'remind_in_months' => 3, 'version' => 3])->assertSessionHasErrors('remind_in_months');
+    expect(DB::table('tasks')->where('lead_id', $lead->id)->count())->toBe(1);
+});
