@@ -94,6 +94,7 @@ class CustomerController extends Controller
             'sorts' => self::SORTS,
             'lifecycle' => config('crm.lifecycle'),
             'outcomes' => config('crm.outcomes'),
+            'catalogProducts' => \App\Models\ProductModel::where('is_active', true)->orderBy('name')->get(['id','name','model_code','contract_months']),
         ]);
     }
 

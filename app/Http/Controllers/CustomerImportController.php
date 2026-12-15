@@ -46,7 +46,8 @@ class CustomerImportController extends Controller
         try {
             $result = $imports->confirm($batch, array_values(array_map('intval', $data['updates'])), $request->user(), array_values(array_map('intval', $data['excluded'] ?? [])));
         } catch (QueryException $exception) {
-            Log::error('Customer import transaction failed', ['batch_id' => $batch, 'exception_type' => get_class($exception)]);
+            Log::error('Customer import transaction failed', ['batch_id' => $batch, 'exception_type' => get_class($exception),
+                'sql_state' => $exception->errorInfo[0] ?? null, 'driver_code' => $exception->errorInfo[1] ?? null]);
             throw ValidationException::withMessages(['file' => 'The import could not be saved. No changes were committed. Contact your administrator.']);
         }
 

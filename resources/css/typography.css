@@ -25,18 +25,246 @@
         monospace;
 }
 
-/*
- * The calling workspace (both portals, plus dialogs/popups portalled from it)
- * uses a crisp operations typeface. Public marketing pages keep Raleway.
+/* Authenticated portals and portalled overlays share one type contract.
+ * The theme scope is set before first paint and updated during navigation.
+ * Public and pre-login typography above remains unchanged.
  */
-:root:has(.hq-shell) {
+:root[data-theme-scope='authenticated'] {
     --font-primary: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
-    --font-size-page-title: 22px;
+    --font-mono: var(--font-primary);
+    --font-size-body: 14px;
+    --font-size-navigation: 14px;
+    --font-size-page-title: 24px;
+    --font-size-section: 20px;
+    --font-size-card: 18px;
+    --font-size-button: 14px;
+    --font-size-table-heading: 12px;
+    --font-size-label: 13px;
+    --font-size-description: 13px;
+    --font-size-status: 12px;
+    --font-size-kpi: 32px;
+    --font-size-caption: 11px;
+    --font-size-brand-caption: 9px;
 }
-:root:has(.hq-shell) body {
+:root[data-theme-scope='authenticated'] body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+}
+
+/* Only typography is normalized here. Narrow !important declarations make the
+ * shared scale authoritative over legacy component type sizes and weights,
+ * including lazy-loaded screens; no geometry, colors or motion are changed.
+ */
+:root[data-theme-scope='authenticated'] body,
+:root[data-theme-scope='authenticated'] body :where(*) {
+    font-family: var(--font-primary) !important;
+}
+:root[data-theme-scope='authenticated'] body {
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-regular);
+    line-height: var(--line-height-body);
+    letter-spacing: normal;
+}
+:root[data-theme-scope='authenticated'] :is(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.35 !important;
+    letter-spacing: -0.015em !important;
+}
+:root[data-theme-scope='authenticated'] h1 {
+    font-size: var(--font-size-page-title) !important;
+    font-weight: var(--font-weight-bold) !important;
+}
+:root[data-theme-scope='authenticated'] h2 {
+    font-size: var(--font-size-section) !important;
+    font-weight: var(--font-weight-bold) !important;
+}
+:root[data-theme-scope='authenticated'] :is(h3, h4, h5, h6) {
+    font-size: var(--font-size-card) !important;
+    font-weight: var(--font-weight-semibold) !important;
+}
+:root[data-theme-scope='authenticated'] :is(strong, b) {
+    font-weight: var(--font-weight-semibold) !important;
+}
+:root[data-theme-scope='authenticated'] :is(p, li, td, dd) {
+    font-size: var(--font-size-body) !important;
+    line-height: var(--line-height-body) !important;
+}
+:root[data-theme-scope='authenticated'] :is(th, [role='columnheader']) {
+    font-size: var(--font-size-table-heading) !important;
+    font-weight: var(--font-weight-bold) !important;
+    letter-spacing: 0.035em !important;
+    line-height: 1.5 !important;
+}
+:root[data-theme-scope='authenticated'] :is(td, [role='cell']) {
+    font-size: var(--font-size-body) !important;
+    font-weight: var(--font-weight-regular) !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        td .hq-name,
+        td .font-mono,
+        td time,
+        [data-slot='dropdown-menu-item'],
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item']
+    ) {
+    font-size: var(--font-size-body) !important;
+    font-weight: var(--font-weight-regular) !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(label, legend, dt, [data-slot='label']) {
+    font-size: var(--font-size-label) !important;
+    font-weight: var(--font-weight-medium) !important;
+    line-height: 1.5 !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(input, select, textarea, option, optgroup) {
+    font-size: var(--font-size-body) !important;
+    font-weight: var(--font-weight-regular) !important;
+    letter-spacing: normal !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(button, [role='button'], [data-slot='button'], a[class*='button']) {
+    font-size: var(--font-size-button) !important;
+    font-weight: var(--font-weight-semibold) !important;
+    letter-spacing: normal !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(.hq-nav a, .hq-logout, .hq-my-profile, .settings-panel nav a) {
+    font-size: var(--font-size-navigation) !important;
+    font-weight: var(--font-weight-medium) !important;
+    letter-spacing: normal !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        .hq-panel-heading h2,
+        .workspace-settings-card h2,
+        .platform-section-heading h2,
+        .subscriber-billing-action-card h3,
+        [data-slot='card-title']
+    ) {
+    font-size: var(--font-size-card) !important;
+    font-weight: var(--font-weight-semibold) !important;
+    letter-spacing: -0.01em !important;
+    text-transform: none !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        .subscriber-billing-section:not(.subscriber-billing-action-card) h3,
+        .profile-overview h3
+    ) {
+    font-size: var(--font-size-section) !important;
+    font-weight: var(--font-weight-bold) !important;
+}
+:root[data-theme-scope='authenticated'] .settings-content-heading h2 {
+    font-size: var(--font-size-page-title) !important;
+    font-weight: var(--font-weight-bold) !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        .hq-subtitle,
+        .hq-stat-note,
+        .hq-stat-label,
+        .platform-metric-top,
+        .platform-intro p,
+        .workspace-settings-intro,
+        .workspace-settings-card p,
+        .workspace-settings-section-heading p,
+        .subscriber-billing-heading p,
+        .subscriber-billing-preference p,
+        .settings-appearance-description,
+        [data-slot='dialog-description'],
+        [data-description],
+        small
+    ) {
+    font-size: var(--font-size-description) !important;
+    font-weight: var(--font-weight-regular) !important;
+    letter-spacing: normal !important;
+    line-height: 1.6 !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(.hq-stat-value, .platform-metric strong) {
+    font-size: var(--font-size-kpi) !important;
+    font-weight: var(--font-weight-bold) !important;
+    letter-spacing: -0.025em !important;
+    line-height: 1.2 !important;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+:root[data-theme-scope='authenticated']
+    :is(.hq-mono, .hq-table td time, pre, code) {
+    letter-spacing: normal !important;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        .hq-badge,
+        .hq-status,
+        .platform-status,
+        .subscriber-billing-status,
+        .workspace-settings-status,
+        [data-slot='badge'],
+        [data-slot='tooltip-content']
+    ) {
+    font-size: var(--font-size-status) !important;
+    font-weight: var(--font-weight-medium) !important;
+    letter-spacing: normal !important;
+}
+:root[data-theme-scope='authenticated']
+    :is(
+        [data-slot='dialog-title'],
+        [data-slot='alert-dialog-title'],
+        .hq-popup-title
+    ) {
+    font-size: var(--font-size-section) !important;
+    font-weight: var(--font-weight-bold) !important;
+}
+@media (max-width: 640px) {
+    :root[data-theme-scope='authenticated'] {
+        --font-size-page-title: 20px;
+    }
+}
+:root[data-theme-scope='authenticated'] [data-sonner-toast] {
+    font-size: var(--font-size-body) !important;
+    font-weight: var(--font-weight-regular) !important;
+}
+:root[data-theme-scope='authenticated'] [data-sonner-toast] [data-title] {
+    font-size: var(--font-size-body) !important;
+    font-weight: var(--font-weight-semibold) !important;
+}
+/* Preserve the compact branding and watermark proportions. */
+:root[data-theme-scope='authenticated'] .hq-brand small {
+    font-size: var(--font-size-brand-caption) !important;
+    font-weight: var(--font-weight-regular) !important;
+    letter-spacing: 1.2px !important;
+    line-height: 14px !important;
+}
+:root[data-theme-scope='authenticated'] .settings-panel-footer p {
+    font-size: var(--font-size-caption) !important;
+}
+/* Audit history and transaction lists use grid rows rather than HTML tables. */
+:root[data-theme-scope='authenticated']
+    :is(
+        .platform-audit-summary:not(.platform-audit-labels),
+        .platform-audit-summary time,
+        .platform-audit-resource,
+        .platform-audit-json,
+        .platform-audit-json pre,
+        .subscriber-billing-transaction-name strong,
+        .subscriber-billing-amount,
+        .subscriber-billing-method strong,
+        .platform-recent strong,
+        td strong,
+        td .platform-record-id
+    ) {
+    font-size: var(--font-size-body) !important;
+}
+:root[data-theme-scope='authenticated'] .platform-audit-labels {
+    font-size: var(--font-size-table-heading) !important;
+    font-weight: var(--font-weight-bold) !important;
+    letter-spacing: 0.035em !important;
+}
+:root[data-theme-scope='authenticated'] .platform-recent time {
+    font-size: var(--font-size-description) !important;
 }
 
 @layer base {

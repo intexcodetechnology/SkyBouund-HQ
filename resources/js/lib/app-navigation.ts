@@ -49,7 +49,7 @@ export const subscriberNavigation = [
         permission: 'reports.view',
     },
     {
-        title: 'System Settings',
+        title: 'Workspace Settings',
         url: '/system-settings',
         icon: SlidersHorizontal,
         permission: 'settings.view',

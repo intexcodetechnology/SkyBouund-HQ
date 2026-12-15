@@ -11,17 +11,21 @@ export default function DummyBank({
     payment,
     invoice,
     registrationUrl,
+    backupAvailable = false,
 }: {
     order: Order;
     payment: Payment | null;
     invoice: { id: string; number: string } | null;
     registrationUrl: string | null;
+    backupAvailable?: boolean;
 }) {
     const checkout = useForm({
         payment_method: '',
         bank: '',
         test_profile: 'skybound_synthetic_card_v1',
         scenario: 'paid',
+        use_saved_methods: false,
+        backup_scenario: 'paid',
     });
     const result = useForm({
         payment_id: payment?.id ?? '',
@@ -190,6 +194,9 @@ export default function DummyBank({
                         e.preventDefault();
                         checkout.transform((data) => ({
                             ...data,
+                            use_saved_methods:
+                                data.payment_method === 'dummy_card' &&
+                                data.use_saved_methods,
                             bank:
                                 data.payment_method === 'dummy_fpx'
                                     ? data.bank
@@ -339,6 +346,51 @@ export default function DummyBank({
                                     {outcomes(true)}
                                 </select>
                             </label>
+                            {backupAvailable && (
+                                <>
+                                    <label className="subscription-accept">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                checkout.data.use_saved_methods
+                                            }
+                                            onChange={(event) =>
+                                                checkout.setData(
+                                                    'use_saved_methods',
+                                                    event.target.checked,
+                                                )
+                                            }
+                                        />{' '}
+                                        Simulate saved default and backup test
+                                        cards
+                                    </label>
+                                    {checkout.data.use_saved_methods && (
+                                        <label>
+                                            Backup card test outcome
+                                            <select
+                                                value={
+                                                    checkout.data
+                                                        .backup_scenario
+                                                }
+                                                onChange={(event) =>
+                                                    checkout.setData(
+                                                        'backup_scenario',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            >
+                                                {outcomes(true)}
+                                            </select>
+                                        </label>
+                                    )}
+                                    <p>
+                                        A failed or declined default test card
+                                        triggers the selected backup simulation.
+                                        Pending or cancelled payments never
+                                        trigger fallback. No money moves.
+                                    </p>
+                                </>
+                            )}
                         </div>
                     )}
                     {checkout.data.payment_method === 'dummy_fpx' && (

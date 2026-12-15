@@ -45,6 +45,21 @@ final class PublicController extends Controller
         return redirect('/checkout');
     }
 
+    public function startCheckout(Request $request): RedirectResponse
+    {
+        if ($request->user()?->isSuperAdmin()) return redirect('/platform');
+        $data = $request->validate(['cycle' => 'sometimes|in:monthly,yearly']);
+        $configuration = app(BillingConfiguration::class);
+        $plan = $configuration->standardPlan();
+        $cycle = $data['cycle'] ?? ($plan && $configuration->available($plan, 'monthly') ? 'monthly' : 'yearly');
+        if (! $configuration->dummyEnabled() || ! $configuration->ready() || ! $plan || ! $configuration->available($plan, $cycle)) {
+            return back()->withErrors(['checkout' => 'Subscription checkout is currently unavailable for this billing interval. Please try another available interval or contact the platform administrator.']);
+        }
+        $request->session()->put('selected_offer', ['plan_id' => $plan->id, 'cycle' => $cycle]);
+
+        return redirect('/checkout');
+    }
+
     public function register(Request $request): RedirectResponse
     {
         return redirect('/checkout');

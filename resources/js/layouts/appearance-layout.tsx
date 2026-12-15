@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { configureTheme, type ThemeContext } from '@/hooks/use-appearance';
 import { usePublicScrollReveal } from '@/hooks/use-public-scroll-reveal';
 import PublicFooter from '@/components/public-footer';
+import { PublicCheckoutProvider } from '@/components/checkout-link';
 import '../../css/public-background.css';
 
 /** Outer layout shared by every page; public pages never inherit account appearance. */
@@ -32,10 +33,12 @@ export default function AppearanceLayout({
         configureTheme(theme);
     }, [theme.scope, theme.userId, theme.preference]);
     return theme.scope === 'public' ? (
-        <div ref={publicRoot} className="public-page-background">
-            {children}
-            {showFooter && <PublicFooter />}
-        </div>
+        <PublicCheckoutProvider>
+            <div ref={publicRoot} className="public-page-background">
+                {children}
+                {showFooter && <PublicFooter />}
+            </div>
+        </PublicCheckoutProvider>
     ) : (
         <>{children}</>
     );

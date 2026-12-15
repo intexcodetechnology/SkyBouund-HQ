@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Headset,
     ContactRound,
@@ -35,6 +35,7 @@ export default function AutoDialing({
     selected,
     products,
     whatsapp,
+    callingPreferences,
 }: {
     customers: Pick<
         Customer,
@@ -43,13 +44,33 @@ export default function AutoDialing({
     selected: Customer | null;
     products: Product[];
     whatsapp: WhatsAppTemplate;
+    callingPreferences?: {
+        start: string;
+        end: string;
+        retry_minutes: number;
+        max_attempts: number;
+    };
 }) {
     const [model, setModel] = useState('');
     const [copied, setCopied] = useState('');
+    const [templateId, setTemplateId] = useState('');
+    const { auth } = usePage<{ auth: { user: { name: string } } }>().props;
     const product = products.find((p) => p.id === model);
+    const templateBody =
+        whatsapp.templates?.find((t) => t.id === templateId)?.body ??
+        whatsapp.body;
+    const resolvedBody = templateBody.replace(
+        /\{\{\s*(customer_name|product_name|agent_name)\s*\}\}/g,
+        (_, key: string) =>
+            ({
+                customer_name: selected?.display_name ?? 'Customer',
+                product_name: product?.name ?? 'Product',
+                agent_name: auth.user.name,
+            })[key as 'customer_name' | 'product_name' | 'agent_name'],
+    );
     const message = product
-        ? `${whatsapp.body}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
-        : whatsapp.body;
+        ? `${resolvedBody}\n\n${product.name}\nMYR ${product.monthly_price} / month\n${product.description ?? ''}`.trim()
+        : resolvedBody;
     const waPhone = selected?.phone.replace(/\D/g, '');
     async function copyMessage() {
         try {
@@ -103,6 +124,16 @@ export default function AutoDialing({
                     placed from this workspace yet.
                 </p>
             </div>
+            {callingPreferences && (
+                <p className="hq-subtitle mb-5">
+                    Manual calling preferences: {callingPreferences.start}–
+                    {callingPreferences.end} · Retry after{' '}
+                    {callingPreferences.retry_minutes} minutes · Up to{' '}
+                    {callingPreferences.max_attempts} attempts. Automatic
+                    enforcement remains pending telephony integration. Do Not
+                    Call restrictions always apply.
+                </p>
+            )}
             <div className="hq-three-col hq-console-grid">
                 <Panel
                     title="Customer List"
@@ -277,6 +308,27 @@ export default function AutoDialing({
                         </div>
                     )}
                     <div className="hq-wa-access hq-console-chat mt-6">
+                        {!!whatsapp.templates?.length && (
+                            <label className="hq-subtitle">
+                                Message template
+                                <select
+                                    className="hq-select w-full"
+                                    value={templateId}
+                                    onChange={(e) =>
+                                        setTemplateId(e.target.value)
+                                    }
+                                >
+                                    <option value="">
+                                        Existing branch follow-up template
+                                    </option>
+                                    {whatsapp.templates.map((t) => (
+                                        <option value={t.id} key={t.id}>
+                                            {t.title}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
                         <div className="hq-wa-access-head">
                             <strong>
                                 <MessageCircle size={14} /> WhatsApp follow-up

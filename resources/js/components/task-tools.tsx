@@ -8,6 +8,7 @@ import { ProductCategoryPicker } from '@/components/product-category-picker';
 import { Panel, Field } from '@/components/workspace';
 
 export type WhatsAppTemplate = {
+    templates?: { id: string; title: string; body: string }[];
     body: string;
     editor_limit: number;
     editor_ids: number[];
