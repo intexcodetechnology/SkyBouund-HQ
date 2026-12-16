@@ -313,7 +313,9 @@ function SettingsView({
                         <ArrowLeft size={16} />
                         Back to Workspace Settings
                     </Link>
-                    <section className="workspace-settings-panel">
+                    <section
+                        className="workspace-settings-panel"
+                    >
                         <header className="workspace-settings-section-heading">
                             <span className="workspace-settings-icon">
                                 {meta && <meta.Icon size={24} />}

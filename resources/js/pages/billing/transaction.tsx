@@ -38,7 +38,9 @@ export default function Transaction({
                         </div>
                         <BillingStatus status={payment.status} />
                     </div>
-                    <div className="subscriber-billing-plan">
+                    <div
+                        className="subscriber-billing-plan"
+                    >
                         <ReceiptText size={26} />
                         <strong>{money(payment.amount)}</strong>
                     </div>
@@ -69,7 +71,9 @@ export default function Transaction({
                     </dl>
                 </section>
                 {invoice ? (
-                    <section className="subscriber-billing-section">
+                    <section
+                        className="subscriber-billing-section"
+                    >
                         <h3>Issued billing details</h3>
                         <p className="subscriber-billing-note">
                             These details are the original invoice snapshot and

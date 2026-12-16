@@ -135,9 +135,10 @@ test('authenticated portals share Manrope and one type scale, including overlays
                 );
             }
             if (path === '/platform')
-                await expect(
-                    page.locator('.platform-metric strong').first(),
-                ).toHaveCSS('font-size', '32px');
+                await expect(page.locator('.hq-stat-value').first()).toHaveCSS(
+                    'font-size',
+                    '32px',
+                );
             if (path === '/system-settings')
                 await expect(
                     page.locator('.workspace-settings-card h2').first(),

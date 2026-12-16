@@ -8,6 +8,8 @@
  * Individual components may add their own detail (see console.css banner).
  */
 :is(.skybound-animated-card, .animated-card, .interactive-card):not(
+        :where(html[data-theme-scope='authenticated'] [data-kpi-card])
+    ):not(
         [data-card-animation='none'],
         [role='dialog'],
         [data-slot='dialog-content'],

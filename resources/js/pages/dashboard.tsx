@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { Headset, Bell, ArrowRight, ContactRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Panel, Empty } from '@/components/workspace';
+import { KpiCardGrid } from '@/components/kpi-card';
 import type { TaskRecord } from '@/pages/tasks';
 export default function Dashboard({
     metrics,
@@ -27,7 +28,7 @@ export default function Dashboard({
         total: outcomes[key] ?? 0,
     }));
     const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
-    const stats = [
+    const stats: [string, number, string][] = [
         [
             'Total Customers',
             metrics.customers,
@@ -40,15 +41,13 @@ export default function Dashboard({
     return (
         <>
             <Head title="Dashboard" />
-            <div className="hq-stats">
-                {stats.map(([label, value, note]) => (
-                    <Panel className="hq-stat" key={label}>
-                        <div className="hq-stat-label">{label}</div>
-                        <div className="hq-stat-value">{value}</div>
-                        <p className="hq-stat-note">{note}</p>
-                    </Panel>
-                ))}
-            </div>
+            <KpiCardGrid
+                metrics={stats.map(([label, value, description]) => ({
+                    label,
+                    value,
+                    description,
+                }))}
+            />
             <div className="hq-dashboard-middle">
                 <Panel className="hq-banner interactive-card">
                     <div className="hq-banner-signal" aria-hidden="true">

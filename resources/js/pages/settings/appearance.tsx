@@ -9,10 +9,13 @@ export default function Appearance() {
         <div className="settings-appearance">
             <Head title="Appearance" />
             <p className="settings-appearance-description">
-                Choose Light or Dark for your workspace. Changes apply immediately
-                and are saved automatically to your account.
+                Choose Light or Dark for your workspace. Changes apply
+                immediately and are saved automatically to your account.
             </p>
-            <section className="settings-appearance-card" aria-label="Theme preference">
+            <section
+                className="settings-appearance-card"
+                aria-label="Theme preference"
+            >
                 <div className="settings-appearance-heading">
                     <Palette size={22} aria-hidden="true" />
                     <div>
@@ -28,18 +31,32 @@ export default function Appearance() {
                 data-preview-theme={appearance}
             >
                 <h3>Theme preview</h3>
-                <div className="appearance-preview-card">
-                    <span className="appearance-preview-label">SkyBound HQ</span>
+                <div
+                    className="appearance-preview-card"
+                >
+                    <span className="appearance-preview-label">
+                        SkyBound HQ
+                    </span>
                     <h4>Your workspace, in your preferred theme.</h4>
-                    <p>Preview the background, text, cards and accent colors used throughout your account.</p>
-                    <span className="appearance-preview-action" aria-hidden="true">Primary action</span>
+                    <p>
+                        Preview the background, text, cards and accent colors
+                        used throughout your account.
+                    </p>
+                    <span
+                        className="appearance-preview-action"
+                        aria-hidden="true"
+                    >
+                        Primary action
+                    </span>
                 </div>
                 <p className="appearance-preview-caption">
                     <Check size={16} aria-hidden="true" />
                     {appearance === 'light' ? 'Light' : 'Dark'} theme selected
                 </p>
             </section>
-            <p className="settings-appearance-description">Public pages always use Dark theme.</p>
+            <p className="settings-appearance-description">
+                Public pages always use Dark theme.
+            </p>
         </div>
     );
 }

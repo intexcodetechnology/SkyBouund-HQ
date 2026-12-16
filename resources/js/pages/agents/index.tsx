@@ -9,9 +9,7 @@ export default function Agents({
         <>
             <Head title="Agent Management" />
             <Panel>
-                <PageIntro
-                    description="Active people authorised to work in this branch."
-                />
+                <PageIntro description="Active people authorised to work in this branch." />
                 <div className="hq-agent-grid mt-6">
                     {agents.map((agent) => (
                         <article

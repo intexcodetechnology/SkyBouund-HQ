@@ -184,6 +184,7 @@
     font-weight: 800;
     margin: 6px 0;
     color: var(--brand-text);
+    overflow-wrap: anywhere;
 }
 .hq-stat-note {
     font-size: 11px;

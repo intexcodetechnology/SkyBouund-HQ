@@ -1,3 +1,4 @@
+import { KpiCard } from '@/components/kpi-card';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
@@ -152,30 +153,21 @@ export function PlatformShell({
 
 export function MetricCards({ stats }: { stats: Record<string, ReactNode> }) {
     return (
-        <div className="platform-metrics" data-metric-count={Object.keys(stats).length}>
-            {Object.entries(stats).map(([label, value], i) => (
-                <section
+        <div
+            className="platform-metrics"
+            data-metric-count={Object.keys(stats).length}
+        >
+            {Object.entries(stats).map(([label, value]) => (
+                <KpiCard
                     key={label}
-                    className="platform-metric animated-card"
-                    data-platform-reveal
-                >
-                    <div className="platform-metric-top">
-                        <span>{label}</span>
-                        <span
-                            className="platform-metric-symbol"
-                            aria-hidden="true"
-                        >
-                            {String(i + 1).padStart(2, '0')}
-                        </span>
-                    </div>
-                    <strong>{value}</strong>
-                    <div className="platform-metric-rule" />
-                </section>
+                    label={label}
+                    value={value}
+                    description="Recorded platform data"
+                />
             ))}
         </div>
     );
 }
-
 export function FiltersToolbar({
     filters,
     fields = [],

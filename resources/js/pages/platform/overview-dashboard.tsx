@@ -7,9 +7,9 @@ import {
     Users,
 } from 'lucide-react';
 import { money } from '@/components/billing-ui';
+import { KpiCardGrid } from '@/components/kpi-card';
 import {
     EmptyState,
-    MetricCards,
     PlatformShell,
     StatusBadge,
     timestamp,
@@ -72,19 +72,49 @@ export default function Overview({
                 </Link>
             }
         >
-            <MetricCards
-                stats={{
-                    'Total subscribers': metrics.subscribers,
-                    'Active subscriptions': metrics.active_subscriptions,
-                    'Expired subscriptions': metrics.expired_subscriptions,
-                    'Pending payments': metrics.pending_payments,
-                    'Total organizations': metrics.organizations,
-                    'Registered users': metrics.users,
-                    'Verified receipts · MYR': money(metrics.revenue_minor),
-                    'Simulated receipts · MYR': money(
-                        metrics.test_receipts_minor,
-                    ),
-                }}
+            <KpiCardGrid
+                metrics={[
+                    {
+                        label: 'Total subscribers',
+                        value: metrics.subscribers,
+                        description: 'Registered subscriber accounts',
+                    },
+                    {
+                        label: 'Active subscriptions',
+                        value: metrics.active_subscriptions,
+                        description: 'Currently entitled subscriptions',
+                    },
+                    {
+                        label: 'Expired subscriptions',
+                        value: metrics.expired_subscriptions,
+                        description: 'Subscriptions past paid period',
+                    },
+                    {
+                        label: 'Pending payments',
+                        value: metrics.pending_payments,
+                        description: 'Payments awaiting confirmation',
+                    },
+                    {
+                        label: 'Total organizations',
+                        value: metrics.organizations,
+                        description: 'Provisioned organizations',
+                    },
+                    {
+                        label: 'Registered users',
+                        value: metrics.users,
+                        description: 'Accounts registered on platform',
+                    },
+                    {
+                        label: 'Verified receipts · MYR',
+                        value: money(metrics.revenue_minor),
+                        description: 'Verified live payments',
+                    },
+                    {
+                        label: 'Simulated receipts · MYR',
+                        value: money(metrics.test_receipts_minor),
+                        description: 'Test payments · no real funds',
+                    },
+                ]}
             />
             <div className="platform-chart-grid">
                 <section

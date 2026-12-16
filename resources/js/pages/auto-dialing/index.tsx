@@ -192,7 +192,9 @@ export default function AutoDialing({
                 >
                     {selected ? (
                         <>
-                            <div className="hq-caller animated-card">
+                            <div
+                                className="hq-caller animated-card"
+                            >
                                 <span
                                     className="hq-caller-avatar"
                                     aria-hidden="true"

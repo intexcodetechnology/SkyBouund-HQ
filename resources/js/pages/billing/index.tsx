@@ -216,7 +216,9 @@ export default function Billing({
                     </div>
                     {current ? (
                         <>
-                            <div className="subscriber-billing-plan">
+                            <div
+                                className="subscriber-billing-plan"
+                            >
                                 <span className="subscriber-billing-icon">
                                     <Building2 size={22} />
                                 </span>

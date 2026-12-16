@@ -149,7 +149,10 @@ export default function Configuration({
                         text: 'This page loaded live configuration and database records. External service health requires deployment monitoring.',
                     },
                 ].map(({ title, Icon, status, text }) => (
-                    <article className="workspace-settings-card" key={title}>
+                    <article
+                        className="workspace-settings-card"
+                        key={title}
+                    >
                         <span className="workspace-settings-icon">
                             <Icon size={24} />
                         </span>

@@ -70,7 +70,9 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     <h1>Settings</h1>
                 </div>
                 <div className="settings-panel-body">
-                    <div className="settings-user-card animated-card">
+                    <div
+                        className="settings-user-card animated-card"
+                    >
                         <ProfileAvatar user={auth.user} />
                         <div>
                             <strong>{auth.user.name}</strong>
