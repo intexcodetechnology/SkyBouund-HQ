@@ -20,6 +20,8 @@ class SaveCustomerRequest extends FormRequest
             ...CustomerValidation::forData($this->all(), $this->isMethod('patch')),
             // New customers join the list (tab) they were added from; edits keep their list.
             'customer_list_id' => $this->isMethod('patch') ? ['exclude'] : ['nullable', 'uuid', CustomerList::existsRule()],
+            // Auto Dialing: an optional call-back reminder saved with a profile edit.
+            'remind_in_months' => $this->isMethod('patch') ? ['nullable', 'integer', 'in:1,6,12'] : ['exclude'],
         ];
     }
 
