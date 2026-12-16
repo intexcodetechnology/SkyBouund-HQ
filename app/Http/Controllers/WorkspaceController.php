@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspacePreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,7 +50,13 @@ class WorkspaceController extends Controller
     {
         $branch = $request->validate(['branch_id' => ['required', 'uuid']])['branch_id'];
         abort_unless(DB::table('branch_memberships')->where('user_id', $request->user()->id)->where('branch_id', $branch)->where('active', true)->exists(), 403);
+        $org = DB::table('branch_memberships')->where('user_id', $request->user()->id)->where('branch_id', $branch)->value('organisation_id');
+        abort_unless(app(WorkspacePreferences::class)->all($org)['workspace']['branches'][$branch]['active'] ?? true, 403);
         $request->session()->put('active_branch_id', $branch);
+
+        if ($request->input('return_to') === 'workspace-settings') {
+            return redirect('/system-settings/branches');
+        }
 
         return to_route('dashboard');
     }
@@ -77,13 +84,20 @@ class WorkspaceController extends Controller
             app(AuditLog::class)->record($request->user()->id, 'customer.viewed', 'customer', $selected->id);
         }
 
-        return Inertia::render('auto-dialing/index', ['customers' => Customer::select('id', 'display_name', 'phone', 'do_not_call')->orderBy('display_name')->limit(100)->get(), 'selected' => $selected, 'products' => ProductModel::with('category')->where('is_active', true)->limit(100)->get(), 'whatsapp' => WhatsAppTemplate::payloadFor($request->user())]);
-    }
+        return Inertia::render('auto-dialing/index', [
+            // Full profiles, so the console can switch customer without waiting for the server.
+            // Closures are skipped by the background "selected" visit that records each view.
+            'customers' => function () use ($request) {
+                $customers = Customer::with(['installations', 'leads'])->orderBy('display_name')->limit(100)->get();
+                app(AuditLog::class)->record($request->user()->id, 'customer.list_viewed', 'customer', metadata: ['count' => $customers->count()]);
 
-    public function settings(Request $request): Response
-    {
-        abort_unless($request->user()->can('settings.view'), 403);
-
-        return Inertia::render('system-settings/index', ['database' => DB::getDriverName(), 'timezone' => config('app.timezone')]);
+                return $customers;
+            },
+            'selected' => $selected,
+            'products' => fn () => ProductModel::with('category')->where('is_active', true)->limit(100)->get(),
+            'whatsapp' => fn () => WhatsAppTemplate::payloadFor($request->user()),
+            'outcomes' => config('crm.outcomes'),
+            'callingPreferences' => fn () => app(WorkspacePreferences::class)->section(app(TenantContext::class)->current()['organisation_id'], 'calling'),
+        ]);
     }
 }

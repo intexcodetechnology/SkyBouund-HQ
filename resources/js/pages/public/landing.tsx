@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import CheckoutLink from '@/components/checkout-link';
 import {
     ArrowRight,
     Check,
@@ -274,10 +275,10 @@ export default function Landing() {
                                     <a className="btn secondary" href="#access">
                                         Log in
                                     </a>
-                                    <Link className="btn primary" href="/plans">
-                                        Start auto-dialing{' '}
+                                    <CheckoutLink className="btn primary">
+                                        Get Started{' '}
                                         <ArrowRight aria-hidden="true" />
-                                    </Link>
+                                    </CheckoutLink>
                                 </div>
                                 <HeroShowcase dialer={<DialerPreview />} />
                                 <div className="home-industries">
@@ -396,7 +397,10 @@ export default function Landing() {
                                 <div className="home-security">
                                     {securityPoints.map(
                                         ({ Icon, title, copy }) => (
-                                            <article key={title} className="animated-card">
+                                            <article
+                                                key={title}
+                                                className="animated-card"
+                                            >
                                                 <Icon aria-hidden="true" />
                                                 <h3>{title}</h3>
                                                 <p>{copy}</p>
@@ -426,13 +430,10 @@ export default function Landing() {
                                                 and you review every row before
                                                 it is saved.
                                             </p>
-                                            <Link
-                                                className="btn primary"
-                                                href="/plans"
-                                            >
-                                                Choose a plan{' '}
+                                            <CheckoutLink className="btn primary">
+                                                Get Started{' '}
                                                 <ArrowRight aria-hidden="true" />
-                                            </Link>
+                                            </CheckoutLink>
                                         </div>
                                         <StartPicture kind="import" />
                                     </article>
@@ -547,10 +548,10 @@ export default function Landing() {
                                     <a className="btn secondary" href="#access">
                                         Log in
                                     </a>
-                                    <Link className="btn primary" href="/plans">
-                                        Start auto-dialing{' '}
+                                    <CheckoutLink className="btn primary">
+                                        Get Started{' '}
                                         <ArrowRight aria-hidden="true" />
-                                    </Link>
+                                    </CheckoutLink>
                                 </div>
                             </section>
                         </main>

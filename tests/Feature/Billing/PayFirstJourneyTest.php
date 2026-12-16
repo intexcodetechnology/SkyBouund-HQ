@@ -92,6 +92,32 @@ it('keeps the selected billing interval and configured price when entering check
     $this->assertDatabaseCount('users', 0);
 });
 
+it('opens shared Get Started checkout with a backend-selected plan and the intended interval', function () {
+    $this->withSession(['selected_offer' => ['plan_id' => $this->plan->id, 'cycle' => 'yearly']]);
+    $this->from('/features')->post('/checkout/start')->assertRedirect('/checkout');
+    $this->get('/checkout')->assertInertia(fn ($page) => $page->where('cycle', 'monthly')->where('plan.monthly_amount', 12345));
+    $this->from('/plans')->post('/checkout/start', ['cycle' => 'yearly'])->assertRedirect('/checkout');
+    $this->get('/checkout')->assertInertia(fn ($page) => $page->where('cycle', 'yearly')->where('plan.yearly_amount', 120000));
+    $this->get('/checkout/start?cycle=monthly')->assertRedirect('/checkout');
+    expect(session('selected_offer'))->toBe(['plan_id' => $this->plan->id, 'cycle' => 'monthly']);
+    $this->assertDatabaseCount('subscriptions', 0);
+    $this->assertDatabaseCount('users', 0);
+});
+
+it('uses an available default interval and returns clear errors without enabling unconfigured checkout', function () {
+    $this->plan->update(['monthly_amount' => null]);
+    $this->from('/')->post('/checkout/start')->assertRedirect('/checkout');
+    expect(session('selected_offer.cycle'))->toBe('yearly');
+    $this->from('/plans')->post('/checkout/start', ['cycle' => 'monthly'])->assertRedirect('/plans')->assertSessionHasErrors('checkout');
+    $this->plan->update(['active' => false]);
+    $this->from('/features')->post('/checkout/start')->assertRedirect('/features')->assertSessionHasErrors('checkout');
+    $this->plan->update(['active' => true]);
+    config(['billing.dummy_enabled' => false]);
+    $this->from('/')->post('/checkout/start')->assertRedirect('/')->assertSessionHasErrors('checkout');
+    $this->assertDatabaseCount('subscriptions', 0);
+    $this->assertDatabaseCount('users', 0);
+});
+
 it('restores only authorized pending checkout contact details when changing billing interval', function () {
     $order = ($this->start)();
     $this->post('/plans/select', ['plan_id' => $this->plan->id, 'cycle' => 'yearly'])->assertRedirect('/checkout');

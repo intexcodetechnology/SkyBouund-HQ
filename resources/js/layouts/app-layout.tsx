@@ -50,7 +50,10 @@ export default function AppLayout({
     const path = page.url.split('?')[0];
     const accountSettings = /^\/(settings|billing)(\/|$)/.test(path);
     const current = navigation.find(
-        (n) => (path === '/super-admin' ? '/platform' : path) === n.url,
+        (n) =>
+            (path === '/super-admin' ? '/platform' : path) === n.url ||
+            (n.url === '/system-settings' &&
+                path.startsWith('/system-settings/')),
     );
     const user = page.props.auth.user;
     const roleLabel = isPlatform ? 'Super Admin' : 'Subscriber';

@@ -56,7 +56,8 @@ final class PayFirstService
                     'features' => $plan->features, 'limits' => $plan->limits, 'terms' => $plan->terms,
                     'tax_mode' => $c['tax_mode'], 'tax_basis_points' => $c['tax_basis_points'] ?? 0, 'tax_label' => $c['tax_label'] ?? null,
                     'issuer' => array_intersect_key($c, array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id'])),
-                    'payment_instructions' => 'TEST ONLY — no real money is transferred.', 'test_document' => true],
+                    'payment_instructions' => 'TEST ONLY — no real money is transferred.', 'test_document' => true,
+                    'invoice_billing' => app(SubscriberBilling::class)->invoiceBilling($org, [...$details, 'address' => '', 'registration_number' => ''])],
             ]);
             app(BillingAccess::class)->audit($user?->id, 'dummy.checkout_created', $order->id, $org);
 
@@ -109,11 +110,12 @@ final class PayFirstService
             $order->update(['status' => $order->buyer_id ? 'pending_verification' : 'pending_registration']);
             $invoice = Invoice::create(['number' => 'TEST-'.strtoupper(Str::random(20)), 'organisation_id' => $order->organisation_id,
                 'subscription_id' => $order->id, 'payment_id' => $payment->id, 'issued_at' => now(),
-                'document' => ['test_document' => true, 'billing' => $order->billing_details, 'pricing' => $order->snapshot,
+                'document' => ['test_document' => true, 'billing' => $order->snapshot['invoice_billing'] ?? $order->billing_details, 'pricing' => $order->snapshot,
                     'cycle' => $order->cycle, 'period_start' => '', 'period_end' => '', 'payment_reference' => $payment->verified_reference,
                     'payment_method' => $payment->payment_method, 'bank_name' => $payment->bank_name,
                     'paid_at' => $payment->verified_at->toIso8601String(), 'separate_receipt' => true]]);
             app(BillingService::class)->email('receipt:'.$payment->id, $order->billing_details['email'], 'TEST payment confirmation', ['message' => 'TEST DOCUMENT — NOT VALID FOR PAYMENT OR TAX PURPOSES. Simulated payment verified. Your test invoice and separate payment receipt are available from the checkout confirmation.', 'invoice_id' => $invoice->id]);
+            app(SubscriberBilling::class)->queueReceipt($order, $invoice);
             if (! $order->buyer_id) {
                 $this->invite($order);
             } else {

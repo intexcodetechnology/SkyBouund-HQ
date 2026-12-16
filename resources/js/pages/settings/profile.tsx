@@ -62,7 +62,9 @@ export default function Profile({
                     />
                 </div>
                 <h3>Personal Information</h3>
-                <dl className="profile-information-card animated-card">
+                <dl
+                    className="profile-information-card animated-card"
+                >
                     {information.map((field) => (
                         <div key={field.label}>
                             <field.icon size={20} aria-hidden="true" />

@@ -49,7 +49,12 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::get('agents', [WorkspaceController::class, 'agents'])->name('agents.index');
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('reports/customers.csv', [ReportController::class, 'export'])->name('reports.export');
-        Route::get('system-settings', [WorkspaceController::class, 'settings'])->name('system.settings');
+    });
+    Route::middleware(UseTenantWorkspace::class.':configuration')->group(function () {
+        Route::get('system-settings/logo', [\App\Http\Controllers\WorkspaceSettingsController::class, 'logo']);
+        Route::get('system-settings', [\App\Http\Controllers\WorkspaceSettingsController::class, 'index'])->name('system.settings');
+        Route::get('system-settings/{section}', [\App\Http\Controllers\WorkspaceSettingsController::class, 'index']);
+        Route::post('system-settings/{section}', [\App\Http\Controllers\WorkspaceSettingsController::class, 'save'])->middleware('throttle:30,1');
     });
 });
 require __DIR__.'/settings.php';

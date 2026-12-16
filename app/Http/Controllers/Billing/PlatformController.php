@@ -36,8 +36,9 @@ final class PlatformController extends Controller
             ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required'])) : [], 'ready' => $configuration->ready(),
             'plans' => in_array($section, ['Plans', 'Configuration']) ? collect([$configuration->standardPlan()])->filter()->values() : [],
             'systemStatus' => ['dummy_enabled' => $configuration->dummyEnabled(), 'mail_configured' => ! in_array(config('mail.default'), ['log', 'array'], true),
+                'infrastructure' => $section === 'Configuration' ? ['database' => DB::connection('billing')->getDriverName(), 'timezone' => config('app.timezone'), 'storage' => config('filesystems.default'), 'queue' => config('queue.default'), 'mailer' => config('mail.default'), 'session' => config('session.driver')] : [],
                 'email_queue' => $section === 'Configuration' ? DB::connection('billing')->table('billing_email_outbox')->select('status', DB::raw('COUNT(*) as total'))->groupBy('status')->pluck('total', 'status') : [],
-                'single_owner' => true, 'currency' => 'MYR'],
+                'single_owner' => DB::connection('billing')->table('users')->where('platform_role','super_admin')->count() === 1, 'currency' => 'MYR'],
         ]);
     }
 

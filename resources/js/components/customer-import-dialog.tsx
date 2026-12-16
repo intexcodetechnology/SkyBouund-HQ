@@ -413,7 +413,9 @@ export default function CustomerImportDialog({
                             void preview();
                         }}
                     >
-                        <div className="hq-template-card">
+                        <div
+                            className="hq-template-card"
+                        >
                             <FileSpreadsheet size={22} aria-hidden="true" />
                             <div>
                                 <strong>Start from the Excel template</strong>

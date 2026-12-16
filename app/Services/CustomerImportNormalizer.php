@@ -38,6 +38,7 @@ final class CustomerImportNormalizer
             'callback' => ['callagain', 'calllater', 'telefonsemula'],
             'follow_up' => ['followup', 'followups'],
             'interested' => ['berminat'],
+            'change_package' => ['changepackage', 'tukarpakej', 'upgrade'],
             'not_interested' => ['notinterest', 'noninterested', 'tidakberminat', 'takberminat'],
             'closed' => ['close', 'done', 'completed', 'selesai'],
         ],

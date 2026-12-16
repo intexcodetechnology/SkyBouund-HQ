@@ -6,6 +6,7 @@
 @import './themes.css';
 @import './typography.css';
 @import './cards.css';
+@import './kpi-cards.css';
 @import './layout.css';
 
 @source '../views';

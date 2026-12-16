@@ -17,7 +17,8 @@ final class BillingMessage extends Mailable
         $this->withSymfonyMessage(fn ($m) => $m->getHeaders()->addIdHeader('Message-ID', hash('sha256', $this->eventKey).'@'.(parse_url(config('app.url'), PHP_URL_HOST) ?: 'skybound.local')));
         if (! empty($this->details['invoice_id'])) {
             $invoice = Invoice::whereKey($this->details['invoice_id'])->firstOrFail();
-            $this->attachData(app(InvoicePdf::class)->render($invoice), $invoice->number.'.pdf', ['mime' => 'application/pdf']);
+            $type = ($this->details['document_type'] ?? 'invoice') === 'receipt' ? 'receipt' : 'invoice';
+            $this->attachData(app(InvoicePdf::class)->render($invoice, $type), $invoice->number.($type === 'receipt' ? '-receipt' : '').'.pdf', ['mime' => 'application/pdf']);
         }
 
         return $this;

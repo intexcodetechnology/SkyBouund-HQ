@@ -87,7 +87,7 @@ class ProductController extends Controller
                 throw ValidationException::withMessages(['version' => 'This product changed. Reload before saving.']);
             }
             $category = ProductCategory::firstOrCreate(['name' => $data['category']]);
-            $product->fill(collect($data)->only(['name', 'model_code', 'monthly_price', 'description', 'is_active'])->all());
+            $product->fill(collect($data)->only(['name', 'model_code', 'monthly_price', 'description', 'is_active', 'contract_months'])->all());
             $product->category_id = $category->id;
             $product->version = $id ? $product->version + 1 : 1;
             $product->save();

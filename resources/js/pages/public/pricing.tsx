@@ -1,4 +1,4 @@
-import { Head, Link, router, useRemember } from '@inertiajs/react';
+import { Head, Link, useRemember } from '@inertiajs/react';
 import {
     ArrowRight,
     Building2,
@@ -14,10 +14,11 @@ import {
     UsersRound,
     type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
 import PublicNavbar from '@/components/public-navbar';
+import CheckoutLink, {
+    usePlansCheckoutCycle,
+} from '@/components/checkout-link';
 import { money } from '@/components/billing-ui';
-import { Spinner } from '@/components/ui/spinner';
 import type { Plan } from '@/pages/billing/types';
 import '../../../css/pricing.css';
 
@@ -82,25 +83,13 @@ export default function Pricing({
         selectedCycle,
         'plans.billing-cycle',
     );
-    const [selecting, setSelecting] = useState<string | null>(null);
+    usePlansCheckoutCycle(cycle);
     const cycleName = cycle === 'monthly' ? 'Monthly' : 'Yearly';
     const purchasable =
         signupAvailable && plans.some((p) => !!p[`${cycle}_amount`]);
-    const select = (plan: Plan) => {
-        if (selecting || !signupAvailable || !plan[`${cycle}_amount`]) return;
-        setSelecting(plan.id);
-        router.post(
-            '/plans/select',
-            { plan_id: plan.id, cycle },
-            { onFinish: () => setSelecting(null) },
-        );
-    };
     return (
         <>
-            <PublicNavbar
-                onGetStarted={purchasable ? () => select(plans[0]) : undefined}
-                preparingCheckout={selecting !== null}
-            />
+            <PublicNavbar />
             <div className="sky-pricing">
                 <Head title="Subscription Plans" />
                 <a className="skip-link" href="#subscription-main">
@@ -146,7 +135,6 @@ export default function Pricing({
                                             <button
                                                 key={value}
                                                 type="button"
-                                                disabled={selecting !== null}
                                                 aria-pressed={cycle === value}
                                                 onClick={() => setCycle(value)}
                                             >
@@ -204,32 +192,22 @@ export default function Pricing({
                                                         : `${cycleName} billing is not available for this plan`}
                                                 </small>
                                             </div>
-                                            <button
-                                                className={`button ${enabled ? 'cyan' : 'disabled'}`}
-                                                type="button"
-                                                disabled={
-                                                    !enabled ||
-                                                    selecting !== null
-                                                }
-                                                aria-busy={
-                                                    selecting === plan.id
-                                                }
-                                                onClick={() => select(plan)}
-                                            >
-                                                {selecting === plan.id ? (
-                                                    <>
-                                                        <Spinner />
-                                                        Continuing…
-                                                    </>
-                                                ) : enabled ? (
-                                                    <>
-                                                        Subscribe Now
-                                                        <ArrowRight aria-hidden="true" />
-                                                    </>
-                                                ) : (
-                                                    'Not yet available'
-                                                )}
-                                            </button>
+                                            {enabled ? (
+                                                <CheckoutLink
+                                                    cycle={cycle}
+                                                    className="button cyan"
+                                                >
+                                                    Subscribe Now
+                                                    <ArrowRight aria-hidden="true" />
+                                                </CheckoutLink>
+                                            ) : (
+                                                <button
+                                                    className="button disabled"
+                                                    disabled
+                                                >
+                                                    Not yet available
+                                                </button>
+                                            )}
                                             <ul
                                                 className="plan-features"
                                                 aria-label="Included features"

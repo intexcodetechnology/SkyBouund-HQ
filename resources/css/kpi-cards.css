@@ -1,0 +1,63 @@
+/* Dashboard metric cards only. General panels retain their existing designs. */
+:root[data-theme-scope='authenticated'] [data-kpi-card] {
+    --kpi-inset: 20px;
+    position: relative;
+    min-width: 0;
+    padding: var(--kpi-inset);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background-color: var(--card);
+    background-image: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--primary) 6%, var(--card)),
+        var(--card) 120px
+    );
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, var(--text-primary) 7%, transparent),
+        var(--panel-shadow);
+    transition:
+        transform 250ms ease,
+        border-color 250ms ease,
+        background-color 250ms ease,
+        box-shadow 250ms ease;
+}
+:root[data-theme-scope='authenticated'] [data-kpi-card]::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: var(--kpi-inset);
+    width: 28px;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: var(--primary);
+    pointer-events: none;
+    transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+    :root[data-theme-scope='authenticated'] [data-kpi-card]:hover {
+        transform: translateY(-2px);
+        border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
+        background-color: var(--card-highlight, var(--card));
+        box-shadow:
+            inset 0 1px 0
+                color-mix(in srgb, var(--text-primary) 7%, transparent),
+            var(--panel-shadow),
+            0 5px 18px color-mix(in srgb, var(--primary) 9%, transparent);
+    }
+    :root[data-theme-scope='authenticated'] [data-kpi-card]:hover::before {
+        width: calc(100% - var(--kpi-inset) * 2);
+    }
+}
+@media (max-width: 640px) {
+    :root[data-theme-scope='authenticated'] [data-kpi-card] {
+        --kpi-inset: 16px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    :root[data-theme-scope='authenticated'] [data-kpi-card],
+    :root[data-theme-scope='authenticated'] [data-kpi-card]::before {
+        transition: none !important;
+        animation: none !important;
+        transform: none !important;
+    }
+}

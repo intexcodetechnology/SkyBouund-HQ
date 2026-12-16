@@ -6,6 +6,7 @@ use App\Models\Billing\Registration;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\SubscriptionAccess;
 use App\Services\Tenancy\TenantTransaction;
+use App\Services\WorkspacePreferences;
 use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -36,8 +37,23 @@ final class UseTenantWorkspace
             ->where('m.user_id', $actor->id)->where('m.active', true)
             ->select('m.branch_id', 'm.organisation_id', 'b.name as branch_name', 'o.name as organisation_name', 'o.workspace_status')
             ->orderBy('b.name')->get();
+        $preferences = app(WorkspacePreferences::class);
+        $authorizedMemberships = $memberships;
+        $orgSettings = [];
+        $memberships = $memberships->filter(function ($membership) use ($preferences, &$orgSettings) {
+            $orgSettings[$membership->organisation_id] ??= $preferences->all($membership->organisation_id);
+            $membership->branch_name = $orgSettings[$membership->organisation_id]['workspace']['branches'][$membership->branch_id]['name'] ?? $membership->branch_name;
+
+            return $orgSettings[$membership->organisation_id]['workspace']['branches'][$membership->branch_id]['active'] ?? true;
+        })->values();
         $selected = $request->session()->get('active_branch_id');
         $membership = $selected ? $memberships->firstWhere('branch_id', $selected) : $memberships->first();
+        // Only an authorized branch that was subsequently deactivated may fall back.
+        // A foreign or revoked selector must retain the existing access denial.
+        if (! $membership && $selected && $authorizedMemberships->contains('branch_id', $selected)) {
+            $request->session()->forget('active_branch_id');
+            $membership = $memberships->first();
+        }
         if (! $membership) {
             if ($navigationOnly) {
                 return $next($request);
@@ -54,7 +70,7 @@ final class UseTenantWorkspace
             return $next($request);
         }
 
-        return app(TenantTransaction::class)->run($actor, $membership->branch_id, function () use ($request, $next, $actor, $membership, $memberships, $navigationOnly, $navigationSubscription) {
+        return app(TenantTransaction::class)->run($actor, $membership->branch_id, function () use ($request, $next, $actor, $membership, $memberships, $navigationOnly, $navigationSubscription, $preferences) {
             $registrar = app(PermissionRegistrar::class);
             $registrar->setPermissionsTeamId($membership->organisation_id);
             $actor->unsetRelation('roles')->unsetRelation('permissions');
@@ -67,6 +83,7 @@ final class UseTenantWorkspace
                 $request->attributes->set('workspace', [
                     'organisation' => $membership->organisation_name, 'branch' => $membership->branch_name,
                     'branch_id' => $membership->branch_id, 'branches' => $memberships,
+                    'regional' => $preferences->section($membership->organisation_id, 'regional'),
                     'roles' => $actor->getRoleNames()->map(fn ($role) => match ($role) {
                         'System Admin', 'HQ Admin' => 'organization_admin', 'Branch Manager' => 'branch_admin', 'Agent' => 'agent', default => $role
                     })->unique()->values(), 'permissions' => $actor->getAllPermissions()->pluck('name')->filter(function ($permission) use ($request) {
@@ -91,6 +108,6 @@ final class UseTenantWorkspace
                 $registrar->setPermissionsTeamId(null);
                 $actor->unsetRelation('roles')->unsetRelation('permissions');
             }
-        });
+        }, lockMembership: $context !== 'configuration');
     }
 }

@@ -45,7 +45,7 @@ beforeEach(function () {
     $this->payload = ['display_name' => 'Example Customer', 'phone' => '+60123456789', 'ic' => '900101101234', 'lifecycle_status' => 'pending', 'action_status' => 'follow_up', 'do_not_call' => false, 'existing_product' => 'Existing Model', 'installed_on' => '2025-01-01', 'expires_on' => '2027-01-01', 'contract_months' => 24, 'remark' => 'Follow up next week.'];
     // An earlier upload's list: duplicate checks only look inside the chosen list.
     $this->list = (string) Str::uuid();
-    DB::table('customer_lists')->insert(['id' => $this->list, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Earlier upload', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('customer_lists')->insert(['id' => $this->list, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Earlier upload', 'created_at' => now()->subDay(), 'updated_at' => now()->subDay()]);
     $this->foreign = (string) Str::uuid();
     $this->sibling = (string) Str::uuid();
     foreach ([[$this->otherOrg, $this->otherBranch, $this->foreign], [$this->org, $this->siblingBranch, $this->sibling]] as [$org, $branch, $id]) {
@@ -378,6 +378,19 @@ it('checks duplicates inside a chosen existing list and rejects lists from other
     expect(DB::table('customer_lists')->where('branch_id', $this->branch)->count())->toBe(1);
 });
 
+it('serializes imports on customer lists without locking branch metadata', function () {
+    $queries = [];
+    DB::listen(function ($query) use (&$queries) { $queries[] = strtolower($query->sql); });
+    $file = fn () => UploadedFile::fake()->createWithContent('restricted-runtime.csv', "Customer Name,Phone Number\nTest List Import,+60125550000\n");
+    $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
+    $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
+    expect(collect($queries)->contains(fn ($sql) => str_contains($sql, '`customer_lists`') && str_contains($sql, 'for update')))->toBeTrue();
+    expect(collect($queries)->contains(fn ($sql) => str_contains($sql, '`branches`') && str_contains($sql, 'for update')))->toBeFalse();
+    $duplicate = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('summary.duplicate', 1);
+    $this->postJson('/customers/import/'.$duplicate->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.skipped', 1);
+    expect(DB::table('customers')->where('customer_list_id', $this->list)->count())->toBe(1);
+});
+
 it('denies foreign and sibling branch IDs for reads, updates and archives', function () {
     foreach ([$this->foreign, $this->sibling] as $id) {
         $this->get('/auto-dialing?customer='.$id)->assertNotFound();
@@ -563,4 +576,32 @@ it('revokes workspace access when branch membership is disabled', function () {
     $this->get('/customers')->assertForbidden();
     $this->post('/customers', $this->payload)->assertForbidden();
     $this->get('/reports/customers.csv')->assertForbidden();
+});
+
+it('sends full branch profiles to the auto dialing queue without exposing the IC', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->has('customers', 1)
+        ->where('customers.0.display_name', 'Example Customer')
+        ->where('customers.0.masked_ic', '••••••••1234')
+        ->where('customers.0.installations.0.legacy_product_name', 'Existing Model')
+        ->where('customers.0.leads.0.remark', 'Follow up next week.')
+        ->missing('customers.0.ic')->missing('customers.0.ic_last_four'));
+});
+
+it('saves the auto dialing profile edit with a call-back reminder task', function () {
+    $this->post('/customers', $this->payload)->assertSessionHasNoErrors();
+    $id = DB::table('customers')->where('display_name', 'Example Customer')->value('id');
+    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('outcomes.change_package', 'Change Package'));
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'action_status' => 'change_package', 'remark' => 'Waiting for bonus.', 'remind_in_months' => 6, 'version' => 1])
+        ->assertSessionHasNoErrors()->assertRedirect();
+    $lead = DB::table('leads')->where('customer_id', $id)->first();
+    expect($lead->action_status)->toBe('change_package')->and($lead->remark)->toBe('Waiting for bonus.');
+    $task = DB::table('tasks')->where('lead_id', $lead->id)->first();
+    expect($task->title)->toBe('Call back Example Customer')
+        ->and($task->assigned_user_id)->toBe($this->actor->id)
+        ->and((string) $task->due_on)->toStartWith(now()->addMonthsNoOverflow(6)->toDateString());
+    // No reminder means no task; an unsupported period is rejected.
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'version' => 2])->assertSessionHasNoErrors();
+    $this->patch('/customers/'.$id, [...$this->payload, 'ic' => '', 'remind_in_months' => 3, 'version' => 3])->assertSessionHasErrors('remind_in_months');
+    expect(DB::table('tasks')->where('lead_id', $lead->id)->count())->toBe(1);
 });
