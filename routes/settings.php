@@ -1,8 +1,9 @@
 <?php
 
 use App\Http\Controllers\Settings\AppearanceController;
+use App\Http\Controllers\Settings\AvatarController;
+use App\Http\Controllers\Settings\EmailController;
 use App\Http\Controllers\Settings\ProfileController;
-use App\Http\Controllers\Settings\ProfilePhotoController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -13,9 +14,14 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->middleware(UseTenantWorkspace::class.':navigation')->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('settings/profile/photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1')->name('profile.photo.store');
-    Route::delete('settings/profile/photo', [ProfilePhotoController::class, 'destroy'])->middleware('throttle:10,1')->name('profile.photo.destroy');
-    Route::get('settings/profile/photo/{user}', [ProfilePhotoController::class, 'show'])->whereNumber('user')->name('profile.photo.show');
+
+    Route::get('settings/profile/avatar', [AvatarController::class, 'show'])->name('profile.avatar.show');
+    Route::post('settings/profile/avatar', [AvatarController::class, 'update'])->middleware('throttle:20,1')->name('profile.avatar.update');
+    Route::delete('settings/profile/avatar', [AvatarController::class, 'destroy'])->name('profile.avatar.destroy');
+
+    Route::put('settings/email', [EmailController::class, 'update'])->middleware('throttle:6,1')->name('profile.email.update');
+    Route::delete('settings/email', [EmailController::class, 'destroy'])->name('profile.email.destroy');
+    Route::get('settings/email/confirm/{id}/{hash}', [EmailController::class, 'confirm'])->middleware(['signed', 'throttle:6,1'])->name('profile.email.confirm');
     Route::patch('settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
 });
 

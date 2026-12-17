@@ -110,6 +110,12 @@
     display: grid;
     place-items: center;
     font-weight: 700;
+    overflow: hidden;
+}
+.hq-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 .hq-profile strong {
     display: block;

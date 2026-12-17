@@ -2,10 +2,10 @@ import { Link, usePage } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import AppSidebar from '@/components/app-sidebar';
-import ProfileAvatar from '@/components/profile-avatar';
 import { platformNavigation, subscriberNavigation } from '@/lib/app-navigation';
 import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
 import { AppNavigationContext } from '@/hooks/use-app-navigation';
+import { AvatarContent } from '@/components/profile-avatar';
 import { Button } from '@/components/ui/button';
 import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
@@ -117,10 +117,9 @@ export default function AppLayout({
                                 aria-label="Account settings"
                                 title={user.name + ' · Account Settings'}
                             >
-                                <ProfileAvatar
-                                    user={user}
-                                    className="hq-avatar"
-                                />
+                                <span className="hq-avatar" aria-hidden="true">
+                                    <AvatarContent user={user} />
+                                </span>
                                 <span className="hq-topbar-profile-copy">
                                     <strong>{user.name}</strong>
                                     <small>{roleLabel}</small>

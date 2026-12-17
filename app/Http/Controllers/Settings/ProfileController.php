@@ -7,10 +7,13 @@ use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
+use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,6 +28,9 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'avatarPresets' => collect(User::AVATAR_PRESETS)
+                ->map(fn (string $label, string $key) => ['key' => $key, 'label' => $label, 'url' => "/avatars/{$key}.svg"])->values(),
         ]);
     }
 
@@ -33,13 +39,7 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
-        $request->user()->save();
+        $request->user()->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
@@ -60,6 +60,9 @@ class ProfileController extends Controller
         Auth::logout();
 
         $user->delete();
+        if ($user->avatar_path) {
+            Storage::disk('local')->delete($user->avatar_path);
+        }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

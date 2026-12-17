@@ -27,14 +27,28 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
+ * @property string|null $job_title
+ * @property string|null $department
+ * @property string|null $phone
+ * @property string|null $location
+ * @property string|null $avatar_path
+ * @property string|null $avatar_preset
+ * @property string|null $pending_email
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'profile_photo_path'])]
+#[Fillable(['name', 'email', 'password', 'job_title', 'department', 'phone', 'location'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'avatar_path', 'profile_photo_path'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    /** Ready-made avatars in public/avatars, as file name => label. */
+    public const AVATAR_PRESETS = [
+        'person-1' => 'Short dark hair', 'person-2' => 'Long dark hair', 'person-3' => 'Gold hijab', 'person-4' => 'Beard',
+        'person-5' => 'Bun', 'person-6' => 'Glasses', 'person-7' => 'Songkok', 'person-8' => 'Teal hijab',
+        'plane' => 'Plane', 'headset' => 'Headset', 'mountain' => 'Mountain', 'star' => 'Star',
+    ];
+
     protected $appends = ['account_role', 'avatar'];
 
     protected $attributes = ['account_status' => 'active', 'platform_admin' => false, 'platform_role' => null];
@@ -52,11 +66,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return Attribute::get(fn () => $this->isSuperAdmin() ? 'super_admin' : 'subscriber');
     }
 
+    /** @return Attribute<string|null, never> */
     protected function avatar(): Attribute
     {
-        return Attribute::get(fn () => $this->profile_photo_path
-            ? route('profile.photo.show', ['user' => $this->id, 'v' => substr(hash('sha256', $this->profile_photo_path), 0, 16)], false)
-            : null);
+        return Attribute::get(function () {
+            if ($path = $this->attributes['avatar_path'] ?? null) {
+                // The version changes with each upload so browsers drop the cached photo.
+                return '/settings/profile/avatar?v='.substr(md5($path), 0, 8);
+            }
+            $preset = $this->attributes['avatar_preset'] ?? null;
+
+            return isset(self::AVATAR_PRESETS[$preset]) ? "/avatars/{$preset}.svg" : null;
+        });
     }
 
     public function sendEmailVerificationNotification(): void
