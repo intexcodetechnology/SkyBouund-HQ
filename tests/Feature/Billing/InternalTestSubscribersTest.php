@@ -47,7 +47,7 @@ it('routes unsubscribed users to billing and denies every paid module', function
     $password = Str::random(32);
     $this->pending->forceFill(['password' => $password])->save();
     $this->post('/login', ['email' => $this->pending->email, 'password' => $password, 'portal' => 'subscriber'])->assertRedirect('/billing');
-    foreach (['dashboard', 'customers', 'tasks', 'agents', 'reports', 'auto-dialing'] as $page) {
+    foreach (['dashboard', 'customers', 'tasks', 'catalogue-template', 'agents', 'reports', 'auto-dialing'] as $page) {
         $this->get('/'.$page)->assertRedirect('/billing');
     }
     $this->get('/billing')->assertOk();

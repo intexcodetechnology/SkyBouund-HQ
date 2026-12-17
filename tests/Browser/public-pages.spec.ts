@@ -12,7 +12,7 @@ test('Features is a responsive full-width dedicated page and legacy pricing sect
         for (const title of [
             'Smart Calling / Auto Dialing',
             'Customer Database & CRM',
-            'Task Management',
+            'Catalogue & Template',
             'Agent Management',
             'Reports & Analytics',
             'Headquarters & Branch Management',

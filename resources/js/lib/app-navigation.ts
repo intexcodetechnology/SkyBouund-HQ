@@ -25,8 +25,8 @@ export const subscriberNavigation = [
         permission: 'customers.view',
     },
     {
-        title: 'Task Management',
-        url: '/tasks',
+        title: 'Catalogue & Template',
+        url: '/catalogue-template',
         icon: ListChecks,
         permission: 'tasks.view',
     },

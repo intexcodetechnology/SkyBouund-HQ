@@ -37,7 +37,7 @@ test('light content keeps dark navigation across modules and ignores device appe
     });
     for (const url of [
         '/customers',
-        '/tasks',
+        '/catalogue-template',
         '/agents',
         '/reports',
         '/system-settings',

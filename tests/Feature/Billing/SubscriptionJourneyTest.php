@@ -146,8 +146,10 @@ it('enforces tenant ownership, separate platform authority, cancellation timing,
     $order->refresh();
     $snapshot = $order->snapshot;
     $snapshot['features']['reports'] = false;
+    $snapshot['features']['tasks'] = false;
     $order->update(['snapshot' => $snapshot]);
     $this->get('/reports')->assertForbidden();
+    $this->get('/catalogue-template')->assertForbidden();
     $order->update(['period_end' => now()->subSecond()]);
     $this->get('/customers')->assertRedirect('/billing');
     $this->artisan('billing:process')->assertSuccessful();

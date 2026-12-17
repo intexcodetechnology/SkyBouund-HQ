@@ -16,7 +16,7 @@ const portalMenus = {
     subscriber: [
         'Dashboard',
         'Auto Dialing',
-        'Task Management',
+        'Catalogue & Template',
         'Customer Database',
         'Agent Management',
         'Reports & Analytics',
@@ -259,9 +259,9 @@ test('mobile drawer preserves labels and footer controls, traps keyboard focus a
         .getByRole('button', { name: 'Open navigation', exact: true })
         .click();
     await sidebar
-        .getByRole('link', { name: 'Task Management', exact: true })
+        .getByRole('link', { name: 'Catalogue & Template', exact: true })
         .click();
-    await page.waitForURL('**/tasks');
+    await page.waitForURL('**/catalogue-template');
     await expect(
         page.getByRole('dialog', { name: 'Workspace navigation' }),
     ).toHaveCount(0);

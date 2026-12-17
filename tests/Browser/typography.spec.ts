@@ -24,7 +24,7 @@ async function signIn(page: Page, admin: boolean) {
 const subscriberPaths = [
     '/dashboard',
     '/auto-dialing',
-    '/tasks',
+    '/catalogue-template',
     '/customers',
     '/agents',
     '/reports',

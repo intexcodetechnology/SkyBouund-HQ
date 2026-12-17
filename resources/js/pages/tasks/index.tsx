@@ -27,7 +27,7 @@ export default function Tasks({
     const { workspace } = useWorkspace();
     return (
         <>
-            <Head title="Task Management" />
+            <Head title="Catalogue & Template" />
             <div
                 className={
                     can('products.manage', workspace) ? 'hq-two-col' : 'grid'

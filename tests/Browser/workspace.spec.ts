@@ -81,7 +81,7 @@ test('administrator completes TOTP and manages customers, products, tasks and re
     ).toBeVisible();
 
     await page
-        .getByRole('link', { name: 'Task Management', exact: true })
+        .getByRole('link', { name: 'Catalogue & Template', exact: true })
         .click();
     await expect(
         page.getByText('WhatsApp Follow-up Template', { exact: true }),

@@ -144,7 +144,7 @@ test('form and table panels, nested parents and modal contents do not lift', asy
 }) => {
     await subscriber(page);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const path of ['/customers', '/tasks', '/reports']) {
+    for (const path of ['/customers', '/catalogue-template', '/reports']) {
         await page.goto(path);
         const panel = page.locator('.hq-panel').first();
         await panel.hover();

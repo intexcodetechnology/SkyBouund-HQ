@@ -477,7 +477,8 @@ it('rejects task assignment across branches and permits a valid follow up', func
 });
 
 it('lets managers set the branch WhatsApp template and approved editors', function () {
-    $this->get('/tasks')->assertOk()->assertInertia(fn ($page) => $page
+    $this->get('/tasks')->assertRedirect('/catalogue-template');
+    $this->get('/catalogue-template')->assertOk()->assertInertia(fn ($page) => $page
         ->where('whatsapp.version', null)->where('whatsapp.can_manage', true)->has('categories'));
     $agent = User::factory()->create();
     $outsider = User::factory()->create();

@@ -38,7 +38,9 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::patch('customers/{customer}/outcome', [CustomerController::class, 'outcome'])->whereUuid('customer')->middleware('throttle:60,1')->name('customers.outcome');
         Route::patch('customers/{customer}', [CustomerController::class, 'update'])->whereUuid('customer')->name('customers.update');
         Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->whereUuid('customer')->name('customers.destroy');
-        Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
+        Route::get('catalogue-template', [TaskController::class, 'index'])->name('tasks.index');
+        // Former address of the Catalogue & Template page; keeps old links working.
+        Route::get('tasks', fn () => redirect('/catalogue-template'));
         Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');
         Route::put('tasks/whatsapp-template', [WhatsAppTemplateController::class, 'update'])->middleware('throttle:30,1')->name('tasks.whatsapp-template');
         Route::patch('tasks/{task}', [TaskController::class, 'update'])->whereUuid('task')->name('tasks.update');

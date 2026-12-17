@@ -343,7 +343,7 @@ function SettingsView({
                                         No automatic jobs or messages are
                                         scheduled from this page.
                                     </p>
-                                    <Link href="/tasks">
+                                    <Link href="/catalogue-template">
                                         Manage tasks and callbacks manually{' '}
                                         <ArrowRight size={15} />
                                     </Link>

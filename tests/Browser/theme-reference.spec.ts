@@ -74,7 +74,7 @@ test('active test subscriber has isolated paid-feature access in both themes wit
             '/dashboard',
             '/customers',
             '/products',
-            '/tasks',
+            '/catalogue-template',
             '/agents',
             '/reports',
             '/system-settings',
@@ -172,7 +172,7 @@ test('unsubscribed fixture signs in to billing and is restricted from paid pages
     for (const path of [
         '/dashboard',
         '/customers',
-        '/tasks',
+        '/catalogue-template',
         '/auto-dialing',
     ]) {
         await page.goto(path);

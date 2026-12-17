@@ -48,7 +48,7 @@ const capabilities = [
     },
     {
         Icon: ListChecks,
-        title: 'Task Management',
+        title: 'Catalogue & Template',
         art: 'tasks',
         description:
             'Never miss a callback. Turn every "call me later" into an assigned follow-up with a due date.',
