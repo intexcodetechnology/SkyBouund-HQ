@@ -5,7 +5,7 @@ import {
     Building2,
     ChevronDown,
 } from 'lucide-react';
-import ProfileAvatar from '@/components/profile-avatar';
+import ProfilePhotoEditor from '@/components/profile-photo-editor';
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -56,15 +56,10 @@ export default function Profile({
 
             <div className="profile-overview">
                 <div className="profile-avatar-area">
-                    <ProfileAvatar
-                        user={auth.user}
-                        className="settings-avatar-large"
-                    />
+                    <ProfilePhotoEditor user={auth.user} />
                 </div>
                 <h3>Personal Information</h3>
-                <dl
-                    className="profile-information-card animated-card"
-                >
+                <dl className="profile-information-card animated-card">
                     {information.map((field) => (
                         <div key={field.label}>
                             <field.icon size={20} aria-hidden="true" />

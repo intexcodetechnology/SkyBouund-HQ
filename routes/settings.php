@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\ProfilePhotoController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -12,6 +13,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->middleware(UseTenantWorkspace::class.':navigation')->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('settings/profile/photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1')->name('profile.photo.store');
+    Route::delete('settings/profile/photo', [ProfilePhotoController::class, 'destroy'])->middleware('throttle:10,1')->name('profile.photo.destroy');
+    Route::get('settings/profile/photo/{user}', [ProfilePhotoController::class, 'show'])->whereNumber('user')->name('profile.photo.show');
     Route::patch('settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
 });
 

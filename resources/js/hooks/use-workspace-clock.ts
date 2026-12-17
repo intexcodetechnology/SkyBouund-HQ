@@ -47,3 +47,15 @@ export function useWorkspaceClock() {
             workspaceDate(value, workspace?.regional, true),
     };
 }
+
+export function malaysianLastLogin(value: string | null | undefined): string {
+    return workspaceDate(
+        value,
+        {
+            timezone: 'Asia/Kuala_Lumpur',
+            date_format: 'DD/MM/YYYY',
+            time_format: '12',
+        },
+        true,
+    ).replace(/\b(am|pm)\b/gi, (period) => period.toUpperCase());
+}

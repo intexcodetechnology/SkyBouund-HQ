@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import ProfileAvatar from '@/components/profile-avatar';
-import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
+import { malaysianLastLogin } from '@/hooks/use-workspace-clock';
 import { Button } from '@/components/ui/button';
 import { useAppNavigation } from '@/hooks/use-app-navigation';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -39,9 +39,8 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         { title: 'Appearance', href: '/settings/appearance', icon: Palette },
     ];
     const active = items.find((item) => isCurrentOrParentUrl(item.href));
-    const { dateTime } = useWorkspaceClock();
     const lastLoginText = auth.user.last_login_at
-        ? dateTime(auth.user.last_login_at)
+        ? malaysianLastLogin(auth.user.last_login_at)
         : null;
     return (
         <div className="settings-shell">
@@ -70,9 +69,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     <h1>Settings</h1>
                 </div>
                 <div className="settings-panel-body">
-                    <div
-                        className="settings-user-card animated-card"
-                    >
+                    <div className="settings-user-card animated-card">
                         <ProfileAvatar user={auth.user} />
                         <div>
                             <strong>{auth.user.name}</strong>
@@ -103,7 +100,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         {lastLoginText ? (
                             <time
                                 dateTime={auth.user.last_login_at ?? undefined}
-                                title="Workspace local time"
+                                title="Malaysia time (UTC+8)"
                             >
                                 {lastLoginText}
                             </time>

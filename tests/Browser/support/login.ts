@@ -13,7 +13,7 @@ export async function login(page: Page, credentialsFile?: string) {
     await page.locator('#email').fill(credentials.email);
     await page.locator('#password').fill(credentials.password);
     await page
-        .getByRole('button', { name: 'Sign in to Workspace', exact: true })
+        .getByRole('button', { name: 'Sign In', exact: true })
         .click();
     if (credentials.portal === 'platform') {
         await page.waitForURL(/\/(platform|super-admin)$|confirm-password/);

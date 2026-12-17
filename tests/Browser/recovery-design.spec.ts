@@ -57,7 +57,7 @@ test('unverified users see the same navigation-free verification layout and exis
     await page.goto('/login');
     await page.locator('#email').fill(account.email);
     await page.locator('#password').fill(account.password);
-    await page.getByRole('button', { name: 'Sign in to Workspace', exact: true }).click();
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
     await page.waitForURL('**/email/verify');
     await expect(page.locator('.public-navbar, .public-footer, .hq-sidebar, [role="radiogroup"]')).toHaveCount(0);
     await expect(page.locator('.recovery-card')).toBeVisible();

@@ -1,0 +1,183 @@
+/* Scoped to Subscription Details: payment, receipt and recovery cards remain unchanged. */
+.checkout-details-screen {
+    padding: 16px 20px;
+}
+.checkout-details-screen .subscription-card {
+    position: relative;
+    width: 100%;
+    max-width: 740px;
+    padding: 24px 30px;
+    border-radius: 24px;
+    border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
+    background:
+        radial-gradient(
+            ellipse at 105% -20%,
+            color-mix(in srgb, var(--primary) 14%, transparent),
+            transparent 55%
+        ),
+        linear-gradient(150deg, var(--surface), var(--background));
+    box-shadow: 0 12px 40px #0003;
+}
+.checkout-details-screen .subscription-logo {
+    width: 220px;
+    max-width: 100%;
+    margin-bottom: 14px;
+}
+.checkout-details-screen .subscription-test-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    font-size: 10px;
+    line-height: 1.4;
+    letter-spacing: 0.025em;
+    margin: 0 0 12px;
+}
+.checkout-details-screen .subscription-test-label svg {
+    flex-shrink: 0;
+}
+.checkout-details-screen h1 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 25px;
+    line-height: 1.25;
+    margin: 0 0 8px;
+}
+.checkout-details-screen h1 svg {
+    color: var(--primary);
+    flex-shrink: 0;
+}
+.checkout-details-screen .checkout-plan-description {
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    margin: 0 0 16px;
+    overflow-wrap: anywhere;
+}
+.checkout-details-screen .subscription-details-form {
+    gap: 12px;
+}
+.checkout-details-screen .subscription-details-form label {
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.checkout-input-wrap {
+    position: relative;
+    display: block;
+}
+.checkout-input-wrap > svg {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    color: var(--primary);
+    pointer-events: none;
+}
+.checkout-details-screen .checkout-input-wrap input {
+    height: 46px;
+    padding: 10px 14px 10px 43px;
+    font-size: 14px;
+    font-weight: 400;
+    background: color-mix(in srgb, var(--background) 65%, transparent);
+    border-color: var(--border-strong);
+}
+.checkout-input-wrap input::placeholder {
+    color: var(--text-secondary);
+}
+.checkout-input-wrap input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.checkout-details-screen .checkout-legal-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    padding: 10px 12px;
+}
+.checkout-legal-notice > svg {
+    color: var(--primary);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.checkout-details-screen .checkout-legal-notice p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+.checkout-details-screen .subscription-button {
+    width: 100%;
+    min-height: 46px;
+    gap: 10px;
+    font-size: 14px;
+    border-color: var(--primary);
+    transition: background 200ms;
+}
+.checkout-details-screen .subscription-button:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+.checkout-footer-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    padding-top: 2px;
+}
+.checkout-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+.checkout-footer-links a + a {
+    border-left: 1px solid var(--border);
+    padding-left: 18px;
+}
+.checkout-footer-links svg {
+    flex-shrink: 0;
+}
+@media (max-height: 800px) and (min-width: 701px) {
+    .checkout-details-screen .subscription-card {
+        padding: 20px 28px;
+    }
+    .checkout-details-screen .subscription-details-form {
+        gap: 10px;
+    }
+}
+@media (max-width: 600px) {
+    .checkout-details-screen {
+        padding: 20px 12px;
+    }
+    .checkout-details-screen .subscription-card {
+        padding: 22px 18px;
+        border-radius: 20px;
+    }
+    .checkout-details-screen h1 {
+        font-size: 23px;
+    }
+    .checkout-details-screen .subscription-test-label {
+        font-size: 9px;
+    }
+    .checkout-footer-links {
+        flex-direction: column;
+        gap: 12px;
+    }
+    .checkout-footer-links a + a {
+        padding-left: 0;
+        border-left: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .checkout-details-screen .subscription-button {
+        transition: none;
+    }
+}

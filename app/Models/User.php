@@ -32,10 +32,10 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'profile_photo_path'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
-    protected $appends = ['account_role'];
+    protected $appends = ['account_role', 'avatar'];
 
     protected $attributes = ['account_status' => 'active', 'platform_admin' => false, 'platform_role' => null];
 
@@ -50,6 +50,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function accountRole(): Attribute
     {
         return Attribute::get(fn () => $this->isSuperAdmin() ? 'super_admin' : 'subscriber');
+    }
+
+    protected function avatar(): Attribute
+    {
+        return Attribute::get(fn () => $this->profile_photo_path
+            ? route('profile.photo.show', ['user' => $this->id, 'v' => substr(hash('sha256', $this->profile_photo_path), 0, 16)], false)
+            : null);
     }
 
     public function sendEmailVerificationNotification(): void

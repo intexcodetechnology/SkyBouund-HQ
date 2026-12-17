@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import AppSidebar from '@/components/app-sidebar';
+import ProfileAvatar from '@/components/profile-avatar';
 import { platformNavigation, subscriberNavigation } from '@/lib/app-navigation';
 import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
 import { AppNavigationContext } from '@/hooks/use-app-navigation';
@@ -57,14 +58,6 @@ export default function AppLayout({
     );
     const user = page.props.auth.user;
     const roleLabel = isPlatform ? 'Super Admin' : 'Subscriber';
-    const initials = user.name
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part) => part[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase();
     return (
         <div className="hq-shell">
             {open && mobile && (
@@ -124,9 +117,10 @@ export default function AppLayout({
                                 aria-label="Account settings"
                                 title={user.name + ' · Account Settings'}
                             >
-                                <span className="hq-avatar" aria-hidden="true">
-                                    {initials}
-                                </span>
+                                <ProfileAvatar
+                                    user={user}
+                                    className="hq-avatar"
+                                />
                                 <span className="hq-topbar-profile-copy">
                                     <strong>{user.name}</strong>
                                     <small>{roleLabel}</small>

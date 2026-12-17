@@ -15,7 +15,7 @@ async function login(page: Page, admin: boolean) {
     await page.locator('#password').fill(c.password);
     await page
         .getByRole('button', {
-            name: admin ? /Sign in/ : 'Sign in to Workspace',
+            name: admin ? /Sign in/ : 'Sign In',
             exact: !admin,
         })
         .click();

@@ -1,66 +1,48 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
-import { useState } from 'react';
-import { Spinner } from '@/components/ui/spinner';
-import PortalLoginLayout from '@/layouts/portal-login-layout';
-import { store } from '@/routes/login';
+import { Form, Head, Link } from "@inertiajs/react";
+import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
+import PortalLoginLayout from "@/layouts/portal-login-layout";
+import { store } from "@/routes/login";
+import CheckoutLink from "@/components/checkout-link";
 
 type Props = {
     status?: string;
     canResetPassword: boolean;
-    portal?: 'super_admin' | 'subscriber';
+    portal?: "super_admin" | "subscriber";
 };
-export default function Login({
-    status,
-    canResetPassword,
-    portal = 'subscriber',
-}: Props) {
-    const admin = portal === 'super_admin';
+export default function Login({ status, canResetPassword, portal = "subscriber" }: Props) {
+    const admin = portal === "super_admin";
     const [showPassword, setShowPassword] = useState(false);
     return (
         <>
-            <Head title={admin ? 'Super Admin Login' : 'Subscriber Login'} />
+            <Head title={admin ? "Super Admin Login" : "Subscriber Login"} />
             <PortalLoginLayout admin={admin}>
                 <div className="authcard">
                     <div className="pill">
-                        <Sparkles size={13} aria-hidden="true" />
-                        <span>
-                            {admin ? 'SUPER ADMIN PORTAL' : 'SUBSCRIBER PORTAL'}
-                        </span>
+                        <span>{admin ? "SUPER ADMIN LOGIN" : "SUBSCRIBER LOGIN"}</span>
                     </div>
                     <h2 id="login-title" tabIndex={-1}>
-                        {admin
-                            ? 'Sign in to Super Admin'
-                            : 'Sign in to your account'}
+                        {admin ? "Welcome back, Administrator" : "Sign in to your account"}
                     </h2>
                     <p className="muted">
                         {admin
-                            ? 'Sign in using your authorized platform administrator credentials.'
-                            : 'Enter your registered email and password to continue to SkyBound HQ.'}
+                            ? "Sign in using your authorized platform administrator credentials."
+                            : "Access your customers, tasks and business workspace anytime, anywhere with SkyBound HQ."}
                     </p>
-                    <Form
-                        {...store.form()}
-                        resetOnSuccess={['password']}
-                        className="fields"
-                    >
+                    <Form {...store.form()} resetOnSuccess={["password"]} className="fields">
                         {({ processing, errors }) => (
                             <>
-                                <input
-                                    type="hidden"
-                                    name="portal"
-                                    value={portal}
-                                />
+                                <input type="hidden" name="portal" value={portal} />
                                 {status && (
-                                    <div
-                                        className="feedback info"
-                                        role="status"
-                                    >
+                                    <div className="feedback info" role="status">
                                         {status}
                                     </div>
                                 )}
                                 <div className="field">
                                     <label htmlFor="email">Email address</label>
                                     <div className="inputwrap">
+                                        <Mail className="field-icon" aria-hidden="true" />
                                         <input
                                             id="email"
                                             name="email"
@@ -68,26 +50,18 @@ export default function Login({
                                             inputMode="email"
                                             autoComplete="username"
                                             placeholder={
-                                                admin
-                                                    ? 'admin@yourcompany.com'
-                                                    : 'you@company.com'
+                                                admin ? "admin@yourcompany.com" : "you@company.com"
                                             }
                                             required
                                             maxLength={254}
                                             aria-invalid={!!errors.email}
                                             aria-describedby={
-                                                errors.email
-                                                    ? 'email-error'
-                                                    : undefined
+                                                errors.email ? "email-error" : undefined
                                             }
                                         />
                                     </div>
                                     {errors.email && (
-                                        <p
-                                            id="email-error"
-                                            className="field-error"
-                                            role="alert"
-                                        >
+                                        <p id="email-error" className="field-error" role="alert">
                                             {errors.email}
                                         </p>
                                     )}
@@ -95,46 +69,37 @@ export default function Login({
                                 <div className="field">
                                     <label htmlFor="password">Password</label>
                                     <div className="inputwrap password">
+                                        <LockKeyhole className="field-icon" aria-hidden="true" />
                                         <input
                                             id="password"
                                             name="password"
-                                            type={
-                                                showPassword
-                                                    ? 'text'
-                                                    : 'password'
-                                            }
+                                            type={showPassword ? "text" : "password"}
                                             autoComplete="current-password"
                                             placeholder="Enter your password"
                                             required
                                             aria-invalid={!!errors.password}
                                             aria-describedby={
-                                                errors.password
-                                                    ? 'password-error'
-                                                    : undefined
+                                                errors.password ? "password-error" : undefined
                                             }
                                         />
                                         <button
                                             className="showpass"
                                             type="button"
-                                            onClick={() =>
-                                                setShowPassword(!showPassword)
-                                            }
+                                            onClick={() => setShowPassword(!showPassword)}
                                             aria-label={
-                                                showPassword
-                                                    ? 'Hide password'
-                                                    : 'Show password'
+                                                showPassword ? "Hide password" : "Show password"
                                             }
                                             aria-pressed={showPassword}
                                         >
-                                            {showPassword ? 'Hide' : 'Show'}
+                                            {showPassword ? (
+                                                <EyeOff size={20} aria-hidden="true" />
+                                            ) : (
+                                                <Eye size={20} aria-hidden="true" />
+                                            )}
                                         </button>
                                     </div>
                                     {errors.password && (
-                                        <p
-                                            id="password-error"
-                                            className="field-error"
-                                            role="alert"
-                                        >
+                                        <p id="password-error" className="field-error" role="alert">
                                             {errors.password}
                                         </p>
                                     )}
@@ -151,7 +116,7 @@ export default function Login({
                                                 name="remember"
                                                 type="checkbox"
                                                 value="1"
-                                            />{' '}
+                                            />{" "}
                                             Remember me
                                         </label>
                                     )}
@@ -160,8 +125,8 @@ export default function Login({
                                             className="textlink"
                                             href={
                                                 admin
-                                                    ? '/forgot-password?portal=super_admin'
-                                                    : '/forgot-password?portal=subscriber'
+                                                    ? "/forgot-password?portal=super_admin"
+                                                    : "/forgot-password?portal=subscriber"
                                             }
                                         >
                                             Forgot password?
@@ -180,15 +145,7 @@ export default function Login({
                                             <Spinner /> Signing in…
                                         </>
                                     ) : (
-                                        <>
-                                            {admin
-                                                ? 'Sign in to Admin Portal'
-                                                : 'Sign in to Workspace'}
-                                            <ArrowRight
-                                                size={17}
-                                                aria-hidden="true"
-                                            />
-                                        </>
+                                        <>Sign In</>
                                     )}
                                 </button>
                             </>
@@ -200,21 +157,16 @@ export default function Login({
                             <div>
                                 <strong>Restricted access</strong>
                                 <span>
-                                    Super Admin accounts must be provisioned by
-                                    authorized platform operators. Access is
-                                    limited to authorized administrators.
+                                    Super Admin accounts must be provisioned by authorized platform
+                                    operators. Access is limited to authorized administrators.
                                 </span>
                             </div>
                         </div>
                     ) : (
                         <>
-                            <div className="separator">NEW TO SKYBOUND HQ?</div>
                             <div className="signup">
-                                No subscription yet?{' '}
-                                <Link href="/plans">
-                                    Explore Subscription Plans →
-                                </Link>
-                                <Link href="/subscription/resume">
+                                Don't have an account? <CheckoutLink>Get Started</CheckoutLink>
+                                <Link className="resume-registration" href="/subscription/resume">
                                     Already paid? Resume registration
                                 </Link>
                             </div>
