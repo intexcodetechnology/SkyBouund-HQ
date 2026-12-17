@@ -5,6 +5,7 @@ import AppSidebar from '@/components/app-sidebar';
 import { platformNavigation, subscriberNavigation } from '@/lib/app-navigation';
 import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
 import { AppNavigationContext } from '@/hooks/use-app-navigation';
+import { AvatarContent } from '@/components/profile-avatar';
 import { Button } from '@/components/ui/button';
 import { useWorkspace, can } from '@/components/workspace';
 import type { BreadcrumbItem, User } from '@/types';
@@ -57,14 +58,6 @@ export default function AppLayout({
     );
     const user = page.props.auth.user;
     const roleLabel = isPlatform ? 'Super Admin' : 'Subscriber';
-    const initials = user.name
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((part) => part[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase();
     return (
         <div className="hq-shell">
             {open && mobile && (
@@ -125,7 +118,7 @@ export default function AppLayout({
                                 title={user.name + ' · Account Settings'}
                             >
                                 <span className="hq-avatar" aria-hidden="true">
-                                    {initials}
+                                    <AvatarContent user={user} />
                                 </span>
                                 <span className="hq-topbar-profile-copy">
                                     <strong>{user.name}</strong>

@@ -3,7 +3,12 @@ export type User = {
     id: number;
     name: string;
     email: string;
-    avatar?: string;
+    avatar?: string | null;
+    job_title?: string | null;
+    department?: string | null;
+    phone?: string | null;
+    location?: string | null;
+    pending_email?: string | null;
     email_verified_at: string | null;
     last_login_at?: string | null;
     two_factor_enabled?: boolean;

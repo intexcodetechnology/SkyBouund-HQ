@@ -24,84 +24,36 @@ class ProfileUpdateTest extends TestCase
     public function test_profile_information_can_be_updated()
     {
         $user = User::factory()->create();
+        $details = ['name' => 'Test User', 'job_title' => 'Sales Manager', 'department' => 'Sales', 'phone' => '+60 12-345 6789', 'location' => 'Kuala Lumpur'];
 
-        $response = $this
-            ->actingAs($user)
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
-                'email' => 'test@example.com',
-            ]);
-
-        $response
+        $this->actingAs($user)->patch(route('profile.update'), $details)
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('profile.edit'));
+        $this->assertSame($details, $user->refresh()->only(array_keys($details)));
+
+        $this->patch(route('profile.update'), ['name' => 'Test User', 'job_title' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($user->refresh()->job_title);
+        $this->assertSame('Sales', $user->department);
+    }
+
+    public function test_profile_update_cannot_change_the_email_or_role()
+    {
+        $user = User::factory()->create();
+        $email = $user->email;
+
+        $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Test User', 'email' => 'other@example.com', 'platform_role' => 'super_admin', 'phone' => null]);
 
         $user->refresh();
-
-        $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->assertSame($email, $user->email);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertFalse($user->isSuperAdmin());
     }
 
-    public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()
+    public function test_invalid_phone_is_rejected()
     {
-        $user = User::factory()->create();
-
-        $this
-            ->actingAs($user)
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
-                'email' => 'Test@Example.com',
-            ])
-            ->assertSessionHasNoErrors();
-
-        $this->assertSame('test@example.com', $user->refresh()->email);
-
-        $this->post(route('logout'));
-
-        $this->post(route('login.store'), [
-            'email' => 'Test@Example.com',
-            'password' => 'password',
-        ]);
-
-        $this->assertAuthenticatedAs($user);
-    }
-
-    public function test_email_must_be_unique_regardless_of_case()
-    {
-        User::factory()->create(['email' => 'taken@example.com']);
-
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
-                'email' => 'Taken@Example.com',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('email')
-            ->assertRedirect(route('profile.edit'));
-    }
-
-    public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged()
-    {
-        $user = User::factory()->create();
-
-        $response = $this
-            ->actingAs($user)
-            ->patch(route('profile.update'), [
-                'name' => 'Test User',
-                'email' => $user->email,
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
-
-        $this->assertNotNull($user->refresh()->email_verified_at);
+        $this->actingAs(User::factory()->create())
+            ->patch(route('profile.update'), ['name' => 'Test User', 'phone' => 'call me'])
+            ->assertSessionHasErrors('phone');
     }
 
     public function test_user_can_delete_their_account()
