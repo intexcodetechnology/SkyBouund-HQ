@@ -373,14 +373,19 @@ export default function AutoDialing({
                                                 </small>
                                             </span>
                                         </button>
-                                        <span
-                                            className="hq-dial-status"
-                                            data-state={state ?? 'dnc'}
-                                        >
-                                            {state
-                                                ? CALL_LABEL[state]
-                                                : 'Do not call'}
-                                        </span>
+                                        {/* Not called yet needs no badge; the name keeps the room. */}
+                                        {state === 'idle' ? (
+                                            <span aria-hidden="true" />
+                                        ) : (
+                                            <span
+                                                className="hq-dial-status"
+                                                data-state={state ?? 'dnc'}
+                                            >
+                                                {state
+                                                    ? CALL_LABEL[state]
+                                                    : 'Do not call'}
+                                            </span>
+                                        )}
                                         <button
                                             type="button"
                                             className="hq-dial-call"

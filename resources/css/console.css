@@ -987,13 +987,23 @@
     color: var(--muted-foreground);
 }
 .hq-dial-status {
-    padding: 3px 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     white-space: nowrap;
-    color: var(--card);
-    background: var(--foreground);
+    color: var(--muted-foreground);
+    background: var(--muted);
+}
+.hq-dial-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
 }
 .hq-dial-status[data-state='calling'] {
     color: var(--primary-foreground);
