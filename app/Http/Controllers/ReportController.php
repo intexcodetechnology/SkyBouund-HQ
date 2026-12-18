@@ -8,7 +8,6 @@ use App\Services\WorkReport;
 use App\Services\WorkspacePreferences;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,40 +22,28 @@ class ReportController extends Controller
 
         return $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'agent' => ['nullable', 'integer', Rule::exists('branch_memberships', 'user_id')->where(fn ($q) => $q->where(app(TenantContext::class)->current()))],
             'organisation_id' => ['prohibited'], 'branch_id' => ['prohibited'],
         ]);
     }
 
-    /** Agents do not hold agents.view: they only ever see their own work. */
-    private function managesTeam(Request $request): bool
-    {
-        return $request->user()->can('agents.view');
-    }
-
-    /** @param array<string, mixed> $filters */
+    /**
+     * Everyone, managers included, sees only their own work. Any agent value in the address is ignored.
+     *
+     * @param  array<string, mixed>  $filters
+     */
     private function work(Request $request, array $filters): WorkReport
     {
-        $agent = isset($filters['agent']) ? (int) $filters['agent'] : null;
-        if (! $this->managesTeam($request)) {
-            abort_if($agent !== null && $agent !== $request->user()->id, 403);
-            $agent = $request->user()->id;
-        }
-
-        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $agent);
+        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $request->user()->id);
     }
 
     public function index(Request $request): Response
     {
         $filters = $this->filters($request);
         $report = $this->work($request, $filters);
-        $manages = $this->managesTeam($request);
         $performance = $report->performance();
 
         return Inertia::render('reports/index', [
-            'filters' => [...$report->period(), 'agent' => $manages ? (string) ($filters['agent'] ?? '') : ''],
-            'managesTeam' => $manages,
-            'agents' => $manages ? $report->agents() : [],
+            'filters' => $report->period(),
             'outcomes' => config('crm.outcomes'),
             'performance' => $performance,
             'totals' => $report->totals($performance),
@@ -71,8 +58,8 @@ class ReportController extends Controller
         abort_if($rows->count() > self::MAX_ROWS, 422, 'Narrow the filters to export at most 10,000 work records.');
         $this->recordExport($request, 'work_csv', $report, $rows->count());
 
-        return $this->csv($this->filename('work', $report, 'csv'), ['Date', 'Agent', 'Customer', 'Activity', 'Previous status', 'New status'], $rows
-            ->map(fn (array $row) => [$row['local'], $row['agent'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all());
+        return $this->csv($this->filename('work', $report, 'csv'), ['Date', 'Customer', 'Activity', 'Previous status', 'New status'], $rows
+            ->map(fn (array $row) => [$row['local'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all());
     }
 
     public function performanceCsv(Request $request): HttpResponse

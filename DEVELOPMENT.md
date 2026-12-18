@@ -1,9 +1,9 @@
 # Update — 18 December 2026: Reports & Analytics work report
 
-The Reports page (`/reports`) shows each agent's work, built by `App\Services\WorkReport` from `audit_events`. The page, `/reports/work.csv`, `/reports/performance.csv` and `/reports/work.pdf` share that service, so their figures always match.
+The Reports page (`/reports`) is personal: every account, managers and admins included, sees only its own work, built by `App\Services\WorkReport` from `audit_events`. The page, `/reports/work.csv`, `/reports/performance.csv` and `/reports/work.pdf` share that service, so their figures always match.
 
-- **Access:** `reports.view` opens the page and work downloads. Users with `agents.view` (managers) see the branch; everyone else is limited on the server to their own work. Migration 2026_12_18_000001 gives `reports.view` to existing agent roles; run it with the migration account, since the runtime account cannot change roles. The old customer CSV (`/reports/customers.csv`) and the Customers Added section were removed: the page is only about agents' work.
-- **Counting:** each customer counts once per agent, under the last result that agent set in the period. Dates are calendar days in the workspace time zone and default to the current month.
+- **Access:** `reports.view` opens the page and work downloads. The server always limits the report to the logged-in user and ignores any `agent` value in the address; there is no staff view. Migration 2026_12_18_000001 gives `reports.view` to existing agent roles; run it with the migration account, since the runtime account cannot change roles. The old customer CSV (`/reports/customers.csv`) and the Customers Added section were removed: the page is only about the user's own work.
+- **Counting:** each customer counts once, under the last result the user set in the period. Dates are calendar days in the workspace time zone and default to the current month.
 - **Audit metadata:** `CustomerService::save()` now records status `from`/`to` when it changes, and `source` (`form` or `import`). Imports are excluded. Earlier imports are recognised by the completion record written within 60 seconds by the same user. Earlier form edits have no status to show.
 - **Not reported:** call counts (telephony is not connected) and completed tasks (no screen completes them).
 - **Limits:** CSV 10,000 rows; the PDF lists the latest 500 records. Downloads are audited as `report.exported`.

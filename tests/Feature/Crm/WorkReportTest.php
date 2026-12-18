@@ -51,16 +51,18 @@ beforeEach(function () {
     $this->row = fn (array $props, User $user) => collect($props['performance'])->firstWhere('id', $user->id);
 });
 
-it('counts each customer once per agent under the last result that agent set', function () {
+it('counts each customer once under the last result the user set', function () {
     $customer = ($this->add)();
     ($this->outcome)($this->agent, $customer, 'interested');
     ($this->outcome)($this->agent, $customer, 'closed');
-    $props = ($this->report)($this->manager);
+    $props = ($this->report)($this->agent);
+    expect($props['performance'])->toHaveCount(1);
     $agent = ($this->row)($props, $this->agent);
     expect($agent['customers'])->toBe(1)->and($agent['results']['closed'])->toBe(1)->and($agent['results']['interested'])->toBe(0);
-    expect(($this->row)($props, $this->manager)['results']['new'])->toBe(1);
-    expect($props['totals']['customers'])->toBe(2)->and($props['records']['total'])->toBe(3);
-    expect($props['records']['data'][0])->toMatchArray(['agent' => 'Agent One', 'customer' => 'Example Customer', 'from' => 'Interested', 'to' => 'Closed']);
+    expect($props['totals']['customers'])->toBe(1)->and($props['records']['total'])->toBe(2);
+    expect($props['records']['data'][0])->toMatchArray(['customer' => 'Example Customer', 'from' => 'Interested', 'to' => 'Closed']);
+    $manager = ($this->report)($this->manager);
+    expect(($this->row)($manager, $this->manager)['results']['new'])->toBe(1)->and($manager['records']['total'])->toBe(1);
 });
 
 it('records the status chosen in the full customer form, only when it changes', function () {
@@ -68,7 +70,7 @@ it('records the status chosen in the full customer form, only when it changes', 
     $this->actingAs($this->agent)->patch('/customers/'.$customer, [...$this->payload, 'ic' => '', 'action_status' => 'follow_up', 'remind_in_months' => 1, 'version' => 1])->assertSessionHasNoErrors();
     $this->travel(1)->minutes();
     $this->patch('/customers/'.$customer, [...$this->payload, 'ic' => '', 'action_status' => 'follow_up', 'version' => 2])->assertSessionHasNoErrors();
-    $props = ($this->report)($this->manager, '?agent='.$this->agent->id);
+    $props = ($this->report)($this->agent);
     expect($props['performance'])->toHaveCount(1);
     expect($props['performance'][0])->toMatchArray(['customers' => 1, 'open' => 1, 'overdue' => 0]);
     expect($props['performance'][0]['results']['follow_up'])->toBe(1);
@@ -91,18 +93,20 @@ it('uses Malaysian calendar days and defaults to the current month', function ()
     expect(array_column($november['records']['data'], 'customer'))->toBe(['November Customer']);
 });
 
-it('limits agents to their own work on the page and in every download', function () {
+it('shows every account only its own work, managers included', function () {
     ($this->add)('Manager Only');
     $own = ($this->add)('Agent Customer');
     ($this->outcome)($this->agent, $own, 'interested');
-    $props = ($this->report)($this->agent);
-    expect($props['managesTeam'])->toBeFalse()->and($props['agents'])->toBe([])->and($props)->not->toHaveKey('customers');
-    expect(array_column($props['performance'], 'id'))->toBe([$this->agent->id])->and($props['records']['total'])->toBe(1);
-    expect($this->get('/reports/work.csv')->assertOk()->getContent())->toContain('Agent Customer')->not->toContain('Manager Only')->not->toContain('60123456789');
-    expect($this->get('/reports/performance.csv')->assertOk()->getContent())->toContain('Agent One')->not->toContain('Manager');
-    $this->get('/reports/work.pdf')->assertOk();
-    foreach (['', '/work.csv', '/performance.csv', '/work.pdf'] as $path) {
-        $this->get('/reports'.$path.'?agent='.$this->manager->id)->assertForbidden();
+    foreach ([[$this->agent, 'Agent Customer', 'Manager Only', 'Agent One', 'Manager'], [$this->manager, 'Manager Only', 'Interested', 'Manager', 'Agent One']] as [$user, $mine, $hidden, $name, $other]) {
+        foreach (['', '?agent='.($user->is($this->agent) ? $this->manager->id : $this->agent->id)] as $query) {
+            $props = ($this->report)($user, $query);
+            expect($props)->not->toHaveKeys(['managesTeam', 'agents', 'customers']);
+            expect(array_column($props['performance'], 'id'))->toBe([$user->id]);
+            expect(array_column($props['records']['data'], 'customer'))->toContain($mine);
+        }
+        expect($this->get('/reports/work.csv?agent='.$this->manager->id)->assertOk()->getContent())->toContain($mine)->not->toContain($hidden)->not->toContain('60123456789');
+        expect($this->get('/reports/performance.csv')->assertOk()->getContent())->toContain($name)->not->toContain($other);
+        $this->get('/reports/work.pdf')->assertOk();
     }
 });
 
@@ -115,8 +119,7 @@ it('never reports other branches or organisations', function () {
     }
     $props = ($this->report)($this->manager);
     expect($props['records']['total'])->toBe(0)->and($props['totals']['customers'])->toBe(0);
-    expect(array_column($props['agents'], 'name'))->not->toContain('Sibling Agent');
-    $this->get('/reports?agent='.$outsider->id)->assertSessionHasErrors('agent');
+    expect(($this->report)($this->manager, '?agent='.$outsider->id)['records']['total'])->toBe(0);
     expect($this->get('/reports/work.csv')->getContent())->not->toContain('Hidden Customer');
 });
 
@@ -133,7 +136,7 @@ it('does not count imports as agent work and keeps records of deleted customers'
     expect(($this->report)($this->manager)['records']['total'])->toBe(0);
     ($this->outcome)($this->agent, $imported->id, 'interested');
     $this->actingAs($this->manager)->delete('/customers/'.$imported->id, ['version' => 2])->assertSessionHasNoErrors();
-    $props = ($this->report)($this->manager);
+    $props = ($this->report)($this->agent);
     expect($props['records']['data'][0])->toMatchArray(['customer' => 'Deleted customer', 'deleted' => true, 'to' => 'Interested']);
 });
 

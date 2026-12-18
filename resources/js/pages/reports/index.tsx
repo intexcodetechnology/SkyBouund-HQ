@@ -1,14 +1,18 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { ChartColumn, FileSpreadsheet, FileText } from 'lucide-react';
+import {
+    CalendarDays,
+    ChartColumn,
+    FileSpreadsheet,
+    FileText,
+    SlidersHorizontal,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { KpiCardGrid } from '@/components/kpi-card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Empty,
     Pagination,
     Panel,
-    useWorkspace,
     type Paginated,
 } from '@/components/workspace';
 import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
@@ -23,14 +27,13 @@ type AgentRow = Counts & { id: number; name: string; active: boolean };
 type WorkRecord = {
     id: string;
     at: string;
-    agent: string;
     customer: string;
     deleted: boolean;
     activity: string;
     from: string | null;
     to: string | null;
 };
-type Filters = { from: string; to: string; agent: string };
+type Filters = { from: string; to: string };
 
 function query(filters: Filters) {
     return new URLSearchParams(
@@ -40,27 +43,21 @@ function query(filters: Filters) {
 
 export default function Reports({
     filters,
-    managesTeam,
-    agents,
     outcomes,
     performance,
     totals,
     records,
 }: {
     filters: Filters;
-    managesTeam: boolean;
-    agents: { id: number; name: string; active: number }[];
     outcomes: Record<string, string>;
     performance: AgentRow[];
     totals: Counts;
     records: Paginated<WorkRecord>;
 }) {
-    const { workspace } = useWorkspace();
     const { errors } = usePage().props;
     const clock = useWorkspaceClock();
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
-    const [agent, setAgent] = useState(filters.agent);
     const [busy, setBusy] = useState(false);
 
     function show(next: Filters) {
@@ -81,7 +78,7 @@ export default function Reports({
         if (!complete(nextFrom) || !complete(nextTo)) return;
         if (nextFrom && nextTo && nextTo < nextFrom) return;
         timer.current = window.setTimeout(
-            () => show({ ...filters, from: nextFrom, to: nextTo, agent }),
+            () => show({ from: nextFrom, to: nextTo }),
             600,
         );
     }
@@ -94,40 +91,24 @@ export default function Reports({
         <>
             <Head title="Reports & Analytics" />
             <Panel>
-                <div className="hq-report-head">
-                    <h2>Reports &amp; Analytics</h2>
-                    <p>
-                        {managesTeam
-                            ? `Filter by agent and dates, then download work records or performance for ${workspace?.branch ?? 'this branch'}.`
-                            : 'Your own work. Only you and your managers can see it.'}
-                    </p>
-                </div>
-                <div className="hq-report-filters" aria-busy={busy}>
-                    {managesTeam && (
-                        <div>
-                            <label htmlFor="agent">Report for</label>
-                            <select
-                                id="agent"
-                                value={agent}
-                                onChange={(e) => {
-                                    setAgent(e.target.value);
-                                    show({ ...filters, agent: e.target.value });
-                                }}
-                            >
-                                <option value="">All agents</option>
-                                {agents.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                        {a.name}
-                                        {a.active ? '' : ' (inactive)'}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
-                    <div>
-                        <label htmlFor="from">From</label>
-                        <Input
-                            id="from"
+                <p className="hq-report-intro">
+                    Track your performance and work records. Pick the dates,
+                    then download your report.
+                </p>
+                <div
+                    className="hq-catalog-toolbar hq-report-filters"
+                    role="search"
+                    aria-label="Filter report"
+                    aria-busy={busy}
+                >
+                    <span className="hq-toolbar-label">
+                        <SlidersHorizontal size={14} aria-hidden="true" />
+                        Filter
+                    </span>
+                    <label className="hq-date-filter">
+                        <CalendarDays size={14} aria-hidden="true" />
+                        <span>From</span>
+                        <input
                             type="date"
                             value={from}
                             max={to || undefined}
@@ -136,11 +117,11 @@ export default function Reports({
                                 change(e.target.value, to);
                             }}
                         />
-                    </div>
-                    <div>
-                        <label htmlFor="to">To</label>
-                        <Input
-                            id="to"
+                    </label>
+                    <label className="hq-date-filter">
+                        <CalendarDays size={14} aria-hidden="true" />
+                        <span>To</span>
+                        <input
                             type="date"
                             min={from || undefined}
                             value={to}
@@ -149,21 +130,19 @@ export default function Reports({
                                 change(from, e.target.value);
                             }}
                         />
-                    </div>
+                    </label>
                     {busy && <span className="hq-muted">Updating…</span>}
                 </div>
-                {(errors.agent || errors.from || errors.to) && (
+                {(errors.from || errors.to) && (
                     <p className="hq-error mt-2" role="alert">
-                        {errors.agent || errors.from || errors.to}
+                        {errors.from || errors.to}
                     </p>
                 )}
                 <div className="hq-report-cards">
                     <article className="hq-report-card is-csv">
                         <FileSpreadsheet aria-hidden="true" />
                         <h3>Work Records CSV</h3>
-                        <p>
-                            Export customers, agents, activity, status and date.
-                        </p>
+                        <p>Export your customers, activity, status and date.</p>
                         <Button asChild className="hq-report-button">
                             <a href={`/reports/work.csv?${work}`}>
                                 Download CSV
@@ -173,7 +152,7 @@ export default function Reports({
                     <article className="hq-report-card is-performance">
                         <ChartColumn aria-hidden="true" />
                         <h3>Performance Summary</h3>
-                        <p>Results per agent for the selected period.</p>
+                        <p>Your results for the selected period.</p>
                         <Button asChild className="hq-report-button">
                             <a href={`/reports/performance.csv?${work}`}>
                                 Export Performance
@@ -184,8 +163,8 @@ export default function Reports({
                         <FileText aria-hidden="true" />
                         <h3>PDF Report</h3>
                         <p>
-                            Printable report for {period}: agent performance and
-                            work records.
+                            Printable report for {period}: your results and work
+                            records.
                         </p>
                         <Button asChild className="hq-report-button">
                             <a href={`/reports/work.pdf?${work}`}>
@@ -223,18 +202,17 @@ export default function Reports({
                 ]}
             />
 
-            <Panel title={managesTeam ? 'Agent Performance' : 'My Performance'}>
+            <Panel title="My Results">
                 <div
                     className="hq-table-wrap"
                     role="region"
-                    aria-label="Agent performance"
+                    aria-label="My results"
                     tabIndex={0}
                 >
                     <table className="hq-table hq-report-table">
                         <thead>
                             <tr>
-                                <th scope="col">Agent</th>
-                                <th scope="col">Customers</th>
+                                <th scope="col">Customers worked on</th>
                                 {Object.entries(outcomes).map(
                                     ([key, label]) => (
                                         <th key={key} scope="col">
@@ -249,16 +227,6 @@ export default function Reports({
                         <tbody>
                             {performance.map((row) => (
                                 <tr key={row.id}>
-                                    <td>
-                                        <span className="hq-name">
-                                            {row.name}
-                                        </span>
-                                        {!row.active && (
-                                            <span className="hq-muted">
-                                                Inactive
-                                            </span>
-                                        )}
-                                    </td>
                                     <td>{row.customers}</td>
                                     {Object.keys(outcomes).map((key) => (
                                         <td key={key}>
@@ -281,10 +249,10 @@ export default function Reports({
                     </table>
                 </div>
                 <p className="hq-subtitle">
-                    Each customer counts once per agent, under the last result
-                    that agent set in the period. Follow-ups are as of today.
-                    Spreadsheet imports are not counted. Call counts will be
-                    available once the phone system is connected.
+                    Each customer counts once, under the last result you set in
+                    the period. Follow-ups are as of today. Spreadsheet imports
+                    are not counted. Call counts will be available once the
+                    phone system is connected.
                 </p>
             </Panel>
 
@@ -301,9 +269,6 @@ export default function Reports({
                                 <thead>
                                     <tr>
                                         <th scope="col">Date</th>
-                                        {managesTeam && (
-                                            <th scope="col">Agent</th>
-                                        )}
                                         <th scope="col">Customer</th>
                                         <th scope="col">Activity</th>
                                         <th scope="col">Status change</th>
@@ -315,9 +280,6 @@ export default function Reports({
                                             <td className="whitespace-nowrap">
                                                 {clock.dateTime(row.at)}
                                             </td>
-                                            {managesTeam && (
-                                                <td>{row.agent}</td>
-                                            )}
                                             <td
                                                 className={
                                                     row.deleted

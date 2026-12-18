@@ -15,7 +15,7 @@ The running Laravel application preserves the original black-and-gold prototype 
 - Catalogue & Template tools (`/catalogue-template`): Add Product (quick catalog entry, saved to the product catalog) and a per-branch WhatsApp follow-up template with manager-approved editors, saved in MySQL and reused by Auto Dialing.
 - Organisation-wide product categories/models, monthly prices, edits and deactivation.
 - Branch member directory.
-- Reports & Analytics: agent work report (by agent and date) with performance table, work records, CSV and PDF downloads. Managers see their branch; agents see only their own work. Exports are audited and protected against spreadsheet formulas.
+- Reports & Analytics: personal work report (by date) with results, work records, CSV and PDF downloads. Every account, managers included, sees only its own work. Exports are audited and protected against spreadsheet formulas.
 - Three-column profile/catalog workspace and actual configuration display, with pending integrations clearly identified.
 
 Agent invitations/profile editing, telephony/media, WhatsApp sending/delivery tracking, automatic reminders, historical notes/assignments, stored exports, retention, monitoring and deployment remain pending. See DEVELOPMENT.md.

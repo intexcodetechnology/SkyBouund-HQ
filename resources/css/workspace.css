@@ -1132,38 +1132,42 @@ button.hq-chip:not(:disabled):hover {
 }
 
 /* Reports & Analytics */
-.hq-report-head h2 {
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-}
-.hq-report-head p {
-    margin-top: 10px;
+.hq-report-intro {
     font-size: 14px;
     color: var(--muted-foreground);
 }
+/* Uses the Customer Database filter bar (.hq-catalog-toolbar); dates look like its search box. */
 .hq-report-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 22px;
-    margin-top: 22px;
+    margin-top: 18px;
 }
-.hq-report-filters > div {
+.hq-date-filter {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    height: var(--control-height);
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-size: 12px;
 }
-.hq-report-filters label {
-    font-size: 14px;
-    white-space: nowrap;
+.hq-date-filter:focus-within {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
 }
-.hq-report-filters select,
-.hq-report-filters input {
-    height: 44px;
-    min-width: 170px;
-    border-radius: 10px;
-    font-size: 14px;
+.hq-date-filter span {
+    font-weight: 600;
+    color: var(--foreground);
+}
+.hq-shell .hq-date-filter input {
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 12px;
+    outline: none;
 }
 .hq-report-cards {
     display: grid;
@@ -1241,15 +1245,12 @@ button.hq-chip:not(:disabled):hover {
     }
 }
 @media (max-width: 560px) {
-    .hq-report-filters > div {
-        width: 100%;
-        display: grid;
-        grid-template-columns: 82px minmax(0, 1fr);
+    .hq-date-filter {
+        flex: 1 1 100%;
     }
-    .hq-report-filters select,
-    .hq-report-filters input {
+    .hq-shell .hq-date-filter input {
+        flex: 1;
         min-width: 0;
-        width: 100%;
     }
 }
 .hq-table.hq-report-table th {
