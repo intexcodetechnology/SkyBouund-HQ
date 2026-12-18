@@ -95,7 +95,9 @@ test('administrator completes TOTP and manages customers, products, tasks and re
         .click();
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download CSV' }).click();
-    expect((await download).suggestedFilename()).toBe('skybound-customers.csv');
+    expect((await download).suggestedFilename()).toMatch(
+        /^skybound-work-.+\.csv$/,
+    );
     await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
     await expect(
         page.getByRole('heading', { name: 'Dashboard', exact: true }),

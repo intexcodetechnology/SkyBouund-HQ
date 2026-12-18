@@ -123,7 +123,7 @@ test('subscriber metric, report, agent and subscription cards have role-specific
             .locator('.hq-panel')
             .filter({
                 has: page.getByRole('heading', {
-                    name: 'Customer CSV',
+                    name: 'Work Records',
                     exact: true,
                 }),
             })

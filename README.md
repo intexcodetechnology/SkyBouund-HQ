@@ -11,13 +11,14 @@ The running Laravel application preserves the original black-and-gold prototype 
 - MySQL dashboard counts and status summary.
 - Customer create/search/edit/delete, encrypted/masked optional Malaysian IC, primary installation, do-not-call flag and latest lead outcome/remark. Delete is permanent after confirmation and removes the customer's leads, installations and tasks.
 - Customer Excel/CSV import with preview, column mapping, per-row select/remove, duplicate update choice, results summary and error report download (PDF, Excel or CSV). See docs/customer-import.md.
-- Follow-up tasks stored with due dates and progress. Due tasks appear on the dashboard. The Task Management page no longer lists tasks or offers task assignment (removed 14 December 2026).
-- Task Management tools: Add Product (quick catalog entry, saved to the product catalog) and a per-branch WhatsApp follow-up template with manager-approved editors, saved in MySQL and reused by Auto Dialing.
+- Follow-up tasks stored with due dates and progress. Due tasks appear on the dashboard. The Catalogue & Template page (formerly Task Management) no longer lists tasks or offers task assignment (removed 14 December 2026).
+- Catalogue & Template tools (`/catalogue-template`): Add Product (quick catalog entry, saved to the product catalog) and a per-branch WhatsApp follow-up template with manager-approved editors, saved in MySQL and reused by Auto Dialing.
 - Organisation-wide product categories/models, monthly prices, edits and deactivation.
-- Branch member directory; filtered customer reporting and audited CSV export with formula protection.
+- Branch member directory.
+- Reports & Analytics: agent work report (by agent and date) with performance table, work records, CSV and PDF downloads. Managers see their branch; agents see only their own work. Exports are audited and protected against spreadsheet formulas.
 - Three-column profile/catalog workspace and actual configuration display, with pending integrations clearly identified.
 
-Agent invitations/profile editing, telephony/media, WhatsApp sending/delivery tracking, automatic reminders, historical notes/assignments, PDF/stored exports, retention, monitoring and deployment remain pending. See DEVELOPMENT.md.
+Agent invitations/profile editing, telephony/media, WhatsApp sending/delivery tracking, automatic reminders, historical notes/assignments, stored exports, retention, monitoring and deployment remain pending. See DEVELOPMENT.md.
 
 ## Existing Windows development setup
 

@@ -19,7 +19,7 @@ class WorkspacePermissionSeeder extends Seeder
         foreach (DB::table('organisations')->pluck('id') as $organisation) {
             foreach (['organization_admin', 'branch_admin', 'agent'] as $name) {
                 $role = Role::firstOrCreate(['organisation_id' => $organisation, 'name' => $name, 'guard_name' => 'web']);
-                $role->syncPermissions($name === 'agent' ? ['dashboard.view', 'customers.view', 'customers.update', 'tasks.view', 'products.view'] : $all);
+                $role->syncPermissions($name === 'agent' ? ['dashboard.view', 'customers.view', 'customers.update', 'tasks.view', 'products.view', 'reports.view'] : $all);
             }
         }
         app(PermissionRegistrar::class)->forgetCachedPermissions();

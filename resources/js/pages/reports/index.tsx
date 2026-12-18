@@ -1,139 +1,353 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { FileSpreadsheet, ChartColumn, ShieldCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ChartColumn, FileSpreadsheet, FileText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { KpiCardGrid } from '@/components/kpi-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+    Empty,
+    Pagination,
     Panel,
-    PageIntro,
-    Field,
-    can,
     useWorkspace,
+    type Paginated,
 } from '@/components/workspace';
+import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
+
+type Counts = {
+    customers: number;
+    results: Record<string, number>;
+    open: number;
+    overdue: number;
+};
+type AgentRow = Counts & { id: number; name: string; active: boolean };
+type WorkRecord = {
+    id: string;
+    at: string;
+    agent: string;
+    customer: string;
+    deleted: boolean;
+    activity: string;
+    from: string | null;
+    to: string | null;
+};
+type Filters = { from: string; to: string; agent: string };
+
+function query(filters: Filters) {
+    return new URLSearchParams(
+        Object.entries(filters).filter(([, value]) => value !== ''),
+    ).toString();
+}
+
 export default function Reports({
     filters,
-    total,
-    byStatus,
-    lifecycle,
+    managesTeam,
+    agents,
+    outcomes,
+    performance,
+    totals,
+    records,
 }: {
-    filters: { from?: string; to?: string; status?: string };
-    total: number;
-    byStatus: Record<string, number>;
-    lifecycle: Record<string, string>;
+    filters: Filters;
+    managesTeam: boolean;
+    agents: { id: number; name: string; active: number }[];
+    outcomes: Record<string, string>;
+    performance: AgentRow[];
+    totals: Counts;
+    records: Paginated<WorkRecord>;
 }) {
     const { workspace } = useWorkspace();
     const { errors } = usePage().props;
-    const [from, setFrom] = useState(filters.from ?? '');
-    const [to, setTo] = useState(filters.to ?? '');
-    const [status, setStatus] = useState(filters.status ?? '');
+    const clock = useWorkspaceClock();
+    const [from, setFrom] = useState(filters.from);
+    const [to, setTo] = useState(filters.to);
+    const [agent, setAgent] = useState(filters.agent);
     const [busy, setBusy] = useState(false);
-    function apply(e: FormEvent) {
-        e.preventDefault();
+
+    function show(next: Filters) {
         setBusy(true);
-        router.get(
-            '/reports',
-            { from, to, status },
-            { preserveState: true, onFinish: () => setBusy(false) },
+        router.get('/reports', next, {
+            preserveState: true,
+            preserveScroll: true,
+            onFinish: () => setBusy(false),
+        });
+    }
+    // Dates apply on their own once complete, after typing pauses (typing a year passes 0002, 0020…).
+    const timer = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+    function change(nextFrom: string, nextTo: string) {
+        window.clearTimeout(timer.current);
+        const complete = (v: string) =>
+            v === '' || /^(19|20)\d\d-\d\d-\d\d$/.test(v);
+        if (!complete(nextFrom) || !complete(nextTo)) return;
+        if (nextFrom && nextTo && nextTo < nextFrom) return;
+        timer.current = window.setTimeout(
+            () => show({ ...filters, from: nextFrom, to: nextTo, agent }),
+            600,
         );
     }
-    const url =
-        '/reports/customers.csv?' +
-        new URLSearchParams({
-            from: filters.from ?? '',
-            to: filters.to ?? '',
-            status: filters.status ?? '',
-        }).toString();
+
+    // Downloads always match the results on screen, not unsaved filter edits.
+    const work = query(filters);
+    const period = `${clock.date(filters.from)} – ${clock.date(filters.to)}`;
+
     return (
         <>
             <Head title="Reports & Analytics" />
             <Panel>
-                <PageIntro
-                    description="Branch-scoped customer reports from MySQL. Date filters use customer creation time in UTC."
-                />
-                <form className="hq-toolbar my-6" onSubmit={apply}>
-                    <Field name="from" label="From" error={errors.from}>
+                <div className="hq-report-head">
+                    <h2>Reports &amp; Analytics</h2>
+                    <p>
+                        {managesTeam
+                            ? `Filter by agent and dates, then download work records or performance for ${workspace?.branch ?? 'this branch'}.`
+                            : 'Your own work. Only you and your managers can see it.'}
+                    </p>
+                </div>
+                <div className="hq-report-filters" aria-busy={busy}>
+                    {managesTeam && (
+                        <div>
+                            <label htmlFor="agent">Report for</label>
+                            <select
+                                id="agent"
+                                value={agent}
+                                onChange={(e) => {
+                                    setAgent(e.target.value);
+                                    show({ ...filters, agent: e.target.value });
+                                }}
+                            >
+                                <option value="">All agents</option>
+                                {agents.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                        {a.name}
+                                        {a.active ? '' : ' (inactive)'}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                    <div>
+                        <label htmlFor="from">From</label>
                         <Input
                             id="from"
                             type="date"
                             value={from}
-                            onChange={(e) => setFrom(e.target.value)}
+                            max={to || undefined}
+                            onChange={(e) => {
+                                setFrom(e.target.value);
+                                change(e.target.value, to);
+                            }}
                         />
-                    </Field>
-                    <Field name="to" label="To" error={errors.to}>
+                    </div>
+                    <div>
+                        <label htmlFor="to">To</label>
                         <Input
                             id="to"
                             type="date"
                             min={from || undefined}
                             value={to}
-                            onChange={(e) => setTo(e.target.value)}
+                            onChange={(e) => {
+                                setTo(e.target.value);
+                                change(from, e.target.value);
+                            }}
                         />
-                    </Field>
-                    <Field
-                        name="status"
-                        label="Lifecycle"
-                        error={errors.status}
-                    >
-                        <select
-                            id="status"
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
-                        >
-                            <option value="">All statuses</option>
-                            {Object.entries(lifecycle).map(([key, label]) => (
-                                <option key={key} value={key}>
-                                    {label}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <Button
-                        type="submit"
-                        className="hq-gold-button self-end"
-                        disabled={busy}
-                    >
-                        {busy ? 'Applying…' : 'Apply Filters'}
-                    </Button>
-                </form>
-                <div className="hq-three-col">
-                    <Panel title="Customer CSV">
-                        <FileSpreadsheet className="hq-brand-text mb-4" />
-                        <p className="text-2xl font-bold" data-card-value>
-                            {total}
-                        </p>
-                        <p className="hq-subtitle">
-                            Customers matching the applied filters. IC numbers
-                            are excluded.
-                        </p>
-                        {can('reports.export', workspace) && (
-                            <Button asChild className="hq-gold-button mt-5">
-                                <a href={url}>Download CSV</a>
-                            </Button>
-                        )}
-                    </Panel>
-                    <Panel title="Lifecycle Summary">
-                        <ChartColumn className="hq-brand-text mb-4" />
-                        <div className="hq-summary">
-                            {Object.entries(lifecycle).map(([key, label]) => (
-                                <div key={key}>
-                                    <span>{label}</span>
-                                    <b>{byStatus[key] ?? 0}</b>
-                                </div>
-                            ))}
-                        </div>
-                    </Panel>
-                    <Panel title="Report Scope">
-                        <ShieldCheck className="hq-brand-text mb-4" />
-                        <p className="font-semibold">{workspace?.branch}</p>
-                        <p className="hq-subtitle">
-                            Authorised records in the selected branch only.
-                            Exports are audited and limited to 10,000 rows.
-                        </p>
-                        <p className="hq-subtitle mt-4">
-                            Call-performance reports, PDF generation and stored
-                            exports require later integration.
-                        </p>
-                    </Panel>
+                    </div>
+                    {busy && <span className="hq-muted">Updating…</span>}
                 </div>
+                {(errors.agent || errors.from || errors.to) && (
+                    <p className="hq-error mt-2" role="alert">
+                        {errors.agent || errors.from || errors.to}
+                    </p>
+                )}
+                <div className="hq-report-cards">
+                    <article className="hq-report-card is-csv">
+                        <FileSpreadsheet aria-hidden="true" />
+                        <h3>Work Records CSV</h3>
+                        <p>
+                            Export customers, agents, activity, status and date.
+                        </p>
+                        <Button asChild className="hq-report-button">
+                            <a href={`/reports/work.csv?${work}`}>
+                                Download CSV
+                            </a>
+                        </Button>
+                    </article>
+                    <article className="hq-report-card is-performance">
+                        <ChartColumn aria-hidden="true" />
+                        <h3>Performance Summary</h3>
+                        <p>Results per agent for the selected period.</p>
+                        <Button asChild className="hq-report-button">
+                            <a href={`/reports/performance.csv?${work}`}>
+                                Export Performance
+                            </a>
+                        </Button>
+                    </article>
+                    <article className="hq-report-card is-pdf">
+                        <FileText aria-hidden="true" />
+                        <h3>PDF Report</h3>
+                        <p>
+                            Printable report for {period}: agent performance and
+                            work records.
+                        </p>
+                        <Button asChild className="hq-report-button">
+                            <a href={`/reports/work.pdf?${work}`}>
+                                Download PDF
+                            </a>
+                        </Button>
+                    </article>
+                </div>
+            </Panel>
+
+            <KpiCardGrid
+                metrics={[
+                    {
+                        label: 'Customers worked on',
+                        value: totals.customers,
+                        description: 'Added, updated or followed up',
+                    },
+                    {
+                        label: 'Interested',
+                        value: totals.results.interested ?? 0,
+                        description: 'Latest result in this period',
+                    },
+                    {
+                        label: 'Follow Up / Call Back',
+                        value:
+                            (totals.results.follow_up ?? 0) +
+                            (totals.results.callback ?? 0),
+                        description: 'Latest result in this period',
+                    },
+                    {
+                        label: 'Closed',
+                        value: totals.results.closed ?? 0,
+                        description: 'Latest result in this period',
+                    },
+                ]}
+            />
+
+            <Panel title={managesTeam ? 'Agent Performance' : 'My Performance'}>
+                <div
+                    className="hq-table-wrap"
+                    role="region"
+                    aria-label="Agent performance"
+                    tabIndex={0}
+                >
+                    <table className="hq-table hq-report-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Agent</th>
+                                <th scope="col">Customers</th>
+                                {Object.entries(outcomes).map(
+                                    ([key, label]) => (
+                                        <th key={key} scope="col">
+                                            {label}
+                                        </th>
+                                    ),
+                                )}
+                                <th scope="col">Open follow-ups</th>
+                                <th scope="col">Overdue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {performance.map((row) => (
+                                <tr key={row.id}>
+                                    <td>
+                                        <span className="hq-name">
+                                            {row.name}
+                                        </span>
+                                        {!row.active && (
+                                            <span className="hq-muted">
+                                                Inactive
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td>{row.customers}</td>
+                                    {Object.keys(outcomes).map((key) => (
+                                        <td key={key}>
+                                            {row.results[key] ?? 0}
+                                        </td>
+                                    ))}
+                                    <td>{row.open}</td>
+                                    <td>
+                                        {row.overdue > 0 ? (
+                                            <span className="hq-badge hq-badge-danger">
+                                                {row.overdue} overdue
+                                            </span>
+                                        ) : (
+                                            0
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+                <p className="hq-subtitle">
+                    Each customer counts once per agent, under the last result
+                    that agent set in the period. Follow-ups are as of today.
+                    Spreadsheet imports are not counted. Call counts will be
+                    available once the phone system is connected.
+                </p>
+            </Panel>
+
+            <Panel title="Work Records">
+                {records.data.length > 0 ? (
+                    <>
+                        <div
+                            className="hq-table-wrap"
+                            role="region"
+                            aria-label="Work records"
+                            tabIndex={0}
+                        >
+                            <table className="hq-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Date</th>
+                                        {managesTeam && (
+                                            <th scope="col">Agent</th>
+                                        )}
+                                        <th scope="col">Customer</th>
+                                        <th scope="col">Activity</th>
+                                        <th scope="col">Status change</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {records.data.map((row) => (
+                                        <tr key={row.id}>
+                                            <td className="whitespace-nowrap">
+                                                {clock.dateTime(row.at)}
+                                            </td>
+                                            {managesTeam && (
+                                                <td>{row.agent}</td>
+                                            )}
+                                            <td
+                                                className={
+                                                    row.deleted
+                                                        ? 'hq-muted'
+                                                        : 'font-semibold'
+                                                }
+                                            >
+                                                {row.customer}
+                                            </td>
+                                            <td>{row.activity}</td>
+                                            <td>
+                                                {row.to
+                                                    ? row.from
+                                                        ? `${row.from} → ${row.to}`
+                                                        : row.to
+                                                    : '—'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <Pagination page={records} />
+                    </>
+                ) : (
+                    <Empty>
+                        No work recorded for {period}. Adding or updating a
+                        customer will show here.
+                    </Empty>
+                )}
             </Panel>
         </>
     );

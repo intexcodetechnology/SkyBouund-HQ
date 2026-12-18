@@ -233,7 +233,7 @@ final class CustomerImport
                                 $listId ??= CustomerList::create(['name' => $target['name'], 'created_by' => $actor->id])->id;
                                 $values['customer_list_id'] = $listId;
                             }
-                            app(CustomerService::class)->save($customer?->id, $values, $actor->id);
+                            app(CustomerService::class)->save($customer?->id, $values, $actor->id, 'import');
                             $row['status'] = $customer ? 'updated' : 'imported';
                             $row['errors'] = [];
                         } catch (ValidationException $exception) {

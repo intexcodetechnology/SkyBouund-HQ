@@ -2,62 +2,131 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
 use App\Services\AuditLog;
-use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Tenancy\TenantContext;
+use App\Services\WorkReport;
+use App\Services\WorkspacePreferences;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ReportController extends Controller
 {
-    /** @return array{Builder<Customer>, array<string, mixed>} */
-    private function query(Request $request): array
+    private const MAX_ROWS = 10000;
+
+    /** @return array<string, mixed> */
+    private function filters(Request $request): array
     {
         abort_unless($request->user()->can('reports.view'), 403);
-        $filters = $request->validate([
+
+        return $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'status' => ['nullable', Rule::in(array_keys(config('crm.lifecycle')))],
+            'agent' => ['nullable', 'integer', Rule::exists('branch_memberships', 'user_id')->where(fn ($q) => $q->where(app(TenantContext::class)->current()))],
             'organisation_id' => ['prohibited'], 'branch_id' => ['prohibited'],
         ]);
-        $query = Customer::query()->when($filters['from'] ?? null, fn ($q, $date) => $q->where('created_at', '>=', $date.' 00:00:00'))
-            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('created_at', '<', CarbonImmutable::parse($date, 'UTC')->addDay()))
-            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('lifecycle_status', $status));
+    }
 
-        return [$query, $filters];
+    /** Agents do not hold agents.view: they only ever see their own work. */
+    private function managesTeam(Request $request): bool
+    {
+        return $request->user()->can('agents.view');
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function work(Request $request, array $filters): WorkReport
+    {
+        $agent = isset($filters['agent']) ? (int) $filters['agent'] : null;
+        if (! $this->managesTeam($request)) {
+            abort_if($agent !== null && $agent !== $request->user()->id, 403);
+            $agent = $request->user()->id;
+        }
+
+        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $agent);
     }
 
     public function index(Request $request): Response
     {
-        [$query, $filters] = $this->query($request);
+        $filters = $this->filters($request);
+        $report = $this->work($request, $filters);
+        $manages = $this->managesTeam($request);
+        $performance = $report->performance();
 
-        return Inertia::render('reports/index', ['filters' => $filters, 'total' => (clone $query)->count(), 'byStatus' => $query->select('lifecycle_status', DB::raw('count(*) as total'))->groupBy('lifecycle_status')->pluck('total', 'lifecycle_status'), 'lifecycle' => config('crm.lifecycle')]);
+        return Inertia::render('reports/index', [
+            'filters' => [...$report->period(), 'agent' => $manages ? (string) ($filters['agent'] ?? '') : ''],
+            'managesTeam' => $manages,
+            'agents' => $manages ? $report->agents() : [],
+            'outcomes' => config('crm.outcomes'),
+            'performance' => $performance,
+            'totals' => $report->totals($performance),
+            'records' => $report->page(),
+        ]);
     }
 
-    public function export(Request $request): \Illuminate\Http\Response
+    public function workCsv(Request $request): HttpResponse
     {
-        abort_unless($request->user()->can('reports.export'), 403);
-        [$query] = $this->query($request);
-        $rows = $query->orderBy('id')->limit(10001)->get(['display_name', 'phone', 'lifecycle_status', 'created_at']);
-        abort_if($rows->count() > 10000, 422, 'Narrow the filters to export at most 10,000 customers.');
+        $report = $this->work($request, $this->filters($request));
+        $rows = $report->rows(self::MAX_ROWS + 1);
+        abort_if($rows->count() > self::MAX_ROWS, 422, 'Narrow the filters to export at most 10,000 work records.');
+        $this->recordExport($request, 'work_csv', $report, $rows->count());
+
+        return $this->csv($this->filename('work', $report, 'csv'), ['Date', 'Agent', 'Customer', 'Activity', 'Previous status', 'New status'], $rows
+            ->map(fn (array $row) => [$row['local'], $row['agent'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all());
+    }
+
+    public function performanceCsv(Request $request): HttpResponse
+    {
+        $report = $this->work($request, $this->filters($request));
+        $performance = $report->performance();
+        $this->recordExport($request, 'performance_csv', $report, count($performance));
+
+        return $this->csv(
+            $this->filename('performance', $report, 'csv'),
+            ['Agent', 'Customers worked on', ...array_values(config('crm.outcomes')), 'Open follow-ups (now)', 'Overdue follow-ups (now)'],
+            array_map(fn (array $row) => [$row['name'], $row['customers'], ...array_values($row['results']), $row['open'], $row['overdue']], $performance),
+        );
+    }
+
+    public function workPdf(Request $request): HttpResponse
+    {
+        $report = $this->work($request, $this->filters($request));
+        $pdf = $report->pdf();
+        $this->recordExport($request, 'work_pdf', $report);
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$this->filename('work', $report, 'pdf').'"', 'Cache-Control' => 'no-store']);
+    }
+
+    private function filename(string $name, WorkReport $report, string $extension): string
+    {
+        return 'skybound-'.$name.'-'.implode('-to-', $report->period()).'.'.$extension;
+    }
+
+    private function recordExport(Request $request, string $format, WorkReport $report, ?int $count = null): void
+    {
+        app(AuditLog::class)->record($request->user()->id, 'report.exported', 'report', metadata: ['format' => $format, ...$report->period(), 'count' => $count]);
+    }
+
+    /**
+     * @param  list<string>  $headings
+     * @param  array<int, list<string|int>>  $rows
+     */
+    private function csv(string $filename, array $headings, array $rows): HttpResponse
+    {
         $handle = fopen('php://temp', 'r+');
         if ($handle === false) {
             throw new \RuntimeException('Unable to prepare export.');
         }
         fwrite($handle, "\xEF\xBB\xBF");
-        fputcsv($handle, ['Name', 'Phone', 'Lifecycle', 'Created at (UTC)'], ',', '"', '');
+        fputcsv($handle, $headings, ',', '"', '');
         foreach ($rows as $row) {
-            $values = [$row->display_name, $row->phone, $row->lifecycle_status, $row->created_at->format('Y-m-d H:i:s')];
-            fputcsv($handle, array_map(fn ($value) => preg_match('/^[\s]*[=+@\-]/u', $value) ? "'".$value : $value, $values), ',', '"', '');
+            // Neutralise spreadsheet formula prefixes.
+            fputcsv($handle, array_map(fn ($value) => preg_match('/^[\s]*[=+@\-]/u', (string) $value) ? "'".$value : $value, $row), ',', '"', '');
         }
         rewind($handle);
         $csv = stream_get_contents($handle);
         fclose($handle);
-        app(AuditLog::class)->record($request->user()->id, 'customer.exported', 'customer', metadata: ['count' => $rows->count()]);
 
-        return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="skybound-customers.csv"', 'Cache-Control' => 'no-store']);
+        return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$filename.'"', 'Cache-Control' => 'no-store']);
     }
 }

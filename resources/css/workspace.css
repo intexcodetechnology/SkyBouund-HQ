@@ -1130,3 +1130,147 @@ button.hq-chip:not(:disabled):hover {
 .hq-queue-note b {
     color: var(--foreground);
 }
+
+/* Reports & Analytics */
+.hq-report-head h2 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+.hq-report-head p {
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+.hq-report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 22px;
+    margin-top: 22px;
+}
+.hq-report-filters > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.hq-report-filters label {
+    font-size: 14px;
+    white-space: nowrap;
+}
+.hq-report-filters select,
+.hq-report-filters input {
+    height: 44px;
+    min-width: 170px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+.hq-report-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+    margin-top: 32px;
+}
+.hq-report-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+    border: 1px solid
+        color-mix(in srgb, var(--report-ink) 40%, var(--border));
+    border-top: 4px solid var(--report-fill);
+    border-radius: 14px;
+    background: color-mix(
+        in srgb,
+        var(--report-fill) 12%,
+        var(--card-highlight)
+    );
+}
+/* Each download has its own colour: green spreadsheet, blue summary, red PDF.
+   Fills keep white text readable in both themes; icons are lighter in dark mode. */
+.hq-report-card.is-csv {
+    --report-fill: #1d7348;
+    --report-ink: #7fd8a6;
+}
+.hq-report-card.is-performance {
+    --report-fill: #2a5aa0;
+    --report-ink: #9dbdf2;
+}
+.hq-report-card.is-pdf {
+    --report-fill: var(--destructive);
+    --report-ink: var(--error-text);
+}
+:root:not(.dark)[data-appearance] .hq-report-card {
+    --report-ink: var(--report-fill);
+}
+.hq-report-card > svg {
+    width: 38px;
+    height: 38px;
+    color: var(--report-ink);
+}
+.hq-report-card h3 {
+    margin-top: 18px;
+    font-size: 18px;
+    font-weight: 800;
+}
+.hq-report-card p {
+    margin-top: 10px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+.hq-report-card [data-slot='button'] {
+    margin-top: auto;
+    height: 42px;
+    padding-inline: 18px;
+    font-size: 14px;
+}
+.hq-report-button {
+    background: var(--report-fill) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+.hq-report-button:hover {
+    background: color-mix(in srgb, var(--report-fill) 82%, #000) !important;
+}
+@media (max-width: 900px) {
+    .hq-report-cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        margin-top: 24px;
+    }
+}
+@media (max-width: 560px) {
+    .hq-report-filters > div {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 82px minmax(0, 1fr);
+    }
+    .hq-report-filters select,
+    .hq-report-filters input {
+        min-width: 0;
+        width: 100%;
+    }
+}
+.hq-table.hq-report-table th {
+    white-space: normal;
+    vertical-align: bottom;
+    padding: 12px 8px;
+}
+.hq-table.hq-report-table td {
+    padding-inline: 8px;
+}
+.hq-report-table .hq-name {
+    white-space: nowrap;
+}
+.hq-table.hq-report-table th:first-child,
+.hq-table.hq-report-table td:first-child {
+    padding-left: 12px;
+}
+.hq-table.hq-report-table td {
+    font-variant-numeric: tabular-nums;
+}
+.hq-report-table th:not(:first-child),
+.hq-report-table td:not(:first-child) {
+    text-align: right;
+}

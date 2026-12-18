@@ -415,7 +415,6 @@ it('enforces role restrictions and administrative two factor setup', function ()
     $this->actor->syncRoles(['agent']);
     setPermissionsTeamId(null);
     $this->post('/customers', $this->payload)->assertForbidden();
-    $this->get('/reports/customers.csv')->assertForbidden();
     $this->get('/customers')->assertOk();
 });
 
@@ -456,12 +455,10 @@ it('filters the customer list by outcome, do not call, installation, HP code and
 
 it('filters reports and exports only authorised rows with CSV formula protection', function () {
     $this->post('/customers', [...$this->payload, 'display_name' => '=Example formula'])->assertSessionHasNoErrors();
-    $response = $this->get('/reports/customers.csv?status=pending')->assertOk();
+    $response = $this->get('/reports/work.csv')->assertOk();
     expect($response->getContent())->toContain("'=Example formula")->not->toContain('Hidden Customer')->not->toContain('900101101234');
     $this->get('/reports?from=2026-11-20&to=2026-11-01')->assertSessionHasErrors('to');
-    $empty = $this->get('/reports/customers.csv?status=active')->assertOk();
-    expect($empty->getContent())->not->toContain('Example formula');
-    $this->assertDatabaseHas('audit_events', ['action' => 'customer.exported', 'organisation_id' => $this->org]);
+    $this->assertDatabaseHas('audit_events', ['action' => 'report.exported', 'organisation_id' => $this->org]);
 });
 
 it('rejects task assignment across branches and permits a valid follow up', function () {
@@ -576,7 +573,7 @@ it('revokes workspace access when branch membership is disabled', function () {
     DB::table('branch_memberships')->where('user_id', $this->actor->id)->update(['active' => false]);
     $this->get('/customers')->assertForbidden();
     $this->post('/customers', $this->payload)->assertForbidden();
-    $this->get('/reports/customers.csv')->assertForbidden();
+    $this->get('/reports')->assertForbidden();
 });
 
 it('sends full branch profiles to the auto dialing queue without exposing the IC', function () {

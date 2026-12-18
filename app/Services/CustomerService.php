@@ -12,10 +12,13 @@ use Illuminate\Validation\ValidationException;
 
 final class CustomerService
 {
-    /** @param array<string, mixed> $data */
-    public function save(?string $id, array $data, int $actorId): Customer
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  'form'|'import'  $source  imports are kept out of agent work reports
+     */
+    public function save(?string $id, array $data, int $actorId, string $source = 'form'): Customer
     {
-        return DB::transaction(function () use ($id, $data, $actorId) {
+        return DB::transaction(function () use ($id, $data, $actorId, $source) {
             $customer = $id ? Customer::query()->lockForUpdate()->findOrFail($id) : new Customer;
             Gate::authorize($id ? 'update' : 'create', $id ? $customer : Customer::class);
             if ($id) {
@@ -38,6 +41,7 @@ final class CustomerService
             $customer->version = $id ? $customer->version + 1 : 1;
             $customer->save();
             $lead = $customer->leads()->latest('created_at')->first() ?? new Lead(['customer_id' => $customer->id]);
+            $previous = $lead->action_status;
             $lead->action_status = $data['action_status'];
             $lead->remark = $data['remark'] ?? null;
             $lead->version = $lead->exists ? $lead->version + 1 : 1;
@@ -50,7 +54,12 @@ final class CustomerService
                 $values = ['legacy_product_name' => $data['existing_product'] ?? null, 'installed_on' => $data['installed_on'] ?? null, 'expires_on' => $data['expires_on'] ?? null, 'contract_months' => $data['contract_months'] ?? null];
                 $installation ? $installation->update($values) : $customer->installations()->create($values);
             }
-            app(AuditLog::class)->record($actorId, $id ? 'customer.updated' : 'customer.created', 'customer', $customer->id, ['fields' => array_keys($data)]);
+            app(AuditLog::class)->record($actorId, $id ? 'customer.updated' : 'customer.created', 'customer', $customer->id, [
+                'fields' => array_keys($data),
+                // Same keys as customer.outcome_updated, so reports read both alike.
+                ...($previous !== $data['action_status'] ? ['from' => $previous, 'to' => $data['action_status']] : []),
+                'source' => $source,
+            ]);
             if (! empty($data['remind_in_months'])) {
                 $this->remind($customer, $lead, (int) $data['remind_in_months'], $actorId, $data['remark'] ?? null);
             }

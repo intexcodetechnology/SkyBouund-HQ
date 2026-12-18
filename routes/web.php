@@ -50,7 +50,9 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::delete('products/{product}', [ProductController::class, 'destroy'])->whereUuid('product')->name('products.destroy');
         Route::get('agents', [WorkspaceController::class, 'agents'])->name('agents.index');
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-        Route::get('reports/customers.csv', [ReportController::class, 'export'])->name('reports.export');
+        Route::get('reports/work.csv', [ReportController::class, 'workCsv'])->middleware('throttle:30,1')->name('reports.work-csv');
+        Route::get('reports/performance.csv', [ReportController::class, 'performanceCsv'])->middleware('throttle:30,1')->name('reports.performance-csv');
+        Route::get('reports/work.pdf', [ReportController::class, 'workPdf'])->middleware('throttle:10,1')->name('reports.work-pdf');
     });
     Route::middleware(UseTenantWorkspace::class.':configuration')->group(function () {
         Route::get('system-settings/logo', [\App\Http\Controllers\WorkspaceSettingsController::class, 'logo']);
