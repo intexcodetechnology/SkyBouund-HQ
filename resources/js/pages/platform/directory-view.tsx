@@ -18,6 +18,7 @@ import { useState } from "react";
 
 type Row = {
     id: number;
+    user_code: string | null;
     name: string;
     email: string;
     account_status: string;
@@ -235,7 +236,7 @@ export default function Directory({
                 <RecordDialog title={user.name} open onClose={() => setSelected(null)}>
                     <dl className="platform-record-facts">
                         {Object.entries({
-                            "Account ID": user.id,
+                            "Account ID": user.user_code ?? user.id,
                             Email: user.email,
                             Role:
                                 user.platform_role === "super_admin"

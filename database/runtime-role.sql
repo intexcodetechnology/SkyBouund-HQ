@@ -34,3 +34,6 @@ GRANT SELECT, INSERT, DELETE ON skybound.whatsapp_template_editors TO 'skybound_
 
 -- Customer lists (one per spreadsheet upload): run only after the 2026_12_14_000002 migration.
 GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.customer_lists TO 'skybound_app'@'%';
+
+-- Formatted User ID running numbers: run only after the 20 December 2026 migration.
+GRANT SELECT, INSERT, UPDATE ON skybound.user_code_sequences TO 'skybound_app'@'%';

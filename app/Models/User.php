@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Billing\Subscription;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
+use App\Services\UserCodeGenerator;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +23,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * @property int $id
+ * @property string|null $user_code Formatted User ID such as AG-26-0001
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -57,6 +59,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, \Spatie\Permission\Traits\HasRoles, TwoFactorAuthenticatable;
+
+    protected static function booted(): void
+    {
+        // Accounts created without a role are workspace subscribers, i.e. administrators.
+        static::creating(function (User $user) {
+            $role = $user->isSuperAdmin() ? 'super_admin' : ($user->agent_code ? 'agent' : 'admin');
+            $user->user_code ??= app(UserCodeGenerator::class)->next($role, $user->getConnectionName());
+        });
+    }
 
     public function isSuperAdmin(): bool
     {

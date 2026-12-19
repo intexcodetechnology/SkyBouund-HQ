@@ -57,7 +57,8 @@ it('counts the admin slot and blocks agent creation beyond purchased capacity', 
     $this->actingAs($this->owner)->post('/agents', $data)->assertRedirect()->assertSessionHasNoErrors();
     $agent = User::where('email', $data['email'])->firstOrFail();
     expect($agent->password_change_required)->toBeTruthy();
-    expect($agent->agent_code)->toStartWith('AG-');
+    expect($agent->user_code)->toBe('AG-'.now('Asia/Kuala_Lumpur')->format('y').'-0001');
+    expect($agent->agent_code)->toBe($agent->user_code);
     $this->post('/agents', [...$data, 'email' => 'overflow@example.test'])->assertStatus(422);
     expect(User::where('email', 'overflow@example.test')->exists())->toBeFalse();
     $this->actingAs($agent)->get('/dashboard')->assertRedirect('/settings/temporary-password');

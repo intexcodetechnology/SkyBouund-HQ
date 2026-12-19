@@ -226,7 +226,7 @@ final class PlatformPresentation
         $base = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->leftJoin('organisations as o', 'o.id', '=', 'r.organisation_id')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'o.workspace_status')
+            ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'o.workspace_status')
             ->selectRaw('COALESCE(r.company_name,(SELECT o2.name FROM organisation_members m2 JOIN organisations o2 ON o2.id=m2.organisation_id WHERE m2.user_id=u.id AND m2.active=1 LIMIT 1)) as company_name')
             ->selectRaw('COALESCE(r.organisation_id,(SELECT m2.organisation_id FROM organisation_members m2 WHERE m2.user_id=u.id AND m2.active=1 LIMIT 1)) as organisation_id')
             ->selectRaw("CASE WHEN u.platform_role='super_admin' THEN 'super_admin' WHEN EXISTS(SELECT 1 FROM organisation_members m2 WHERE m2.user_id=u.id AND m2.is_admin=1 AND m2.active=1) THEN 'admin' WHEN EXISTS(SELECT 1 FROM model_has_roles mr JOIN roles rr ON rr.id=mr.role_id WHERE mr.model_id=u.id AND rr.name='manager') THEN 'manager' ELSE 'agent' END as portal_role")
