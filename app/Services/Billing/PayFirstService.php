@@ -28,7 +28,8 @@ final class PayFirstService
         return DB::connection('billing')->transaction(function () use ($plan, $cycle, $details, $user) {
             $config = app(BillingConfiguration::class);
             $plan = Plan::whereKey($plan->id)->lockForUpdate()->firstOrFail();
-            abort_unless($config->ready() && $config->standardPlan()?->id === $plan->id && $config->available($plan, $cycle), 422, 'The selected offer is unavailable.');
+            $plan = $config->quotedPlan($user, $plan);
+            abort_unless($config->ready() && $config->purchasableFor($user, $plan) && $config->available($plan, $cycle), 422, 'The selected offer is unavailable.');
             abort_if($user?->isSuperAdmin(), 403);
             $org = $user ? (app(BillingAccess::class)->organisationIds($user)[0] ?? null) : null;
             $registration = $user ? Registration::where('user_id', $user->id)->whereNull('organisation_id')->first() : null;
@@ -38,7 +39,8 @@ final class PayFirstService
             if ($org) {
                 $workspace = DB::connection('billing')->table('organisations')->where('id', $org)->lockForUpdate()->firstOrFail();
                 abort_if($workspace->workspace_status === 'suspended', 403);
-                app(BillingService::class)->assertCapacity($org, $plan->limits);
+                $current = app(BillingAccess::class)->current($org);
+                app(BillingService::class)->assertCapacity($org, $current && $current->plan_id === $plan->id ? app(AgentCapacity::class)->limits($current) : $plan->limits);
                 $pending = Subscription::where('organisation_id', $org)->where('status', 'pending_payment')->where('payment_mode', 'dummy')->where('plan_id', $plan->id)->where('cycle', $cycle)->first();
                 if ($pending && $pending->checkout_expires_at?->isFuture()) {
                     return $pending;
@@ -46,6 +48,13 @@ final class PayFirstService
             }
             $c = $config->get();
             $subtotal = (int) $plan->{$cycle.'_amount'};
+            $renewing = $org ? Subscription::where('organisation_id', $org)->where('plan_id', $plan->id)->where('purchase_type', 'subscription')->whereIn('status', ['active', 'expired', 'cancelled'])->orderByDesc('period_end')->first() : null;
+            $renewalSnapshot = null;
+            if ($renewing && $renewing->plan_id === $plan->id && $renewing->cycle === $cycle) {
+                $subtotal = (int) $renewing->snapshot['subtotal'] + (int) $renewing->extra_monthly_amount * ($cycle === 'yearly' ? 12 : 1);
+                $renewalSnapshot = $renewing->snapshot;
+                $renewalSnapshot['limits'] = app(AgentCapacity::class)->limits($renewing);
+            }
             $tax = ($c['tax_mode'] ?? 'none') === 'configured' ? intdiv($subtotal * (int) $c['tax_basis_points'] + 5000, 10000) : 0;
             $order = Subscription::create([
                 'buyer_id' => $user?->id, 'organisation_id' => $org, 'registration_id' => $registration?->id, 'plan_id' => $plan->id,
@@ -53,7 +62,7 @@ final class PayFirstService
                 'checkout_expires_at' => now()->addHours(2),
                 'billing_details' => [...$details, 'address' => '', 'registration_number' => ''],
                 'snapshot' => ['name' => $plan->name, 'currency' => 'MYR', 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax,
-                    'features' => $plan->features, 'limits' => $plan->limits, 'terms' => $plan->terms,
+                    'features' => $renewalSnapshot['features'] ?? $plan->features, 'limits' => $renewalSnapshot['limits'] ?? $plan->limits, 'terms' => $renewalSnapshot['terms'] ?? $plan->terms,
                     'tax_mode' => $c['tax_mode'], 'tax_basis_points' => $c['tax_basis_points'] ?? 0, 'tax_label' => $c['tax_label'] ?? null,
                     'issuer' => array_intersect_key($c, array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id'])),
                     'payment_instructions' => 'TEST ONLY — no real money is transferred.', 'test_document' => true,
@@ -75,10 +84,12 @@ final class PayFirstService
             $pending = Payment::where('subscription_id', $order->id)->where('status', 'pending')->first();
             if ($pending) {
                 abort_unless(($pending->payment_method ?? 'dummy_fpx') === $method && ($method !== 'dummy_fpx' || ($pending->bank_name ?? $pending->review_note) === $bank), 409, 'Cancel the pending attempt before changing payment method.');
+
                 return $pending;
             }
             $payment = app(PaymentProvider::class)->createCheckout($order, $method, $bank);
             app(BillingAccess::class)->audit($order->buyer_id, 'dummy.payment_attempt_created', $payment->id, $order->organisation_id, ['method' => $method, 'bank' => $payment->bank_name]);
+
             return $payment;
         }, 3);
     }
@@ -157,6 +168,9 @@ final class PayFirstService
             if ($order->status === 'active') {
                 return;
             }
+            if ($order->status === 'completed') {
+                return;
+            }
             if ($order->payment_mode !== 'dummy' || $order->status !== 'pending_verification') {
                 return;
             }
@@ -166,6 +180,11 @@ final class PayFirstService
                 return;
             }
             abort_unless(Payment::where('subscription_id', $order->id)->where('status', 'paid')->where('provider', 'dummy')->exists(), 409);
+            if ($order->purchase_type === 'extra_users') {
+                app(AgentCapacity::class)->apply($order);
+
+                return;
+            }
             $db = DB::connection('billing');
             $org = $order->organisation_id;
             if (! $org) {

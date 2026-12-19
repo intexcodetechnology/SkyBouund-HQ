@@ -18,6 +18,11 @@ class Lead extends Model
 
     protected $guarded = ['id', 'organisation_id', 'branch_id'];
 
+    protected static function booted(): void
+    {
+        static::addGlobalScope('customer_access', fn ($query) => $query->whereHas('customer'));
+    }
+
     /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {

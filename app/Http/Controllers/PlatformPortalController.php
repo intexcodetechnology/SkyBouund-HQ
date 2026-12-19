@@ -6,10 +6,13 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\Subscription;
 use App\Models\User;
 use App\Services\Billing\BillingAccess;
+use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,6 +30,13 @@ final class PlatformPortalController extends Controller
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
             'test_receipts_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->sum('amount'),
+            'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
+            'successful_payments' => Payment::where('status', 'paid')->count(),
+            'monthly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfMonth())->where('verified_at', '<', now()->startOfMonth()->addMonth())->sum('amount'),
+            'yearly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfYear())->where('verified_at', '<', now()->startOfYear()->addYear())->sum('amount'),
+            'monthly_test_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfMonth())->where('verified_at', '<', now()->startOfMonth()->addMonth())->sum('amount'),
+            'yearly_test_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfYear())->where('verified_at', '<', now()->startOfYear()->addYear())->sum('amount'),
+            'profit_minor' => null,
             'users' => $db->table('users')->count(),
             'expired_subscriptions' => Subscription::where('status', 'expired')->count(),
         ], 'subscriptionStatuses' => Subscription::select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
@@ -88,5 +98,16 @@ final class PlatformPortalController extends Controller
         });
 
         return back()->with('success', 'Subscription updated. Scheduled cancellation retains prepaid access until period end.');
+    }
+
+    public function passwordReset(Request $r, int $user): RedirectResponse
+    {
+        $target = User::on('billing')->findOrFail($user);
+        abort_if($target->isSuperAdmin(), 403);
+        $token = Password::broker()->createToken($target);
+        app(BillingService::class)->email('password-reset:'.$target->id.':'.Str::uuid(), $target->email, 'Reset your SkyBound HQ password', ['message' => 'An authorized platform administrator requested a password reset. Ignore this email if you do not need it.', 'action_url' => url(route('password.reset', ['token' => $token, 'email' => $target->email], false)), 'action_label' => 'Reset password']);
+        app(BillingAccess::class)->audit($r->user()->id, 'platform.password_reset_requested', (string) $target->id);
+
+        return back()->with('success', 'Password reset notification queued. Delivery depends on configured email service.');
     }
 }

@@ -1,0 +1,166 @@
+<?php
+
+use App\Http\Controllers\ProductImportController;
+use App\Models\Billing\Plan;
+use App\Models\Billing\Subscription;
+use App\Models\ProductCategory;
+use App\Models\ProductModel;
+use App\Models\User;
+use App\Services\Billing\AgentCapacity;
+use App\Services\Billing\BillingConfiguration;
+use App\Services\Billing\PayFirstService;
+use App\Services\Tenancy\TenantContext;
+use App\Support\WorkbookTemplate;
+use Database\Seeders\WorkspacePermissionSeeder;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+uses(DatabaseMigrations::class);
+beforeEach(function () {
+    $this->withoutVite();
+    Notification::fake();
+    config(['billing.dummy_enabled' => true, 'mail.default' => 'array']);
+    DB::table('billing_settings')->insert(['id' => 1, 'configuration' => json_encode(['issuer_name' => 'TEST issuer', 'issuer_address' => 'TEST address', 'issuer_registration' => 'TEST only', 'invoice_prefix' => 'TEST', 'payment_instructions' => 'TEST only', 'tax_mode' => 'none', 'terms_content' => 'TEST terms', 'privacy_content' => 'TEST privacy', 'policies_approved' => true, 'policy_version' => 'test', 'extra_agent_monthly_amount' => 12000, 'extra_agent_billing' => 'prorated_to_renewal']), 'next_invoice_number' => 1]);
+    $this->owner = User::factory()->create();
+    $this->org = (string) Str::uuid();
+    $this->branch = (string) Str::uuid();
+    DB::table('organisations')->insert(['id' => $this->org, 'name' => 'TEST Workspace', 'workspace_status' => 'ready']);
+    DB::table('branches')->insert(['id' => $this->branch, 'organisation_id' => $this->org, 'name' => 'Headquarters']);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $this->owner->id, 'active' => true, 'is_admin' => true]);
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $this->owner->id, 'active' => true]);
+    (new WorkspacePermissionSeeder)->run();
+    setPermissionsTeamId($this->org);
+    $this->owner->assignRole('organization_admin');
+    setPermissionsTeamId(null);
+    $this->plan = Plan::create(['name' => 'TEST Legacy', 'monthly_amount' => 12000, 'public_slot' => 1, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+    $this->sub = Subscription::create(['buyer_id' => $this->owner->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'entitlement_source' => 'internal_test', 'period_start' => now()->subDays(15), 'period_end' => now()->addDays(15), 'snapshot' => ['name' => 'TEST Legacy', 'currency' => 'MYR', 'subtotal' => 12000, 'tax' => 0, 'total' => 12000, 'features' => $this->plan->features, 'limits' => $this->plan->limits, 'terms' => 'TEST', 'test_document' => true], 'billing_details' => ['name' => $this->owner->name, 'email' => $this->owner->email, 'company' => 'TEST Workspace']]);
+});
+it('configures three database-priced packages without changing agreed snapshots', function () {
+    $snapshot = $this->sub->snapshot;
+    $this->artisan('skybound:configure-packages', ['--unit-price' => 12000])->assertSuccessful();
+    $plans = app(BillingConfiguration::class)->publicPlans();
+    expect($plans)->toHaveCount(3);
+    expect($plans->pluck('monthly_amount')->all())->toBe([60000, 120000, 180000]);
+    expect($this->sub->fresh()->snapshot)->toEqual($snapshot);
+    foreach ($plans as $plan) {
+        $this->get('/checkout/start?plan_id='.$plan->id.'&cycle=monthly')->assertRedirect('/checkout');
+        $this->get('/checkout')->assertInertia(fn ($p) => $p->component('public/subscribe')->where('plan.id', $plan->id)->where('plan.limits.users', $plan->limits['users']));
+    }
+});
+it('counts the admin slot and blocks agent creation beyond purchased capacity', function () {
+    $data = ['name' => 'TEST Agent', 'email' => 'test-agent@example.test', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    $this->actingAs($this->owner)->post('/agents', $data)->assertRedirect()->assertSessionHasNoErrors();
+    $agent = User::where('email', $data['email'])->firstOrFail();
+    expect($agent->password_change_required)->toBeTruthy();
+    expect($agent->agent_code)->toStartWith('AG-');
+    $this->post('/agents', [...$data, 'email' => 'overflow@example.test'])->assertStatus(422);
+    expect(User::where('email', 'overflow@example.test')->exists())->toBeFalse();
+    $this->actingAs($agent)->get('/dashboard')->assertRedirect('/settings/temporary-password');
+    $this->post('/settings/temporary-password', ['current_password' => $data['password'], 'password' => 'New-Strong!Password123', 'password_confirmation' => 'New-Strong!Password123'])->assertRedirect('/dashboard');
+    expect($agent->fresh()->password_change_required)->toBeFalsy();
+    $agent->forceFill(['email_verified_at' => now()])->save();
+    $this->actingAs($agent->fresh())->get('/billing')->assertForbidden();
+});
+it('increases prorated capacity only once after verified successful payment', function () {
+    $service = app(AgentCapacity::class);
+    $order = $service->checkout($this->owner, $this->sub, 1);
+    expect($order->snapshot['subtotal'])->toBeGreaterThanOrEqual(5999)->toBeLessThanOrEqual(6001);
+    expect($this->sub->fresh()->extra_user_slots)->toBe(0);
+    $pay = app(PayFirstService::class);
+    $payment = $pay->attempt($order, 'Demo Bank A');
+    $pay->settle($order, $payment->id, 'paid');
+    $pay->settle($order, $payment->id, 'paid');
+    expect((int) $this->sub->fresh()->extra_user_slots)->toBe(1);
+    expect((int) $this->sub->fresh()->extra_monthly_amount)->toBe(12000);
+    expect($order->fresh()->status)->toBe('completed');
+    expect(DB::table('invoices')->where('subscription_id', $order->id)->count())->toBe(1);
+});
+it('leaves capacity unchanged after failed payment and rejects another workspace buyer', function () {
+    $service = app(AgentCapacity::class);
+    $order = $service->checkout($this->owner, $this->sub, 1);
+    $pay = app(PayFirstService::class);
+    $payment = $pay->attempt($order, 'Demo Bank A');
+    $pay->settle($order, $payment->id, 'failed');
+    expect((int) $this->sub->fresh()->extra_user_slots)->toBe(0);
+    $outsider = User::factory()->create();
+    $this->actingAs($outsider)->get('/checkout/'.$order->id)->assertNotFound();
+});
+
+it('isolates customer records and imports between agents in the same branch', function () {
+    $agent = User::factory()->create(['agent_code' => 'AG-TEST']);
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $agent->id, 'active' => true]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $agent->id, 'is_admin' => false, 'active' => true]);
+    setPermissionsTeamId($this->org);
+    $agent->assignRole('agent');
+    setPermissionsTeamId(null);
+    $first = (string) Str::uuid();
+    $second = (string) Str::uuid();
+    foreach ([[$first, $agent->id, 'Own customer', '+60111111111'], [$second, $this->owner->id, 'Private other customer', '+60222222222']] as [$id,$owner,$name,$phone]) {
+        DB::table('customers')->insert(['id' => $id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'display_name' => $name, 'phone' => $phone, 'lifecycle_status' => 'pending', 'version' => 1, 'assigned_user_id' => $owner]);
+    }
+    $this->actingAs($agent)->get('/customers?list=all')->assertOk()->assertInertia(fn ($p) => $p->has('customers.data', 1)->where('customers.data.0.id', $first));
+    $this->get('/auto-dialing?customer='.$second)->assertNotFound();
+    $this->patch('/customers/'.$second.'/outcome', ['action_status' => 'closed', 'version' => 1])->assertNotFound();
+    $this->get('/agents')->assertForbidden();
+    $this->get('/billing')->assertForbidden();
+    $this->actingAs($this->owner)->get('/customers?list=all')->assertOk()->assertInertia(fn ($p) => $p->has('customers.data', 2));
+});
+it('previews product workbooks skips duplicates and persists only valid rows', function () {
+    $this->actingAs($this->owner);
+    $head = ProductImportController::HEADERS;
+    $rows = [$head, ['TEST-1', 'Test Product', 'Test Category', 'Test description', '12.50', '', 'Details'], ['TEST-1', 'Duplicate', 'Test Category', '', '12.50', '', ''], ['BAD', 'Missing price', 'Test Category', '', 'invalid', '', '']];
+    $file = UploadedFile::fake()->createWithContent('products.xlsx', WorkbookTemplate::make($rows));
+    $response = $this->post('/products/import/preview', ['file' => $file]);
+    $response->assertOk()->assertJsonPath('valid', 1)->assertJsonPath('invalid', 1)->assertJsonPath('duplicates', 1);
+    $this->post('/products/import/confirm', ['id' => $response->json('id')])->assertRedirect()->assertSessionHasNoErrors();
+    expect(DB::table('product_models')->where('model_code', 'TEST-1')->count())->toBe(1);
+    $this->post('/products/import/confirm', ['id' => $response->json('id')])->assertNotFound();
+});
+it('preserves agreed renewal prices when administrators change published pricing', function () {
+    $this->plan->update(['monthly_amount' => 99999]);
+    $this->sub->update(['extra_user_slots' => 1, 'extra_monthly_amount' => 12000]);
+    $this->actingAs($this->owner);
+    $this->get('/checkout/start?plan_id='.$this->plan->id.'&cycle=monthly')->assertRedirect('/checkout');
+    $this->get('/checkout')->assertInertia(fn ($p) => $p->where('plan.monthly_amount', 24000));
+    $order = app(PayFirstService::class)->create($this->plan->fresh(), 'monthly', ['name' => $this->owner->name, 'email' => $this->owner->email, 'company' => 'TEST Workspace'], $this->owner);
+    expect($order->snapshot['subtotal'])->toBe(24000);
+    expect($order->snapshot['limits']['users'])->toBe(3);
+});
+it('stores private normalized product images and rejects unsupported files', function () {
+    Storage::fake('local');
+    $this->actingAs($this->owner);
+    $product = app(TenantContext::class)->within($this->org, $this->branch, function () {
+        $category = ProductCategory::create(['name' => 'TEST Images']);
+
+        return ProductModel::create(['category_id' => $category->id, 'name' => 'TEST Image Product', 'model_code' => 'TEST-IMAGE', 'monthly_price' => 120, 'is_active' => true, 'version' => 1]);
+    });
+    $this->post('/products/'.$product->id.'/image', ['image' => UploadedFile::fake()->image('image.jpg', 1400, 700)])->assertRedirect()->assertSessionHasNoErrors();
+    $saved = DB::table('product_models')->where('id', $product->id)->first();
+    expect($saved->image_path)->toStartWith('product-images/'.$this->org.'/');
+    $size = getimagesizefromstring(Storage::disk('local')->get($saved->image_path));
+    expect($size[0])->toBe(1024);
+    expect($size[1])->toBe(512);
+    $this->get('/products/'.$product->id.'/image')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->post('/products/'.$product->id.'/image', ['image' => UploadedFile::fake()->create('bad.svg', 1, 'image/svg+xml')])->assertSessionHasErrors('image');
+});
+it('exports authorized reports to Excel and keeps manager scope restricted', function () {
+    $this->actingAs($this->owner)->get('/reports/work.xlsx')->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    $admin = User::factory()->create(['platform_role' => 'super_admin']);
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])->get('/platform/users')->assertOk();
+    $this->get('/platform/plans')->assertOk();
+});
+it('invalidates unpaid renewal quotes after verified additional capacity and blocks prepaid-future conflicts', function () {
+    $renewal = app(PayFirstService::class)->create($this->plan, 'monthly', ['name' => $this->owner->name, 'email' => $this->owner->email, 'company' => 'TEST Workspace'], $this->owner);
+    $purchase = app(AgentCapacity::class)->checkout($this->owner, $this->sub, 1);
+    $service = app(PayFirstService::class);
+    $payment = $service->attempt($purchase, 'Demo Bank A');
+    $service->settle($purchase, $payment->id, 'paid');
+    expect($renewal->fresh()->status)->toBe('cancelled');
+    $future = Subscription::create(['buyer_id' => $this->owner->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'period_start' => $this->sub->period_end, 'period_end' => $this->sub->period_end->addMonth(), 'snapshot' => $this->sub->snapshot, 'billing_details' => $this->sub->billing_details]);
+    expect(fn () => app(AgentCapacity::class)->quote($this->sub->fresh(), 1))->toThrow(HttpException::class);
+});

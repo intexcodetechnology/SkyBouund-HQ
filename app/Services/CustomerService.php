@@ -20,6 +20,9 @@ final class CustomerService
     {
         return DB::transaction(function () use ($id, $data, $actorId, $source) {
             $customer = $id ? Customer::query()->lockForUpdate()->findOrFail($id) : new Customer;
+            if (! $id) {
+                $customer->assigned_user_id = $actorId;
+            }
             Gate::authorize($id ? 'update' : 'create', $id ? $customer : Customer::class);
             if ($id) {
                 if ($customer->version !== (int) $data['version']) {

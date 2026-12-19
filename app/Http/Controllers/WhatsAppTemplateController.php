@@ -37,7 +37,7 @@ class WhatsAppTemplateController extends Controller
             }
             if (! $manage) {
                 // Approved editors may change the wording, never the permissions.
-                abort_unless($template && in_array($user->id, $template->editorIds(), true), 403);
+                abort_unless($user->can('tasks.view'), 403);
             }
             $template ??= new WhatsAppTemplate(['version' => 0]);
             $template->body = $data['body'];

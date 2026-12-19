@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { router, usePage } from "@inertiajs/react";
 import {
     createContext,
     useContext,
@@ -6,68 +6,68 @@ import {
     useState,
     type ComponentProps,
     type PropsWithChildren,
-} from 'react';
-import { toast } from 'sonner';
+} from "react";
+import { toast } from "sonner";
 
-type Cycle = 'monthly' | 'yearly';
+type Cycle = "monthly" | "yearly";
 const CheckoutContext = createContext<{
     cycle: Cycle;
     setCycle: (cycle: Cycle) => void;
-}>({ cycle: 'monthly', setCycle: () => {} });
+}>({ cycle: "monthly", setCycle: () => {} });
 const checkoutError = (message: string) =>
-    toast.error(message, { id: 'checkout-navigation-error' });
+    toast.error(message, { id: "checkout-navigation-error" });
 let navigating = false;
 
 /** Shared non-visual navigation guard; creating payment sessions remains a backend operation. */
-export function startCheckout(cycle?: Cycle) {
+export function startCheckout(cycle?: Cycle, planId?: string) {
     if (navigating) return;
     navigating = true;
     const release = () => {
         navigating = false;
     };
     try {
-        router.post('/checkout/start', cycle ? { cycle } : {}, {
-            showProgress: false,
-            onError: (errors) =>
-                checkoutError(
-                    errors.checkout ??
-                        Object.values(errors)[0] ??
-                        'Checkout could not be opened. Please try again.',
-                ),
-            onHttpException: () => {
-                release();
-                checkoutError(
-                    'Checkout could not be opened. Please refresh the page and try again.',
-                );
-                return false;
+        router.post(
+            "/checkout/start",
+            { ...(cycle ? { cycle } : {}), ...(planId ? { plan_id: planId } : {}) },
+            {
+                showProgress: false,
+                onError: (errors) =>
+                    checkoutError(
+                        errors.checkout ??
+                            Object.values(errors)[0] ??
+                            "Checkout could not be opened. Please try again.",
+                    ),
+                onHttpException: () => {
+                    release();
+                    checkoutError(
+                        "Checkout could not be opened. Please refresh the page and try again.",
+                    );
+                    return false;
+                },
+                onNetworkError: () => {
+                    release();
+                    checkoutError("Unable to connect. Check your connection and try again.");
+                    return false;
+                },
+                onFinish: release,
+                onCancel: release,
             },
-            onNetworkError: () => {
-                release();
-                checkoutError(
-                    'Unable to connect. Check your connection and try again.',
-                );
-                return false;
-            },
-            onFinish: release,
-            onCancel: release,
-        });
+        );
     } catch {
         release();
-        checkoutError('Checkout could not be opened. Please try again.');
+        checkoutError("Checkout could not be opened. Please try again.");
     }
 }
 
 export function PublicCheckoutProvider({ children }: PropsWithChildren) {
-    const [cycle, setCycle] = useState<Cycle>('monthly');
+    const [cycle, setCycle] = useState<Cycle>("monthly");
     const page = usePage<{ errors: { checkout?: string } }>();
     const error = page.props.errors?.checkout;
     useEffect(() => {
         if (error) checkoutError(error);
     }, [error]);
     return (
-        <CheckoutContext.Provider value={{ cycle, setCycle }}>
-            {children}
-        </CheckoutContext.Provider>
+        <CheckoutContext.Provider value={{ cycle, setCycle }}>{children}</CheckoutContext.Provider>
     );
 }
 
@@ -80,19 +80,18 @@ export function usePlansCheckoutCycle(cycle: Cycle) {
 
 export default function CheckoutLink({
     cycle,
-    children = 'Get Started',
+    planId,
+    children = "Get Started",
     onClick,
     ...props
-}: Omit<ComponentProps<'a'>, 'href'> & { cycle?: Cycle }) {
+}: Omit<ComponentProps<"a">, "href"> & { cycle?: Cycle; planId?: string }) {
     const page = usePage();
     const selected = useContext(CheckoutContext).cycle;
-    const interval =
-        cycle ??
-        (page.url.split(/[?#]/)[0] === '/plans' ? selected : undefined);
+    const interval = cycle ?? (page.url.split(/[?#]/)[0] === "/plans" ? selected : undefined);
     return (
         <a
             {...props}
-            href={`/checkout/start${interval ? `?cycle=${interval}` : ''}`}
+            href={`/checkout/start?${new URLSearchParams({ ...(interval ? { cycle: interval } : {}), ...(planId ? { plan_id: planId } : {}) })}`}
             onClick={(event) => {
                 onClick?.(event);
                 if (
@@ -102,11 +101,11 @@ export default function CheckoutLink({
                     event.ctrlKey ||
                     event.shiftKey ||
                     event.altKey ||
-                    props.target === '_blank'
+                    props.target === "_blank"
                 )
                     return;
                 event.preventDefault();
-                startCheckout(interval);
+                startCheckout(interval, planId);
             }}
         >
             {children}

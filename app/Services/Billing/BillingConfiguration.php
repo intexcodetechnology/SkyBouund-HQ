@@ -3,11 +3,51 @@
 namespace App\Services\Billing;
 
 use App\Models\Billing\Plan;
+use App\Models\Billing\Subscription;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class BillingConfiguration
 {
     public const FEATURES = ['dashboard', 'customers', 'tasks', 'agents', 'reports', 'products', 'auto-dialing', 'system-settings'];
+
+    public function publicPlans(): Collection
+    {
+        return Plan::whereIn('public_slot', [1, 2, 3])->orderBy('public_slot')->get();
+    }
+
+    public function isPublic(Plan $plan): bool
+    {
+        return in_array($plan->public_slot, [1, 2, 3], true);
+    }
+
+    public function purchasableFor(?User $actor, Plan $plan): bool
+    {
+        if ($this->isPublic($plan)) {
+            return true;
+        }
+
+        return $actor && Subscription::whereIn('organisation_id', app(BillingAccess::class)->organisationIds($actor))->where('plan_id', $plan->id)->where('purchase_type', 'subscription')->whereIn('status', ['active', 'expired', 'cancelled'])->exists();
+    }
+
+    public function quotedPlan(?User $actor, Plan $plan): Plan
+    {
+        if (! $actor) {
+            return $plan;
+        }
+        $copy = clone $plan;
+        foreach (['monthly', 'yearly'] as $cycle) {
+            $saved = Subscription::whereIn('organisation_id', app(BillingAccess::class)->organisationIds($actor))->where('plan_id', $plan->id)->where('cycle', $cycle)->where('purchase_type', 'subscription')->whereIn('status', ['active', 'expired', 'cancelled'])->orderByDesc('period_end')->first();
+            if ($saved) {
+                $copy->{$cycle.'_amount'} = (int) $saved->snapshot['subtotal'] + (int) $saved->extra_monthly_amount * ($cycle === 'yearly' ? 12 : 1);
+                $copy->limits = app(AgentCapacity::class)->limits($saved);
+                $copy->features = $saved->snapshot['features'];
+            }
+        }
+
+        return $copy;
+    }
 
     public function standardPlan(): ?Plan
     {

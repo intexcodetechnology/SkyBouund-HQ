@@ -1,4 +1,5 @@
-import { ArrowUpRight, ShieldCheck, Users } from 'lucide-react';
+import { router } from "@inertiajs/react";
+import { ArrowUpRight, ShieldCheck, Users } from "lucide-react";
 import {
     ConfirmedEditor,
     EmptyState,
@@ -12,8 +13,8 @@ import {
     statusOptions,
     timestamp,
     type Filters,
-} from '@/components/platform-ui';
-import { useState } from 'react';
+} from "@/components/platform-ui";
+import { useState } from "react";
 
 type Row = {
     id: number;
@@ -21,6 +22,7 @@ type Row = {
     email: string;
     account_status: string;
     platform_role: string | null;
+    portal_role?: string;
     company_name: string | null;
     organisation_id: string | null;
     workspace_status: string | null;
@@ -47,14 +49,14 @@ export default function Directory({
 }) {
     const [selected, setSelected] = useState<number | null>(null);
     const user = rows.find((row) => row.id === selected);
-    const subscribers = section === 'Subscribers';
+    const subscribers = section === "Subscribers";
     return (
         <PlatformShell
-            title={subscribers ? 'Subscriber Management' : 'User Management'}
+            title={subscribers ? "Subscriber Management" : "User Management"}
             description={
                 subscribers
-                    ? 'Review subscriber accounts, workspace availability and recorded subscription status in one place.'
-                    : 'Manage account access while preserving the designated Super Admin and subscriber permissions.'
+                    ? "Review subscriber accounts, workspace availability and recorded subscription status in one place."
+                    : "Manage account access while preserving the designated Super Admin and subscriber permissions."
             }
             action={
                 <span className="platform-status">
@@ -69,42 +71,39 @@ export default function Directory({
                 searchLabel="Search name, email or organization"
                 fields={[
                     {
-                        key: 'status',
-                        label: subscribers
-                            ? 'Subscription status'
-                            : 'Account status',
+                        key: "status",
+                        label: subscribers ? "Subscription status" : "Account status",
                         options: statusOptions(
                             subscribers
                                 ? [
-                                      'active',
-                                      'expired',
-                                      'pending_payment',
-                                      'pending_registration',
-                                      'pending_verification',
-                                      'suspended',
-                                      'cancelled',
+                                      "active",
+                                      "expired",
+                                      "pending_payment",
+                                      "pending_registration",
+                                      "pending_verification",
+                                      "suspended",
+                                      "cancelled",
                                   ]
-                                : [
-                                      'active',
-                                      'pending_verification',
-                                      'suspended',
-                                  ],
+                                : ["active", "pending_verification", "suspended"],
                         ),
                     },
                     ...(!subscribers
                         ? [
                               {
-                                  key: 'role',
-                                  label: 'Role',
+                                  key: "role",
+                                  label: "Role",
                                   options: [
                                       {
-                                          value: 'super_admin',
-                                          label: 'Super Admin',
+                                          value: "super_admin",
+                                          label: "Super Admin",
                                       },
                                       {
-                                          value: 'subscriber',
-                                          label: 'Subscriber',
+                                          value: "subscriber",
+                                          label: "Workspace accounts",
                                       },
+                                      { value: "admin", label: "Admin" },
+                                      { value: "agent", label: "Agent" },
+                                      { value: "manager", label: "Manager" },
                                   ],
                               },
                           ]
@@ -119,17 +118,15 @@ export default function Directory({
                             <tr>
                                 <th
                                     aria-sort={
-                                        filters.sort === 'name'
-                                            ? filters.direction === 'desc'
-                                                ? 'descending'
-                                                : 'ascending'
-                                            : 'none'
+                                        filters.sort === "name"
+                                            ? filters.direction === "desc"
+                                                ? "descending"
+                                                : "ascending"
+                                            : "none"
                                     }
                                 >
                                     <SortHeading
-                                        label={
-                                            subscribers ? 'Subscriber' : 'User'
-                                        }
+                                        label={subscribers ? "Subscriber" : "User"}
                                         field="name"
                                         filters={filters}
                                     />
@@ -165,7 +162,7 @@ export default function Directory({
                                                     .split(/\s+/)
                                                     .slice(0, 2)
                                                     .map((n) => n[0])
-                                                    .join('')}
+                                                    .join("")}
                                             </span>
                                             <div>
                                                 <strong>{row.name}</strong>
@@ -174,40 +171,34 @@ export default function Directory({
                                         </div>
                                     </td>
                                     <td>
-                                        {row.platform_role === 'super_admin' ? (
+                                        {row.platform_role === "super_admin" ? (
                                             <span className="platform-role">
                                                 <ShieldCheck size={12} />
                                                 Super Admin
                                             </span>
+                                        ) : row.portal_role === "admin" ? (
+                                            "Admin"
+                                        ) : row.portal_role === "manager" ? (
+                                            "Manager"
                                         ) : (
-                                            'Subscriber'
+                                            "Agent"
                                         )}
                                     </td>
                                     <td>
-                                        <strong>
-                                            {row.company_name ??
-                                                'No linked workspace'}
-                                        </strong>
+                                        <strong>{row.company_name ?? "No linked workspace"}</strong>
                                         {row.workspace_status && (
-                                            <small>
-                                                {row.workspace_status}
-                                            </small>
+                                            <small>{row.workspace_status}</small>
                                         )}
                                     </td>
                                     <td>
-                                        <StatusBadge
-                                            value={row.account_status}
-                                        />
+                                        <StatusBadge value={row.account_status} />
                                     </td>
                                     <td>
-                                        {row.platform_role === 'super_admin' ? (
+                                        {row.platform_role === "super_admin" ? (
                                             <small>Subscription exempt</small>
                                         ) : (
                                             <StatusBadge
-                                                value={
-                                                    row.subscription_status ??
-                                                    'not recorded'
-                                                }
+                                                value={row.subscription_status ?? "not recorded"}
                                             />
                                         )}
                                     </td>
@@ -241,30 +232,27 @@ export default function Directory({
                 hasMore={hasMore}
             />
             {user && (
-                <RecordDialog
-                    title={user.name}
-                    open
-                    onClose={() => setSelected(null)}
-                >
+                <RecordDialog title={user.name} open onClose={() => setSelected(null)}>
                     <dl className="platform-record-facts">
                         {Object.entries({
-                            'Account ID': user.id,
+                            "Account ID": user.id,
                             Email: user.email,
                             Role:
-                                user.platform_role === 'super_admin'
-                                    ? 'Super Admin'
-                                    : 'Subscriber',
-                            Organization: user.company_name ?? 'Not linked',
-                            'Workspace ID':
-                                user.organisation_id ?? 'Not provisioned',
-                            'Workspace status':
-                                user.workspace_status ?? 'Not provisioned',
-                            'Subscription status':
-                                user.platform_role === 'super_admin'
-                                    ? 'Exempt'
-                                    : (user.subscription_status ??
-                                      'Not recorded'),
-                            'Last login': timestamp(user.last_login_at, true),
+                                user.platform_role === "super_admin"
+                                    ? "Super Admin"
+                                    : user.portal_role === "admin"
+                                      ? "Admin"
+                                      : user.portal_role === "manager"
+                                        ? "Manager"
+                                        : "Agent",
+                            Organization: user.company_name ?? "Not linked",
+                            "Workspace ID": user.organisation_id ?? "Not provisioned",
+                            "Workspace status": user.workspace_status ?? "Not provisioned",
+                            "Subscription status":
+                                user.platform_role === "super_admin"
+                                    ? "Exempt"
+                                    : (user.subscription_status ?? "Not recorded"),
+                            "Last login": timestamp(user.last_login_at, true),
                             Registered: timestamp(user.created_at, true),
                         }).map(([key, value]) => (
                             <div key={key}>
@@ -273,11 +261,18 @@ export default function Directory({
                             </div>
                         ))}
                     </dl>
-                    {user.platform_role === 'super_admin' ? (
+                    {user.platform_role !== "super_admin" && (
+                        <button
+                            className="platform-row-action"
+                            onClick={() => router.post(`/platform/users/${user.id}/password-reset`)}
+                        >
+                            Queue password reset email
+                        </button>
+                    )}
+                    {user.platform_role === "super_admin" ? (
                         <p className="platform-footnote">
-                            The designated Super Admin is protected and cannot
-                            be suspended or modified through subscriber
-                            management.
+                            The designated Super Admin is protected and cannot be suspended or
+                            modified through subscriber management.
                         </p>
                     ) : (
                         <ConfirmedEditor
@@ -286,31 +281,29 @@ export default function Directory({
                             confirmation="This changes account availability. Verification, paid entitlement and workspace permissions will continue to be enforced."
                             initial={{
                                 status:
-                                    user.account_status === 'suspended'
-                                        ? 'active'
-                                        : 'suspended',
-                                reason: '',
+                                    user.account_status === "suspended" ? "active" : "suspended",
+                                reason: "",
                             }}
                             fields={[
                                 {
-                                    name: 'status',
-                                    label: 'Account availability',
-                                    type: 'select',
+                                    name: "status",
+                                    label: "Account availability",
+                                    type: "select",
                                     options: [
                                         {
-                                            value: 'active',
-                                            label: 'Reactivate · verification still required',
+                                            value: "active",
+                                            label: "Reactivate · verification still required",
                                         },
                                         {
-                                            value: 'suspended',
-                                            label: 'Suspend account access',
+                                            value: "suspended",
+                                            label: "Suspend account access",
                                         },
                                     ],
                                 },
                                 {
-                                    name: 'reason',
-                                    label: 'Administrative reason',
-                                    type: 'textarea',
+                                    name: "reason",
+                                    label: "Administrative reason",
+                                    type: "textarea",
                                     required: true,
                                 },
                             ]}

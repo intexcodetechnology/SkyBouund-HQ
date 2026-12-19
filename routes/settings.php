@@ -5,11 +5,14 @@ use App\Http\Controllers\Settings\AvatarController;
 use App\Http\Controllers\Settings\EmailController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TemporaryPasswordController;
 use App\Http\Middleware\UseTenantWorkspace;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('settings/temporary-password', [TemporaryPasswordController::class, 'edit']);
+    Route::post('settings/temporary-password', [TemporaryPasswordController::class, 'update'])->middleware('throttle:6,1');
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->middleware(UseTenantWorkspace::class.':navigation')->name('profile.edit');

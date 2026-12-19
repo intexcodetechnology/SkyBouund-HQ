@@ -8,6 +8,8 @@ use App\Models\ProductModel;
 use App\Models\Task;
 use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
+use App\Services\Billing\AgentCapacity;
+use App\Services\Billing\BillingAccess;
 use App\Services\Tenancy\TenantContext;
 use App\Services\WorkspacePreferences;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +25,7 @@ class WorkspaceController extends Controller
         abort_unless($request->user()->can('dashboard.view'), 403);
         $taskQuery = Task::query()->when(! $request->user()->can('tasks.manage'), fn ($q) => $q->where('assigned_user_id', $request->user()->id));
         $scope = app(TenantContext::class)->current();
+        $subscription = app(BillingAccess::class)->current($scope['organisation_id']);
 
         app(AuditLog::class)->record($request->user()->id, 'dashboard.viewed', 'dashboard');
 
@@ -31,6 +34,11 @@ class WorkspaceController extends Controller
                 'customers' => Customer::count(), 'closed' => Lead::whereHas('customer')->where('action_status', 'closed')->count(),
                 'agents' => DB::table('branch_memberships')->where($scope)->where('active', true)->count(),
                 'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
+                'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
+                'available_slots' => $subscription ? app(AgentCapacity::class)->usage($subscription)['available'] : 0,
+                'active_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->whereNotNull('u.agent_code')->where('u.account_status', 'active')->count(),
+                'total_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->count(),
+                'total_calls' => null, 'successful_calls' => null,
             ],
             'outcomes' => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
             'reminders' => $taskQuery->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),

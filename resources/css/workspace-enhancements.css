@@ -1,0 +1,41 @@
+/* Shared form controls used by the new workspace management tools. */
+.hq-input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    margin-top: 6px;
+    padding: 9px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--field-background);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+}
+.hq-input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.hq-input:disabled {
+    opacity: 0.6;
+}
+.hq-input::placeholder {
+    color: var(--text-secondary);
+}
+.hq-input[aria-invalid="true"] {
+    border-color: var(--error-text);
+}
+.workspace-agent-tools,
+.workspace-agent-tools form,
+.workspace-agent-tools label {
+    min-width: 0;
+    max-width: 100%;
+}
+.workspace-agent-tools {
+    overflow-wrap: anywhere;
+}
+.workspace-agent-tools table {
+    min-width: 700px;
+}

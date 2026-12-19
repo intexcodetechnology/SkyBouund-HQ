@@ -1,4 +1,4 @@
-import { Head, Link, useRemember } from '@inertiajs/react';
+import { Head, Link, useRemember } from "@inertiajs/react";
 import {
     ArrowRight,
     Building2,
@@ -13,29 +13,27 @@ import {
     Settings2,
     UsersRound,
     type LucideIcon,
-} from 'lucide-react';
-import PublicNavbar from '@/components/public-navbar';
-import CheckoutLink, {
-    usePlansCheckoutCycle,
-} from '@/components/checkout-link';
-import { money } from '@/components/billing-ui';
-import type { Plan } from '@/pages/billing/types';
-import '../../../css/pricing.css';
+} from "lucide-react";
+import PublicNavbar from "@/components/public-navbar";
+import CheckoutLink, { usePlansCheckoutCycle } from "@/components/checkout-link";
+import { money } from "@/components/billing-ui";
+import type { Plan } from "@/pages/billing/types";
+import "../../../css/pricing.css";
 
 const features: Record<string, string> = {
-    dashboard: 'Workspace dashboard',
-    customers: 'Customer Database',
-    tasks: 'Task Management',
-    agents: 'Agent Management',
-    reports: 'Reports & Analytics',
-    products: 'Product Management',
-    'auto-dialing': 'Calling workspace',
-    'system-settings': 'Organization settings',
+    dashboard: "Workspace dashboard",
+    customers: "Customer Database",
+    tasks: "Task Management",
+    agents: "Agent Management",
+    reports: "Reports & Analytics",
+    products: "Product Management",
+    "auto-dialing": "Calling workspace",
+    "system-settings": "Organization settings",
 };
 const limits: Record<string, string> = {
-    users: 'Users',
-    agents: 'Agents',
-    branches: 'Branches',
+    users: "Users",
+    agents: "Agents",
+    branches: "Branches",
 };
 const featureIcons: Record<string, LucideIcon> = {
     dashboard: LayoutDashboard,
@@ -44,49 +42,36 @@ const featureIcons: Record<string, LucideIcon> = {
     agents: UsersRound,
     reports: ChartNoAxesCombined,
     products: Package,
-    'auto-dialing': Phone,
-    'system-settings': Building2,
+    "auto-dialing": Phone,
+    "system-settings": Building2,
 };
 const limitIcons: Record<string, LucideIcon> = {
     users: UsersRound,
     agents: Headset,
     branches: Building2,
 };
-function PlanListIcon({
-    name,
-    usage = false,
-}: {
-    name: string;
-    usage?: boolean;
-}) {
+function PlanListIcon({ name, usage = false }: { name: string; usage?: boolean }) {
     const Icon = (usage ? limitIcons : featureIcons)[name] ?? Settings2;
-    return (
-        <Icon
-            className="plan-list-icon"
-            strokeWidth={1.75}
-            aria-hidden="true"
-        />
-    );
+    return <Icon className="plan-list-icon" strokeWidth={1.75} aria-hidden="true" />;
 }
 export default function Pricing({
     plans,
     signupAvailable,
     testMode = false,
-    selectedCycle = 'monthly',
+    selectedCycle = "monthly",
 }: {
     plans: Plan[];
     signupAvailable: boolean;
     testMode?: boolean;
-    selectedCycle?: 'monthly' | 'yearly';
+    selectedCycle?: "monthly" | "yearly";
 }) {
-    const [cycle, setCycle] = useRemember<'monthly' | 'yearly'>(
+    const [cycle, setCycle] = useRemember<"monthly" | "yearly">(
         selectedCycle,
-        'plans.billing-cycle',
+        "plans.billing-cycle",
     );
     usePlansCheckoutCycle(cycle);
-    const cycleName = cycle === 'monthly' ? 'Monthly' : 'Yearly';
-    const purchasable =
-        signupAvailable && plans.some((p) => !!p[`${cycle}_amount`]);
+    const cycleName = cycle === "monthly" ? "Monthly" : "Yearly";
+    const purchasable = signupAvailable && plans.some((p) => !!p[`${cycle}_amount`]);
     return (
         <>
             <PublicNavbar />
@@ -97,58 +82,47 @@ export default function Pricing({
                 </a>
                 <div className="public-container container">
                     <main id="subscription-main">
-                        <section
-                            className="hero"
-                            aria-labelledby="subscription-title"
-                        >
-                            <div className="eyebrow">
-                                SkyBound HQ subscriptions
-                            </div>
+                        <section className="hero" aria-labelledby="subscription-title">
+                            <div className="eyebrow">SkyBound HQ subscriptions</div>
                             <h1 id="subscription-title">
                                 One command centre.
                                 <br />
                                 <span>A plan that grows with you.</span>
                             </h1>
                             <p className="intro">
-                                Bring your calling workflows, customer
-                                relationships, team tasks and reporting
-                                together.{' '}
+                                Bring your calling workflows, customer relationships, team tasks and
+                                reporting together.{" "}
                                 {plans.length
-                                    ? 'One subscription package. Choose monthly or yearly billing for your organization.'
-                                    : 'Explore the platform while we finalize our subscription offerings.'}
+                                    ? "Choose a monthly package for 5, 10 or 15 users, including your Admin."
+                                    : "Explore the platform while we finalize our subscription offerings."}
                             </p>
                             {testMode && (
                                 <p className="billing-note">
-                                    DEVELOPMENT / TEST ONLY — displayed amounts
-                                    are for simulated payments. No real money
-                                    will be charged.
+                                    DEVELOPMENT / TEST ONLY — displayed amounts are for simulated
+                                    payments. No real money will be charged.
                                 </p>
                             )}
                             <div className="billing">
-                                <div
-                                    className="switch"
-                                    role="group"
-                                    aria-label="Billing cycle"
-                                >
-                                    {(['monthly', 'yearly'] as const).map(
-                                        (value) => (
-                                            <button
-                                                key={value}
-                                                type="button"
-                                                aria-pressed={cycle === value}
-                                                onClick={() => setCycle(value)}
-                                            >
-                                                {value === 'monthly'
-                                                    ? 'Monthly'
-                                                    : 'Yearly'}
-                                            </button>
-                                        ),
-                                    )}
+                                <div className="switch" role="group" aria-label="Billing cycle">
+                                    {(
+                                        [
+                                            "monthly",
+                                            ...(plans.some((p) => !!p.yearly_amount)
+                                                ? ["yearly" as const]
+                                                : []),
+                                        ] as const
+                                    ).map((value) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            aria-pressed={cycle === value}
+                                            onClick={() => setCycle(value)}
+                                        >
+                                            {value === "monthly" ? "Monthly" : "Yearly"}
+                                        </button>
+                                    ))}
                                 </div>
-                                <span
-                                    className="billing-note"
-                                    aria-live="polite"
-                                >
+                                <span className="billing-note" aria-live="polite">
                                     {cycleName} billing · MYR
                                 </span>
                             </div>
@@ -160,40 +134,36 @@ export default function Pricing({
                                     const enabled = signupAvailable && !!amount;
                                     return (
                                         <article
-                                            className={`plan animated-card${index === 1 ? ' featured' : ''}`}
+                                            className={`plan animated-card${index === 1 ? " featured" : ""}`}
                                             key={plan.id}
                                             aria-labelledby={`plan-${plan.id}`}
                                         >
                                             <div className="tier">
                                                 {testMode
-                                                    ? 'TEST subscription package'
-                                                    : 'SkyBound HQ plan'}
+                                                    ? "TEST subscription package"
+                                                    : "SkyBound HQ plan"}
                                             </div>
-                                            <h3
-                                                className="plan-name"
-                                                id={`plan-${plan.id}`}
-                                            >
+                                            <h3 className="plan-name" id={`plan-${plan.id}`}>
                                                 {plan.name}
                                             </h3>
                                             <p className="description">
                                                 {plan.description ||
-                                                    'A configurable workspace for your organization.'}
+                                                    "A configurable workspace for your organization."}
                                             </p>
 
                                             <div className="price">
                                                 <strong>
-                                                    {amount
-                                                        ? money(amount)
-                                                        : 'Not offered'}
+                                                    {amount ? money(amount) : "Not offered"}
                                                 </strong>
                                                 <small>
                                                     {amount
-                                                        ? `Per ${cycle === 'monthly' ? 'month' : 'year'} · MYR`
+                                                        ? `Per ${cycle === "monthly" ? "month" : "year"} · MYR`
                                                         : `${cycleName} billing is not available for this plan`}
                                                 </small>
                                             </div>
                                             {enabled ? (
                                                 <CheckoutLink
+                                                    planId={plan.id}
                                                     cycle={cycle}
                                                     className="button cyan"
                                                 >
@@ -201,10 +171,7 @@ export default function Pricing({
                                                     <ArrowRight aria-hidden="true" />
                                                 </CheckoutLink>
                                             ) : (
-                                                <button
-                                                    className="button disabled"
-                                                    disabled
-                                                >
+                                                <button className="button disabled" disabled>
                                                     Not yet available
                                                 </button>
                                             )}
@@ -216,68 +183,49 @@ export default function Pricing({
                                                     .filter(([, on]) => on)
                                                     .map(([name]) => (
                                                         <li key={name}>
-                                                            <PlanListIcon
-                                                                name={name}
-                                                            />
+                                                            <PlanListIcon name={name} />
                                                             {features[name] ??
-                                                                name.replaceAll(
-                                                                    '-',
-                                                                    ' ',
-                                                                )}
+                                                                name.replaceAll("-", " ")}
                                                         </li>
                                                     ))}
                                             </ul>
                                             <div className="plan-limits">
-                                                <p className="plan-section-label">
-                                                    Usage limits
-                                                </p>
+                                                <p className="plan-section-label">Usage limits</p>
                                                 <ul aria-label="Usage limits">
-                                                    {Object.entries(
-                                                        plan.limits,
-                                                    ).map(([name, value]) => (
-                                                        <li key={name}>
-                                                            <PlanListIcon
-                                                                name={name}
-                                                                usage
-                                                            />
-                                                            {value}{' '}
-                                                            {(
-                                                                limits[name] ??
-                                                                name
-                                                            ).toLowerCase()}
-                                                        </li>
-                                                    ))}
+                                                    {Object.entries(plan.limits).map(
+                                                        ([name, value]) => (
+                                                            <li key={name}>
+                                                                <PlanListIcon name={name} usage />
+                                                                {value}{" "}
+                                                                {(
+                                                                    limits[name] ?? name
+                                                                ).toLowerCase()}
+                                                            </li>
+                                                        ),
+                                                    )}
                                                 </ul>
                                             </div>
                                             {plan.terms && (
-                                                <p className="plan-note">
-                                                    {plan.terms}
-                                                </p>
+                                                <p className="plan-note">{plan.terms}</p>
                                             )}
 
                                             <p className="plan-note">
                                                 {enabled
-                                                    ? 'Taxes, if configured, are calculated at checkout.'
-                                                    : 'Checkout opens after the required configuration is approved.'}
+                                                    ? "Taxes, if configured, are calculated at checkout."
+                                                    : "Checkout opens after the required configuration is approved."}
                                             </p>
                                         </article>
                                     );
                                 })}
                                 {plans.length === 0 && (
                                     <article className="plan animated-card">
-                                        <h3 className="plan-name">
-                                            SkyBound HQ subscription
-                                        </h3>
+                                        <h3 className="plan-name">SkyBound HQ subscription</h3>
                                         <p className="description">
-                                            One package with monthly or yearly
-                                            billing. Pricing and checkout will
-                                            appear after the Super Admin
-                                            configures and approves the offer.
+                                            Monthly packages for 5, 10 or 15 users. Pricing and
+                                            checkout will appear after the Super Admin configures
+                                            and approves the offer.
                                         </p>
-                                        <button
-                                            className="button disabled"
-                                            disabled
-                                        >
+                                        <button className="button disabled" disabled>
                                             Not yet available
                                         </button>
                                     </article>
@@ -285,31 +233,23 @@ export default function Pricing({
                             </div>
                             {!purchasable && (
                                 <div className="notice" role="status">
-                                    <Info
-                                        className="notice-icon"
-                                        aria-hidden="true"
-                                    />
+                                    <Info className="notice-icon" aria-hidden="true" />
                                     <span>
                                         <strong>
                                             {plans.length
-                                                ? 'Checkout is not available for this billing cycle yet.'
-                                                : 'Subscriptions are not available for purchase yet.'}
-                                        </strong>{' '}
-                                        Approved plans, prices, billing
-                                        configuration and published policies are
-                                        required before checkout can open.{' '}
+                                                ? "Checkout is not available for this billing cycle yet."
+                                                : "Subscriptions are not available for purchase yet."}
+                                        </strong>{" "}
+                                        Approved plans, prices, billing configuration and published
+                                        policies are required before checkout can open.{" "}
                                         {plans.length === 0
-                                            ? 'The cards above describe platform capabilities, not subscription tiers.'
-                                            : 'Select another available cycle or check back after configuration is complete.'}
+                                            ? "The cards above describe platform capabilities, not subscription tiers."
+                                            : "Select another available cycle or check back after configuration is complete."}
                                     </span>
                                 </div>
                             )}
                         </section>
-                        <section
-                            className="section"
-                            id="faq"
-                            aria-labelledby="faq-title"
-                        >
+                        <section className="section" id="faq" aria-labelledby="faq-title">
                             <h2 className="section-title" id="faq-title">
                                 Frequently asked questions
                             </h2>
@@ -318,51 +258,35 @@ export default function Pricing({
                             </p>
                             <div className="faq">
                                 <details>
-                                    <summary>
-                                        Can I subscribe right now?
-                                    </summary>
+                                    <summary>Can I subscribe right now?</summary>
                                     <p>
                                         {purchasable
-                                            ? 'Yes. Choose a billing interval, complete test payment, register your account, and verify your email to activate your workspace.'
-                                            : 'Checkout opens only after approved subscription plans, billing details and legal policies are configured. Unavailable offers cannot be purchased.'}
+                                            ? "Yes. Choose a billing interval, complete test payment, register your account, and verify your email to activate your workspace."
+                                            : "Checkout opens only after approved subscription plans, billing details and legal policies are configured. Unavailable offers cannot be purchased."}
                                     </p>
                                 </details>
                                 <details>
-                                    <summary>
-                                        Will there be monthly and yearly
-                                        billing?
-                                    </summary>
+                                    <summary>How are the subscription packages billed?</summary>
                                     <p>
-                                        SkyBound HQ supports both cycles. Each
-                                        published plan shows the cycles and
-                                        prices configured by the platform
+                                        The current packages are billed monthly. Each published plan
+                                        shows the cycles and prices configured by the platform
                                         administrator.
                                     </p>
                                 </details>
                                 <details>
-                                    <summary>
-                                        Can I access the dashboard before
-                                        payment?
-                                    </summary>
+                                    <summary>Can I access the dashboard before payment?</summary>
                                     <p>
-                                        Under the pay-first model, paid
-                                        dashboard access begins once payment has
-                                        been verified, the subscription is
-                                        activated, and workspace setup is
-                                        complete.
+                                        Under the pay-first model, paid dashboard access begins once
+                                        payment has been verified, the subscription is activated,
+                                        and workspace setup is complete.
                                     </p>
                                 </details>
                                 <details>
-                                    <summary>
-                                        Can I log in without an active
-                                        subscription?
-                                    </summary>
+                                    <summary>Can I log in without an active subscription?</summary>
                                     <p>
-                                        Yes. Registered customers can log in to
-                                        resolve verification, subscription or
-                                        payment issues. Paid workspace features
-                                        remain restricted until access is
-                                        activated.
+                                        Yes. Registered customers can log in to resolve
+                                        verification, subscription or payment issues. Paid workspace
+                                        features remain restricted until access is activated.
                                     </p>
                                 </details>
                             </div>
@@ -371,8 +295,8 @@ export default function Pricing({
                             <div>
                                 <h2>Already have an account?</h2>
                                 <p>
-                                    Sign in to review your subscription status
-                                    or continue your SkyBound HQ setup.
+                                    Sign in to review your subscription status or continue your
+                                    SkyBound HQ setup.
                                 </p>
                             </div>
                             <Link className="button cyan" href="/login">

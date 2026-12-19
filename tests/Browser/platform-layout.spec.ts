@@ -5,12 +5,12 @@ const pages = [
     ['/platform', 'Platform Overview'],
     ['/platform/subscribers', 'Subscribers'],
     ['/platform/organizations', 'Organizations'],
-    ['/platform/plans', 'Subscription Plans'],
-    ['/platform/subscriptions', 'Subscriptions'],
-    ['/platform/payments', 'Payments'],
-    ['/platform/invoices', 'Invoices'],
+    ['/platform/plans', 'Subscriptions & Plans'],
+    ['/platform/subscriptions', 'Subscriptions & Plans'],
+    ['/platform/payments', 'Payments & Invoices'],
+    ['/platform/invoices', 'Payments & Invoices'],
     ['/platform/users', 'Users'],
-    ['/platform/configuration', 'System Configuration'],
+    ['/platform/configuration', 'System Configuration / Workspace Settings'],
     ['/platform/audit', 'Audit Logs'],
 ];
 
@@ -45,7 +45,7 @@ test('Super Admin management has one full-width sidebar while personal settings 
                 'width',
                 '290px',
             );
-            await expect(navigation.getByRole('link')).toHaveCount(10);
+            await expect(navigation.getByRole('link')).toHaveCount(8);
             await expect(
                 navigation.getByRole('link', { name: title, exact: true }),
             ).toHaveAttribute('aria-current', 'page');
@@ -106,7 +106,7 @@ test('Super Admin management has one full-width sidebar while personal settings 
                 'width',
                 '80px',
             );
-            await expect(navigation.getByRole('link')).toHaveCount(10);
+            await expect(navigation.getByRole('link')).toHaveCount(8);
             await expect(
                 page.getByRole('link', { name: /renew|change plan/i }),
             ).toHaveCount(0);
@@ -134,5 +134,23 @@ test('Super Admin management has one full-width sidebar while personal settings 
                 ).toBe(true);
             }
         }
+    }
+});
+
+test('grouped navigation keeps plans and invoices reachable without duplicate sidebar entries', async ({ page }) => {
+    await login(page, '.local/e2e-platform-login.json');
+    const navigation = page.getByRole('navigation', { name: 'Main navigation', exact: true });
+    for (const [path, label, destination, target] of [
+        ['/platform/subscriptions', 'Subscriptions & Plans', 'Plans', '/platform/plans'],
+        ['/platform/payments', 'Payments & Invoices', 'Invoices', '/platform/invoices'],
+    ]) {
+        await page.goto(path);
+        await page.getByRole('navigation', { name: 'Section navigation' })
+            .getByRole('link', { name: destination, exact: true }).click();
+        await page.waitForURL(`**${target}`);
+        await expect(navigation.getByRole('link', { name: label, exact: true }))
+            .toHaveAttribute('aria-current', 'page');
+        await expect(navigation.locator('a[aria-current="page"]')).toHaveCount(1);
+        await expect(page.locator('.hq-header h1')).toHaveCount(1);
     }
 });

@@ -5,22 +5,16 @@ const portalMenus = {
         'Platform Overview',
         'Subscribers',
         'Organizations',
-        'Subscription Plans',
-        'Subscriptions',
-        'Payments',
-        'Invoices',
+        'Subscriptions & Plans',
+        'Payments & Invoices',
         'Users',
-        'System Configuration',
+        'System Configuration / Workspace Settings',
         'Audit Logs',
     ],
     subscriber: [
         'Dashboard',
-        'Auto Dialing',
-        'Catalogue & Template',
-        'Customer Database',
         'Agent Management',
         'Reports & Analytics',
-        'System Settings',
     ],
 };
 
@@ -171,7 +165,7 @@ test('both portals share sidebar geometry, hover styling and centered collapsed 
         await expect(profile).toHaveAttribute('href', '/settings/profile');
         await page.keyboard.press('Escape');
         await expect(page.locator('.hq-sidebar-tooltip')).toHaveCount(0);
-        await page.locator('.hq-header h2').click();
+        await page.locator('.hq-header h1').click();
         await sidebar.screenshot({
             path: `design/previews/sidebar-unified-${portal}-collapsed.png`,
         });
@@ -259,9 +253,9 @@ test('mobile drawer preserves labels and footer controls, traps keyboard focus a
         .getByRole('button', { name: 'Open navigation', exact: true })
         .click();
     await sidebar
-        .getByRole('link', { name: 'Catalogue & Template', exact: true })
+        .getByRole('link', { name: 'Agent Management', exact: true })
         .click();
-    await page.waitForURL('**/catalogue-template');
+    await page.waitForURL('**/agents');
     await expect(
         page.getByRole('dialog', { name: 'Workspace navigation' }),
     ).toHaveCount(0);

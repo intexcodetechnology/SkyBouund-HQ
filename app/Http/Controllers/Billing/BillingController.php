@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Billing;
 use App\Http\Controllers\Controller;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
+use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
+use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
+use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoicePdf;
+use App\Services\Billing\SubscriberBilling;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,31 +28,37 @@ final class BillingController extends Controller
         $access = app(BillingAccess::class);
         $ids = $access->organisationIds($r->user());
         $selected = $r->validate(['organisation' => 'nullable|uuid'])['organisation'] ?? ($ids[0] ?? null);
-        abort_if($selected && !in_array($selected, $ids, true), 404);
-        $orders = Subscription::where(fn ($q) => $q->where('organisation_id', $selected)->when(!$selected, fn ($q) => $q->where('buyer_id', $r->user()->id)))->latest()->orderByDesc('id')->get();
+        abort_if($selected && ! in_array($selected, $ids, true), 404);
+        $orders = Subscription::where(fn ($q) => $q->where('organisation_id', $selected)->when(! $selected, fn ($q) => $q->where('buyer_id', $r->user()->id)))->latest()->orderByDesc('id')->get();
         $current = ($selected ? $access->current($selected) : null) ?? $orders->first(fn ($order) => in_array($order->status, ['active', 'expired', 'cancelled', 'suspended'], true)) ?? $orders->first();
         $history = Payment::whereIn('subscription_id', $orders->pluck('id'))->with(['subscription:id,cycle,snapshot,billing_details', 'invoice:id,number,payment_id'])
             ->latest()->orderByDesc('id')->paginate(10)->withQueryString();
-        $configuration = app(\App\Services\Billing\BillingConfiguration::class);
-        $plan = $configuration->standardPlan();
-        $state = app(\App\Services\Billing\SubscriberBilling::class)->state($selected);
+        $configuration = app(BillingConfiguration::class);
+        $plan = $current && $current->purchase_type === 'subscription' ? Plan::find($current->plan_id) : $configuration->standardPlan();
+        $state = app(SubscriberBilling::class)->state($selected);
+        if ($plan) {
+            $plan = $configuration->quotedPlan($r->user(), $plan);
+        }
+
         return Inertia::render('billing/index', [
             'orders' => $orders, 'currentSubscription' => $current,
             'organisations' => DB::connection('billing')->table('organisations')->whereIn('id', $ids)->get(),
             'selectedOrganisation' => $selected, 'registration' => Registration::where('user_id', $r->user()->id)->first(),
             'payments' => $history->items(), 'transactionPagination' => ['current_page' => $history->currentPage(), 'last_page' => $history->lastPage(), 'total' => $history->total(), 'links' => $history->linkCollection()],
             'billingState' => $state,
+            'capacityUsage' => $current && $current->purchase_type === 'subscription' ? app(AgentCapacity::class)->usage($current) : null,
             'availablePlan' => $configuration->ready() && $configuration->dummyEnabled() && $plan && $configuration->available($plan) ? $plan : null,
             'dummyEnabled' => $configuration->dummyEnabled(),
-            'mailConfigured' => !in_array(config('mail.default'), ['log', 'array'], true),
+            'mailConfigured' => ! in_array(config('mail.default'), ['log', 'array'], true),
         ]);
     }
 
     public function preferences(Request $r, string $organisation): RedirectResponse
     {
         $data = $r->validate(['email_receipts' => 'sometimes|required|boolean', 'backup_methods' => 'sometimes|required|boolean']);
-        abort_if(!$data, 422);
-        app(\App\Services\Billing\SubscriberBilling::class)->preferences($r->user(), $organisation, $data);
+        abort_if(! $data, 422);
+        app(SubscriberBilling::class)->preferences($r->user(), $organisation, $data);
+
         return back()->with('success', 'Billing preferences saved.');
     }
 
@@ -56,7 +66,8 @@ final class BillingController extends Controller
     {
         abort_if(array_diff(array_keys($r->all()), ['action', 'method_id', 'profile', '_token']), 422, 'Only predefined fictional test methods are accepted.');
         $data = $r->validate(['action' => 'required|in:add,default,remove', 'method_id' => 'nullable|required_unless:action,add|uuid', 'profile' => 'nullable|required_if:action,add|in:demo-card-a,demo-card-b,demo-card-c']);
-        app(\App\Services\Billing\SubscriberBilling::class)->method($r->user(), $organisation, $data['action'], $data['method_id'] ?? null, $data['profile'] ?? null);
+        app(SubscriberBilling::class)->method($r->user(), $organisation, $data['action'], $data['method_id'] ?? null, $data['profile'] ?? null);
+
         return back()->with('success', 'Fictional payment method updated. No card credentials were collected.');
     }
 
@@ -69,6 +80,7 @@ final class BillingController extends Controller
             $order->update(['cancel_at_period_end' => false]);
             app(BillingAccess::class)->audit($r->user()->id, 'subscription.renewal_resumed', $order->id, $order->organisation_id);
         });
+
         return back()->with('success', 'Cancellation removed. Renewals still require an authorized payment; no automatic charge is scheduled.');
     }
 
@@ -76,6 +88,7 @@ final class BillingController extends Controller
     {
         $payment = Payment::findOrFail($payment);
         $order = app(BillingAccess::class)->order($r->user(), $payment->subscription_id);
+
         return Inertia::render('billing/transaction', ['payment' => $payment, 'order' => $order,
             'invoice' => Invoice::where('payment_id', $payment->id)->first(['id', 'number', 'issued_at', 'document'])]);
     }
@@ -139,6 +152,7 @@ final class BillingController extends Controller
         $invoice = Invoice::whereKey($invoice)->whereIn('organisation_id', app(BillingAccess::class)->organisationIds($r->user()))->firstOrFail();
 
         $type = $r->validate(['type' => 'nullable|in:invoice,receipt'])['type'] ?? 'invoice';
+
         return response(app(InvoicePdf::class)->render($invoice, $type))->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="'.$invoice->number.($type === 'receipt' ? '-receipt' : '').'.pdf"')->header('Cache-Control', 'private, no-store');
     }
 
@@ -179,8 +193,13 @@ final class BillingController extends Controller
     {
         abort_unless(in_array($organisation, app(BillingAccess::class)->organisationIds($r->user()), true), 404);
         $data = $r->validate(['company' => 'required|string|max:255', 'address' => 'required|string|max:1500', 'email' => 'required|email|max:255', 'registration_number' => 'nullable|string|max:120', 'tax_id' => 'nullable|string|max:120', 'name' => 'sometimes|required|string|max:255', 'phone' => 'nullable|string|max:32']);
-        app(\App\Services\Billing\SubscriberBilling::class)->update($r->user(), $organisation, function ($settings) use ($data) { $settings['billing'] = $data; return $settings; });
+        app(SubscriberBilling::class)->update($r->user(), $organisation, function ($settings) use ($data) {
+            $settings['billing'] = $data;
+
+            return $settings;
+        });
         app(BillingAccess::class)->audit($r->user()->id, 'billing.details_updated', $organisation, $organisation);
+
         return back()->with('success', 'Billing profile updated. Existing orders and invoices remain unchanged. Review these details during your next checkout.');
     }
 }

@@ -24,7 +24,7 @@ final class PlatformPresentation
         $filters = $request->validate([
             'search' => 'nullable|string|max:150', 'status' => 'nullable|string|max:40',
             'actor' => ['nullable', 'string', 'regex:/^(system|[1-9][0-9]{0,18})$/'], 'organization' => 'nullable|uuid',
-            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin',
+            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent,manager',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'sort' => 'nullable|in:name,email,created_at,status,company_name,amount,issued_at',
             'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1|max:1000000',
@@ -226,7 +226,10 @@ final class PlatformPresentation
         $base = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->leftJoin('organisations as o', 'o.id', '=', 'r.organisation_id')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name', 'r.organisation_id', 'o.workspace_status')
+            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'o.workspace_status')
+            ->selectRaw('COALESCE(r.company_name,(SELECT o2.name FROM organisation_members m2 JOIN organisations o2 ON o2.id=m2.organisation_id WHERE m2.user_id=u.id AND m2.active=1 LIMIT 1)) as company_name')
+            ->selectRaw('COALESCE(r.organisation_id,(SELECT m2.organisation_id FROM organisation_members m2 WHERE m2.user_id=u.id AND m2.active=1 LIMIT 1)) as organisation_id')
+            ->selectRaw("CASE WHEN u.platform_role='super_admin' THEN 'super_admin' WHEN EXISTS(SELECT 1 FROM organisation_members m2 WHERE m2.user_id=u.id AND m2.is_admin=1 AND m2.active=1) THEN 'admin' WHEN EXISTS(SELECT 1 FROM model_has_roles mr JOIN roles rr ON rr.id=mr.role_id WHERE mr.model_id=u.id AND rr.name='manager') THEN 'manager' ELSE 'agent' END as portal_role")
             ->selectSub($db->table('subscriptions as s')->where(fn ($q) => $q->whereColumn('s.buyer_id', 'u.id')->orWhereColumn('s.organisation_id', 'r.organisation_id'))->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
         $counts = $db->query()->fromSub(clone $base, 'directory')->selectRaw("COUNT(*) as total, SUM(account_status = 'active') as active, SUM(account_status = 'suspended') as suspended, SUM(account_status = 'pending_verification') as pending")->first();
         $q = $db->query()->fromSub($base, 'directory');
@@ -234,7 +237,7 @@ final class PlatformPresentation
             $q->where($section === 'Subscribers' ? 'subscription_status' : 'account_status', $f['status']);
         }
         if (! empty($f['role'])) {
-            $f['role'] === 'super_admin' ? $q->where('platform_role', 'super_admin') : $q->whereNull('platform_role');
+            $f['role'] === 'subscriber' ? $q->whereNull('platform_role') : $q->where('portal_role', $f['role']);
         }
         if (! empty($f['search'])) {
             $term = '%'.addcslashes($f['search'], '%_\\').'%';
