@@ -153,7 +153,9 @@ final class BillingService
         $users = $db->table('branch_memberships')->where('organisation_id', $org)->where('active', true)->distinct()->count('user_id');
         $agents = $db->table('model_has_roles as mr')->join('roles as r', 'r.id', '=', 'mr.role_id')->where('mr.organisation_id', $org)->whereIn('r.name', ['agent', 'Agent'])->distinct()->count('mr.model_id');
         $branches = $db->table('branches')->where('organisation_id', $org)->count();
-        if ($users > $limits['users'] || $agents > $limits['agents'] || $branches > $limits['branches']) {
+        // Extra paid seats granted by the Super Admin carry over to the new plan.
+        $extra = (int) $db->table('organisations')->where('id', $org)->value('extra_user_seats');
+        if ($users > $limits['users'] + $extra || $agents > $limits['agents'] || $branches > $limits['branches']) {
             throw ValidationException::withMessages(['plan_id' => 'Current workspace usage exceeds the selected plan limits. Reduce usage before changing plans.']);
         }
     }

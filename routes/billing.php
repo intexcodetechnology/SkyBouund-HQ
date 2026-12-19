@@ -73,6 +73,9 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatf
     foreach (['organizations' => 'Organizations', 'plans' => 'Plans', 'payments' => 'Payments', 'invoices' => 'Invoices', 'configuration' => 'Configuration', 'audit' => 'Audit', 'subscriptions' => 'Subscriptions'] as $path => $section) {
         Route::get('/'.$path, [PlatformController::class, 'index'])->defaults('section', $section);
     }
+    Route::post('/users', [PlatformPortalController::class, 'storeUser'])->middleware('throttle:20,1');
     Route::post('/users/{user}/status', [PlatformPortalController::class, 'user'])->whereNumber('user');
+    Route::delete('/users/{user}', [PlatformPortalController::class, 'destroyUser'])->whereNumber('user');
+    Route::post('/organizations/{organisation}/seats', [PlatformPortalController::class, 'seats'])->whereUuid('organisation');
     Route::post('/subscriptions/{subscription}/state', [PlatformPortalController::class, 'subscription'])->whereUuid('subscription');
 });

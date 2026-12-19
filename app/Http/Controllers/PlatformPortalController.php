@@ -10,6 +10,9 @@ use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +30,7 @@ final class PlatformPortalController extends Controller
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
             'test_receipts_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->sum('amount'),
-            'users' => $db->table('users')->count(),
+            'users' => $db->table('users')->where('account_status', '!=', 'deleted')->count(),
             'expired_subscriptions' => Subscription::where('status', 'expired')->count(),
         ], 'subscriptionStatuses' => Subscription::select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
             'recentAudit' => $db->table('billing_audit_logs as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->latest('a.id')->limit(6)->get(['a.id', 'a.action', 'a.actor_id', 'a.created_at', 'u.name as actor_name']),
@@ -55,7 +58,116 @@ final class PlatformPortalController extends Controller
         $data = app(PlatformPresentation::class)->directory($request, $section);
         app(BillingAccess::class)->audit($request->user()->id, 'platform.directory_viewed', metadata: ['section' => $section, 'count' => count($data['rows'])]);
 
-        return Inertia::render('platform/directory', ['section' => $section, ...$data]);
+        return Inertia::render('platform/directory', ['section' => $section, ...$data,
+            'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : []]);
+    }
+
+    /** Add an Admin to an existing workspace branch. */
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|lowercase|email|max:255|unique:billing.users,email',
+            'organisation_id' => 'required|uuid',
+            'branch_id' => 'required|uuid',
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
+        ]);
+        $user = DB::connection('billing')->transaction(function () use ($request, $data) {
+            $db = DB::connection('billing');
+            $organisation = $db->table('organisations')->where('id', $data['organisation_id'])->lockForUpdate()->first();
+            if (! $organisation || $organisation->workspace_status === 'suspended') {
+                throw ValidationException::withMessages(['organisation_id' => 'Choose an organization that is not suspended.']);
+            }
+            if (! $db->table('branches')->where('organisation_id', $organisation->id)->where('id', $data['branch_id'])->exists()) {
+                throw ValidationException::withMessages(['branch_id' => 'Choose a branch that belongs to this organization.']);
+            }
+            $seats = app(PlatformPresentation::class)->seats($organisation->id);
+            if ($seats['limit'] !== null && $seats['used'] >= $seats['limit']) {
+                throw ValidationException::withMessages(['organisation_id' => "All {$seats['limit']} accounts for this organization are in use. Add extra seats first."]);
+            }
+            $user = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+            $user->setConnection('billing');
+            $user->forceFill(['account_status' => 'active'])->save();
+            $db->table('organisation_members')->insert(['organisation_id' => $organisation->id, 'user_id' => $user->id, 'is_admin' => true, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('branch_memberships')->insert(['organisation_id' => $organisation->id, 'branch_id' => $data['branch_id'], 'user_id' => $user->id, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('model_has_roles')->insert(['organisation_id' => $organisation->id, 'role_id' => $this->workspaceRoleId($organisation->id, 'organization_admin'), 'model_type' => $user->getMorphClass(), 'model_id' => $user->id]);
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $organisation->id, ['role' => 'admin', 'branch_id' => $data['branch_id']]);
+
+            return $user;
+        });
+        // The new owner of this address confirms it before the workspace opens.
+        $user->sendEmailVerificationNotification();
+
+        return back()->with('flash_title', 'Admin added')
+            ->with('success', "{$user->name} can sign in after verifying {$user->email}.");
+    }
+
+    /** Set the extra paid accounts a workspace may have on top of its plan's user limit. */
+    public function seats(Request $request, string $organisation): RedirectResponse
+    {
+        $data = $request->validate(['extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
+        $name = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
+            $db = DB::connection('billing');
+            $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
+            abort_unless($org, 404);
+            $seats = app(PlatformPresentation::class)->seats($organisation);
+            if ($seats['limit'] !== null && $seats['used'] > $seats['plan_users'] + $data['extra_user_seats']) {
+                throw ValidationException::withMessages(['extra_user_seats' => "{$seats['used']} accounts are in use. Delete accounts before reducing seats below that."]);
+            }
+            $db->table('organisations')->where('id', $organisation)->update(['extra_user_seats' => $data['extra_user_seats'], 'updated_at' => now()]);
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.extra_seats_changed', $organisation, $organisation, ['from' => (int) $org->extra_user_seats, 'to' => $data['extra_user_seats'], 'reason' => $data['reason']]);
+
+            return $org->name;
+        });
+
+        return back()->with('flash_title', 'Seats updated')->with('success', "{$name} now has {$data['extra_user_seats']} extra account(s) on top of its plan.");
+    }
+
+    /** Find the organisation's role, creating it with full workspace permissions if it is missing. */
+    private function workspaceRoleId(string $organisation, string $name): int
+    {
+        $db = DB::connection('billing');
+        if ($id = $db->table('roles')->where('organisation_id', $organisation)->where('name', $name)->where('guard_name', 'web')->value('id')) {
+            return $id;
+        }
+        $id = $db->table('roles')->insertGetId(['organisation_id' => $organisation, 'name' => $name, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($db->table('permissions')->where('guard_name', 'web')->pluck('id') as $permission) {
+            $db->table('role_has_permissions')->insert(['role_id' => $id, 'permission_id' => $permission]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Delete an Admin, Manager or Agent account. Audit, billing and CRM records keep foreign keys
+     * to the user, so the row is retained as a closed, unusable account rather than removed.
+     */
+    public function destroyUser(Request $request, int $user): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|max:2000']);
+        $name = DB::connection('billing')->transaction(function () use ($request, $user, $data) {
+            $db = DB::connection('billing');
+            $target = User::on('billing')->whereKey($user)->where('account_status', '!=', 'deleted')->lockForUpdate()->firstOrFail();
+            abort_if($target->isSuperAdmin() || $target->id === $request->user()->id, 403, 'The Super Admin account cannot be deleted.');
+            $roles = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')
+                ->where('m.model_id', $target->id)->where('m.model_type', $target->getMorphClass())->pluck('r.name');
+            abort_unless($roles->intersect(array_merge(...array_values(PlatformPresentation::WORKSPACE_ROLES)))->isNotEmpty(), 422, 'Only Admin, Manager and Agent accounts can be deleted.');
+            if ($db->table('pending_organisation_registrations')->where('user_id', $target->id)->exists()) {
+                throw ValidationException::withMessages(['reason' => 'This Admin owns the workspace subscription. Cancel or transfer the subscription before deleting the owner.']);
+            }
+            $organisations = $db->table('branch_memberships')->where('user_id', $target->id)->distinct()->pluck('organisation_id');
+            $db->table('branch_memberships')->where('user_id', $target->id)->update(['active' => false, 'updated_at' => now()]);
+            $db->table('organisation_members')->where('user_id', $target->id)->update(['active' => false, 'updated_at' => now()]);
+            $db->table('model_has_roles')->where('model_id', $target->id)->where('model_type', $target->getMorphClass())->delete();
+            // Release the email address for reuse and make the account impossible to sign in to.
+            $target->forceFill(['account_status' => 'deleted', 'email' => 'deleted-'.$target->id.'-'.Str::lower(Str::random(8)).'@deleted.invalid',
+                'password' => Str::random(64), 'remember_token' => null])->save();
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.user_deleted', (string) $target->id, $organisations->first(), ['roles' => $roles->values()->all(), 'reason' => $data['reason']]);
+
+            return $target->name;
+        });
+
+        return back()->with('flash_title', 'Account deleted')->with('success', "{$name} has been deleted and can no longer sign in.");
     }
 
     public function user(Request $request, int $user): RedirectResponse

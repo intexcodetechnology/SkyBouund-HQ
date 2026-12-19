@@ -969,3 +969,11 @@
 .platform-audit-summary time, .platform-audit-resource { font-size: 11px; }
 .platform-audit-labels { padding-block: 7px; font-size: 9px; }
 @media (max-width: 1100px) { .platform-portal .platform-metrics[data-metric-count='8'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* User Management: five summary cards share one row on desktop. */
+.platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Result summary on the left, Manage seats / Add Admin on the right, directly above the table. */
+.platform-directory-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 16px; }
+.platform-directory-bar .hq-filter-summary { margin: 0; }

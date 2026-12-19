@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ final class PlatformPresentation
         $filters = $request->validate([
             'search' => 'nullable|string|max:150', 'status' => 'nullable|string|max:40',
             'actor' => ['nullable', 'string', 'regex:/^(system|[1-9][0-9]{0,18})$/'], 'organization' => 'nullable|uuid',
-            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin',
+            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'sort' => 'nullable|in:name,email,created_at,status,company_name,amount,issued_at',
             'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1|max:1000000',
@@ -219,22 +220,82 @@ final class PlatformPresentation
             'stats' => $stats, 'filters' => $f, 'total' => $total, 'page' => $page, 'hasMore' => $page * 30 < $total];
     }
 
+    /** Tenant role names (current and legacy) grouped into the Admin and Agent account roles. Branch managers count as Admins. */
+    public const WORKSPACE_ROLES = [
+        'admin' => ['organization_admin', 'System Admin', 'HQ Admin', 'subscriber', 'branch_admin', 'Branch Manager'],
+        'agent' => ['agent', 'Agent'],
+    ];
+
+    /** Highest workspace role a user holds in any organisation: admin, agent or null. */
+    private function workspaceRole()
+    {
+        $rank = collect(array_keys(self::WORKSPACE_ROLES))->map(function ($role, $i) {
+            $names = implode(', ', array_map(fn ($name) => DB::connection('billing')->getPdo()->quote($name), self::WORKSPACE_ROLES[$role]));
+
+            return 'WHEN wr.name IN ('.$names.') THEN '.($i + 1);
+        })->implode(' ');
+
+        return DB::connection('billing')->table('model_has_roles as wm')->join('roles as wr', 'wr.id', '=', 'wm.role_id')
+            ->whereColumn('wm.model_id', 'u.id')->where('wm.model_type', (new User)->getMorphClass())
+            ->selectRaw("CASE MIN(CASE {$rank} END) WHEN 1 THEN 'admin' WHEN 2 THEN 'agent' END");
+    }
+
+    /**
+     * Account seats for a workspace: the plan's user limit, extra paid seats granted by the
+     * Super Admin, and accounts in use (the subscriber's own account included).
+     *
+     * @return array{plan: ?string, plan_users: int, extra: int, limit: ?int, used: int}
+     */
+    public function seats(string $organisation): array
+    {
+        $db = DB::connection('billing');
+        $subscription = app(BillingAccess::class)->current($organisation);
+        $planUsers = (int) ($subscription?->snapshot['limits']['users'] ?? 0);
+        $extra = (int) $db->table('organisations')->where('id', $organisation)->value('extra_user_seats');
+
+        return ['plan' => $subscription?->snapshot['name'] ?? null, 'plan_users' => $planUsers, 'extra' => $extra,
+            'limit' => $subscription ? $planUsers + $extra : null,
+            'used' => $db->table('branch_memberships')->where('organisation_id', $organisation)->where('active', true)->distinct()->count('user_id')];
+    }
+
+    /** Organisations with their branches and seats, for adding Admins and granting extra seats. */
+    public function workspaces(): array
+    {
+        $db = DB::connection('billing');
+        $organisations = $db->table('organisations')->where('workspace_status', '!=', 'suspended')->orderBy('name')->limit(500)->get(['id', 'name']);
+        $branches = $db->table('branches')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'organisation_id', 'name'])->groupBy('organisation_id');
+
+        return $organisations->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'seats' => $this->seats($o->id),
+            'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()])->values()->all();
+    }
+
     public function directory(Request $request, string $section): array
     {
         $f = $this->filters($request);
         $db = DB::connection('billing');
-        $base = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
-            ->leftJoin('organisations as o', 'o.id', '=', 'r.organisation_id')
+        // Accounts added by the Super Admin have no registration, so fall back to their workspace membership.
+        $membership = '(SELECT m.organisation_id FROM branch_memberships m WHERE m.user_id = u.id AND m.active = 1 ORDER BY m.id LIMIT 1)';
+        $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
+            ->where('u.account_status', '!=', 'deleted')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name', 'r.organisation_id', 'o.workspace_status')
+            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+            ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
+            ->selectRaw('r.id IS NOT NULL as is_owner')
+            ->selectSub($this->workspaceRole(), 'workspace_role')
             ->selectSub($db->table('subscriptions as s')->where(fn ($q) => $q->whereColumn('s.buyer_id', 'u.id')->orWhereColumn('s.organisation_id', 'r.organisation_id'))->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
-        $counts = $db->query()->fromSub(clone $base, 'directory')->selectRaw("COUNT(*) as total, SUM(account_status = 'active') as active, SUM(account_status = 'suspended') as suspended, SUM(account_status = 'pending_verification') as pending")->first();
+        $base = $db->query()->fromSub($accounts, 'a')->leftJoin('organisations as o', 'o.id', '=', 'a.organisation_id')
+            ->select('a.*', 'o.workspace_status')->selectRaw('COALESCE(a.registered_company, o.name) as company_name');
+        $counts = $db->query()->fromSub(clone $base, 'directory')->selectRaw("COUNT(*) as total, SUM(workspace_role = 'admin') as admins, SUM(workspace_role = 'agent') as agents, SUM(account_status = 'active') as active, SUM(account_status = 'suspended') as suspended, SUM(account_status = 'pending_verification') as pending")->first();
         $q = $db->query()->fromSub($base, 'directory');
         if (! empty($f['status'])) {
             $q->where($section === 'Subscribers' ? 'subscription_status' : 'account_status', $f['status']);
         }
         if (! empty($f['role'])) {
-            $f['role'] === 'super_admin' ? $q->where('platform_role', 'super_admin') : $q->whereNull('platform_role');
+            match ($f['role']) {
+                'super_admin' => $q->where('platform_role', 'super_admin'),
+                'subscriber' => $q->whereNull('platform_role')->whereNull('workspace_role'),
+                default => $q->whereNull('platform_role')->where('workspace_role', $f['role']),
+            };
         }
         if (! empty($f['search'])) {
             $term = '%'.addcslashes($f['search'], '%_\\').'%';
@@ -245,7 +306,7 @@ final class PlatformPresentation
         $sort = in_array($f['sort'] ?? '', ['name', 'email', 'created_at', 'company_name'], true) ? $f['sort'] : 'name';
 
         return ['rows' => $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get(),
-            'stats' => ['Total '.$section => (int) $counts->total, 'Active accounts' => (int) $counts->active, 'Pending verification' => (int) $counts->pending, 'Suspended accounts' => (int) $counts->suspended],
+            'stats' => [...($section === 'Users' ? ['Total admins' => (int) $counts->admins, 'Total agents' => (int) $counts->agents] : ['Total '.$section => (int) $counts->total]), 'Active accounts' => (int) $counts->active, 'Pending verification' => (int) $counts->pending, 'Suspended accounts' => (int) $counts->suspended],
             'total' => $total, 'page' => $page, 'hasMore' => $page * 30 < $total, 'search' => $f['search'] ?? '', 'filters' => $f];
     }
 }
