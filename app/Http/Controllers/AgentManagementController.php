@@ -11,6 +11,7 @@ use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\BillingService;
 use App\Services\Tenancy\TenantContext;
+use App\Services\UserCodeGenerator;
 use App\Services\WorkspaceAuthority;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ final class AgentManagementController extends Controller
         $scope = $this->scope($r);
         $org = $scope['organisation_id'];
         $current = app(BillingAccess::class)->current($org);
-        $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $org)->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->select('u.id', 'u.agent_code', 'u.name', 'u.email', 'm.group_id', 'm.manager_user_id')->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS account_status")->orderBy('u.name')->get();
+        $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $org)->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->select('u.id', 'u.name', 'u.email', 'm.group_id', 'm.manager_user_id')->selectRaw('COALESCE(u.user_code, u.agent_code) AS agent_code')->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS account_status")->orderBy('u.name')->get();
 
         return Inertia::render('agents/index', ['agents' => $agents, 'usage' => $current ? app(AgentCapacity::class)->usage($current, $r->user()->id) : null, 'groups' => DB::connection('billing')->table('workspace_groups')->where($scope)->get(), 'subscription' => $current?->id, 'extraAgentMonthlyAmount' => app(BillingConfiguration::class)->get()['extra_agent_monthly_amount'] ?? null]);
     }
@@ -57,8 +58,9 @@ final class AgentManagementController extends Controller
             // The agent takes a shared seat, or an extra seat of the Admin they will report to.
             $usage = app(AgentCapacity::class)->usage($current, (int) ($data['manager_user_id'] ?? $r->user()->id));
             abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot, or ask the Super Admin for extra seats, before creating an agent.');
-            $agent = User::on('billing')->create(['name' => $data['name'], 'email' => mb_strtolower($data['email']), 'password' => $data['password']]);
-            $agent->forceFill(['agent_code' => 'AG-'.Str::upper((string) Str::ulid()), 'password_change_required' => true, 'account_status' => 'active'])->save();
+            $agent = User::on('billing')->make(['name' => $data['name'], 'email' => mb_strtolower($data['email']), 'password' => $data['password']]);
+            $code = app(UserCodeGenerator::class)->next('agent', 'billing');
+            $agent->forceFill(['user_code' => $code, 'agent_code' => $code, 'password_change_required' => true, 'account_status' => 'active'])->save();
             $db->table('branch_memberships')->insert([...$scope, 'user_id' => $agent->id, 'active' => true, 'group_id' => $data['group_id'] ?? null, 'manager_user_id' => $data['manager_user_id'] ?? $r->user()->id, 'created_at' => now(), 'updated_at' => now()]);
             $db->table('organisation_members')->insert(['organisation_id' => $scope['organisation_id'], 'user_id' => $agent->id, 'is_admin' => false, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $role = $db->table('roles')->where('organisation_id', $scope['organisation_id'])->where('name', 'agent')->first();

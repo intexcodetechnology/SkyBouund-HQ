@@ -321,10 +321,11 @@ final class PlatformPresentation
         $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->where('u.account_status', '!=', 'deleted')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+            ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
             ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
             ->selectRaw('r.id IS NOT NULL as is_owner')
             ->selectSub($this->workspaceRole(), 'workspace_role')
+            ->selectRaw("CASE WHEN u.platform_role='super_admin' THEN 'super_admin' WHEN EXISTS(SELECT 1 FROM organisation_members m2 WHERE m2.user_id=u.id AND m2.is_admin=1 AND m2.active=1) THEN 'admin' WHEN EXISTS(SELECT 1 FROM model_has_roles mr JOIN roles rr ON rr.id=mr.role_id WHERE mr.model_id=u.id AND rr.name='manager') THEN 'manager' ELSE 'agent' END as portal_role")
             ->selectSub($db->table('subscriptions as s')->where(fn ($q) => $q->whereColumn('s.buyer_id', 'u.id')->orWhereColumn('s.organisation_id', 'r.organisation_id'))->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
         $base = $db->query()->fromSub($accounts, 'a')->leftJoin('organisations as o', 'o.id', '=', 'a.organisation_id')
             ->select('a.*', 'o.workspace_status')->selectRaw('COALESCE(a.registered_company, o.name) as company_name');

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\UserCodeGenerator;
 use Database\Seeders\WorkspacePermissionSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ class GrantWorkspaceRole extends Command
                 setPermissionsTeamId(null);
             }
         });
+        app(UserCodeGenerator::class)->syncRole($user, $user->portalRole());
         $this->info('Organisation role provisioned.');
 
         return self::SUCCESS;

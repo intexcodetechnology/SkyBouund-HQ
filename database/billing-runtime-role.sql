@@ -27,3 +27,6 @@ GRANT SELECT, INSERT, UPDATE ON skybound.invoices TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT ON skybound.billing_audit_logs TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.billing_email_outbox TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.workspace_settings TO 'skybound_billing'@'%';
+
+-- Formatted User ID running numbers: run only after the 20 December 2026 migration.
+GRANT SELECT, INSERT, UPDATE ON skybound.user_code_sequences TO 'skybound_billing'@'%';
