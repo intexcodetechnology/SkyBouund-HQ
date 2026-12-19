@@ -1,5 +1,5 @@
 import { KpiCard } from '@/components/kpi-card';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
     ArrowRight,
@@ -96,6 +96,11 @@ export function PlatformShell({
 }>) {
     const root = useRef<HTMLDivElement>(null);
     const page = usePage();
+    const path = page.url.split('?')[0];
+    const sections = [
+        [{ title: 'Subscriptions', url: '/platform/subscriptions' }, { title: 'Plans', url: '/platform/plans' }],
+        [{ title: 'Payments', url: '/platform/payments' }, { title: 'Invoices', url: '/platform/invoices' }],
+    ].find(group => group.some(section => section.url === path));
     useEffect(() => {
         const element = root.current;
         if (
@@ -146,6 +151,16 @@ export function PlatformShell({
                 </div>
                 {action}
             </div>
+            {sections && (
+                <nav className="platform-section-tabs" aria-label="Section navigation">
+                    {sections.map(section => (
+                        <Link key={section.url} href={section.url}
+                            aria-current={section.url === path ? 'page' : undefined}>
+                            {section.title}
+                        </Link>
+                    ))}
+                </nav>
+            )}
             {children}
         </div>
     );

@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm } from "@inertiajs/react";
 import {
     ArrowUpRight,
     CreditCard,
@@ -10,12 +10,12 @@ import {
     MessageCircle,
     Workflow,
     Activity,
-} from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/platform-ui';
-import type { Flat } from '@/components/billing-ui';
-import { configurationFields } from './configuration-fields';
-import '../../../css/workspace-settings.css';
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/platform-ui";
+import type { Flat } from "@/components/billing-ui";
+import { configurationFields } from "./configuration-fields";
+import "../../../css/workspace-settings.css";
 
 export type SystemStatus = {
     infrastructure?: Record<string, string>;
@@ -38,55 +38,47 @@ export default function Configuration({
         configurationFields.map((field) => [
             field.name,
             configuration[field.name] ??
-                (field.type === 'checkbox'
-                    ? false
-                    : field.type === 'number'
-                      ? null
-                      : ''),
+                (field.type === "checkbox" ? false : field.type === "number" ? null : ""),
         ]),
     ) as Flat;
     const form = useForm(initial);
     const groups = [
         {
-            title: 'General platform & invoicing',
+            title: "General platform & invoicing",
             description:
-                'The issuer details used on new billing documents. Existing document snapshots remain unchanged.',
+                "The issuer details used on new billing documents. Existing document snapshots remain unchanged.",
             keys: [
-                'issuer_name',
-                'issuer_address',
-                'issuer_registration',
-                'invoice_prefix',
-                'payment_instructions',
+                "issuer_name",
+                "issuer_address",
+                "issuer_registration",
+                "invoice_prefix",
+                "payment_instructions",
+                "extra_agent_monthly_amount",
             ],
         },
         {
-            title: 'Tax configuration',
+            title: "Tax configuration",
             description:
-                'Apply only an explicitly configured tax policy. No default tax rate is assumed.',
-            keys: [
-                'tax_mode',
-                'tax_basis_points',
-                'tax_label',
-                'issuer_tax_id',
-            ],
+                "Apply only an explicitly configured tax policy. No default tax rate is assumed.",
+            keys: ["tax_mode", "tax_basis_points", "tax_label", "issuer_tax_id"],
         },
         {
-            title: 'Policies & subscription terms',
+            title: "Policies & subscription terms",
             description:
-                'Publish the applicable terms and privacy policy. Change the policy version when updating published content.',
+                "Publish the applicable terms and privacy policy. Change the policy version when updating published content.",
             keys: [
-                'policy_version',
-                'terms_title',
-                'terms_effective_date',
-                'terms_updated_at',
-                'terms_content',
-                'terms_url',
-                'privacy_content',
-                'privacy_title',
-                'privacy_effective_date',
-                'privacy_updated_at',
-                'privacy_url',
-                'policies_approved',
+                "policy_version",
+                "terms_title",
+                "terms_effective_date",
+                "terms_updated_at",
+                "terms_content",
+                "terms_url",
+                "privacy_content",
+                "privacy_title",
+                "privacy_effective_date",
+                "privacy_updated_at",
+                "privacy_url",
+                "policies_approved",
             ],
         },
     ];
@@ -95,72 +87,67 @@ export default function Configuration({
             <div className="workspace-settings-grid mb-6">
                 {[
                     {
-                        title: 'Database & Infrastructure',
+                        title: "Database & Infrastructure",
                         Icon: Database,
-                        status: `${systemStatus.infrastructure?.database ?? 'Unknown'} · Connected`,
-                        text: `Storage: ${systemStatus.infrastructure?.storage ?? 'Not configured'}. Timestamp storage: ${systemStatus.infrastructure?.timezone ?? 'UTC'}. Deployment-managed, read-only.`,
+                        status: `${systemStatus.infrastructure?.database ?? "Unknown"} · Connected`,
+                        text: `Storage: ${systemStatus.infrastructure?.storage ?? "Not configured"}. Timestamp storage: ${systemStatus.infrastructure?.timezone ?? "UTC"}. Deployment-managed, read-only.`,
                     },
                     {
-                        title: 'Telephony / Asterisk Integration',
+                        title: "Telephony / Asterisk Integration",
                         Icon: Phone,
-                        status: 'Pending integration',
-                        text: 'No telephony adapter is connected. Calling automation remains KIV.',
+                        status: "Pending integration",
+                        text: "No telephony adapter is connected. Calling automation remains KIV.",
                     },
                     {
-                        title: 'Payment Gateway Configuration',
+                        title: "Payment Gateway Configuration",
                         Icon: CreditCard,
                         status: systemStatus.dummy_enabled
-                            ? 'Test gateway enabled'
-                            : 'Test gateway disabled',
-                        text: 'Dummy Card and FPX simulation only. Live payment collection is not connected.',
+                            ? "Test gateway enabled"
+                            : "Test gateway disabled",
+                        text: "Dummy Card and FPX simulation only. Live payment collection is not connected.",
                     },
                     {
-                        title: 'Email Service Configuration',
+                        title: "Email Service Configuration",
                         Icon: Mail,
                         status: systemStatus.mail_configured
-                            ? 'Transport configured'
-                            : 'Delivery not configured',
-                        text: `Mailer: ${systemStatus.infrastructure?.mailer ?? 'Not configured'}. Provider configuration does not confirm email delivery.`,
+                            ? "Transport configured"
+                            : "Delivery not configured",
+                        text: `Mailer: ${systemStatus.infrastructure?.mailer ?? "Not configured"}. Provider configuration does not confirm email delivery.`,
                     },
                     {
-                        title: 'WhatsApp Integration',
+                        title: "WhatsApp Integration",
                         Icon: MessageCircle,
-                        status: 'Manual handoff · API integration KIV',
-                        text: 'Workspace templates support manual click-to-chat. No automated delivery provider is connected.',
+                        status: "Manual handoff · API integration KIV",
+                        text: "Workspace templates support manual click-to-chat. No automated delivery provider is connected.",
                     },
                     {
-                        title: 'Automation & Background Workers',
+                        title: "Automation & Background Workers",
                         Icon: Workflow,
-                        status: 'Reminder workers · KIV',
-                        text: `Queue driver: ${systemStatus.infrastructure?.queue ?? 'Not configured'}. Worker liveness is not monitored. Email outbox counts appear below.`,
+                        status: "Reminder workers · KIV",
+                        text: `Queue driver: ${systemStatus.infrastructure?.queue ?? "Not configured"}. Worker liveness is not monitored. Email outbox counts appear below.`,
                     },
                     {
-                        title: 'Platform Security',
+                        title: "Platform Security",
                         Icon: LockKeyhole,
                         status: systemStatus.single_owner
-                            ? 'Designated Super Admin'
-                            : 'Owner configuration required',
-                        text: `Session driver: ${systemStatus.infrastructure?.session ?? 'Not configured'}. Role checks and organization isolation remain enforced.`,
+                            ? "Designated Super Admin"
+                            : "Owner configuration required",
+                        text: `Session driver: ${systemStatus.infrastructure?.session ?? "Not configured"}. Role checks and organization isolation remain enforced.`,
                     },
                     {
-                        title: 'System Health & Status',
+                        title: "System Health & Status",
                         Icon: Activity,
-                        status: 'Database responding',
-                        text: 'This page loaded live configuration and database records. External service health requires deployment monitoring.',
+                        status: "Database responding",
+                        text: "This page loaded live configuration and database records. External service health requires deployment monitoring.",
                     },
                 ].map(({ title, Icon, status, text }) => (
-                    <article
-                        className="workspace-settings-card"
-                        key={title}
-                    >
+                    <article className="workspace-settings-card" key={title}>
                         <span className="workspace-settings-icon">
                             <Icon size={24} />
                         </span>
                         <h2>{title}</h2>
                         <p>{text}</p>
-                        <span className="workspace-settings-status">
-                            {status}
-                        </span>
+                        <span className="workspace-settings-status">{status}</span>
                     </article>
                 ))}
             </div>
@@ -169,81 +156,55 @@ export default function Configuration({
                     className="platform-config-form"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.post('/platform/billing/configuration', {
+                        form.post("/platform/billing/configuration", {
                             preserveScroll: true,
                         });
                     }}
                 >
                     {groups.map((group) => (
-                        <fieldset
-                            className="platform-section"
-                            key={group.title}
-                        >
+                        <fieldset className="platform-section" key={group.title}>
                             <legend className="sr-only">{group.title}</legend>
                             <div className="platform-section-heading">
                                 <div>
                                     <h2>{group.title}</h2>
                                     <p>{group.description}</p>
                                 </div>
-                                <Settings2
-                                    size={17}
-                                    className="hq-brand-text"
-                                />
+                                <Settings2 size={17} className="hq-brand-text" />
                             </div>
                             <div className="platform-config-fields">
                                 {group.keys.map((key) => {
-                                    const field = configurationFields.find(
-                                        (f) => f.name === key,
-                                    )!;
+                                    const field = configurationFields.find((f) => f.name === key)!;
                                     return (
                                         <label
                                             key={key}
-                                            className={`platform-config-field ${field.type === 'checkbox' ? 'is-checkbox' : ''} ${field.type === 'textarea' ? 'is-wide' : ''}`}
+                                            className={`platform-config-field ${field.type === "checkbox" ? "is-checkbox" : ""} ${field.type === "textarea" ? "is-wide" : ""}`}
                                         >
                                             <span>{field.label}</span>
-                                            {field.type === 'checkbox' ? (
+                                            {field.type === "checkbox" ? (
                                                 <input
                                                     type="checkbox"
-                                                    checked={Boolean(
-                                                        form.data[key],
-                                                    )}
+                                                    checked={Boolean(form.data[key])}
                                                     onChange={(e) =>
-                                                        form.setData(
-                                                            key,
-                                                            e.target.checked,
-                                                        )
+                                                        form.setData(key, e.target.checked)
                                                     }
                                                 />
-                                            ) : field.type === 'textarea' ? (
+                                            ) : field.type === "textarea" ? (
                                                 <textarea
-                                                    value={String(
-                                                        form.data[key] ?? '',
-                                                    )}
+                                                    value={String(form.data[key] ?? "")}
                                                     onChange={(e) =>
-                                                        form.setData(
-                                                            key,
-                                                            e.target.value,
-                                                        )
+                                                        form.setData(key, e.target.value)
                                                     }
                                                     rows={4}
                                                 />
-                                            ) : field.type === 'select' ? (
+                                            ) : field.type === "select" ? (
                                                 <select
-                                                    value={String(
-                                                        form.data[key] ?? '',
-                                                    )}
+                                                    value={String(form.data[key] ?? "")}
                                                     onChange={(e) =>
-                                                        form.setData(
-                                                            key,
-                                                            e.target.value,
-                                                        )
+                                                        form.setData(key, e.target.value)
                                                     }
                                                 >
                                                     {field.options?.map((o) => (
-                                                        <option
-                                                            key={o.value}
-                                                            value={o.value}
-                                                        >
+                                                        <option key={o.value} value={o.value}>
                                                             {o.label}
                                                         </option>
                                                     ))}
@@ -251,40 +212,25 @@ export default function Configuration({
                                             ) : (
                                                 <input
                                                     type={
-                                                        field.type === 'number'
-                                                            ? 'number'
-                                                            : 'text'
+                                                        field.type === "number" ? "number" : "text"
                                                     }
-                                                    value={String(
-                                                        form.data[key] ?? '',
-                                                    )}
+                                                    value={String(form.data[key] ?? "")}
                                                     min={field.min}
                                                     max={field.max}
                                                     onChange={(e) =>
                                                         form.setData(
                                                             key,
-                                                            field.type ===
-                                                                'number'
-                                                                ? e.target
-                                                                      .value ===
-                                                                  ''
+                                                            field.type === "number"
+                                                                ? e.target.value === ""
                                                                     ? null
-                                                                    : Number(
-                                                                          e
-                                                                              .target
-                                                                              .value,
-                                                                      )
-                                                                : e.target
-                                                                      .value,
+                                                                    : Number(e.target.value)
+                                                                : e.target.value,
                                                         )
                                                     }
                                                 />
                                             )}
                                             {form.errors[key] && (
-                                                <small
-                                                    className="text-destructive"
-                                                    role="alert"
-                                                >
+                                                <small className="text-destructive" role="alert">
                                                     {form.errors[key]}
                                                 </small>
                                             )}
@@ -297,14 +243,11 @@ export default function Configuration({
                     <div className="platform-config-save">
                         <p>Save updates across these configuration sections.</p>
                         <Button disabled={form.processing}>
-                            {form.processing ? 'Saving…' : 'Save configuration'}
+                            {form.processing ? "Saving…" : "Save configuration"}
                         </Button>
                     </div>
                 </form>
-                <aside
-                    className="platform-system-panels"
-                    aria-label="Platform system status"
-                >
+                <aside className="platform-system-panels" aria-label="Platform system status">
                     <section className="platform-section">
                         <div className="platform-section-heading">
                             <h2>Subscription configuration</h2>
@@ -319,11 +262,7 @@ export default function Configuration({
                                 <dt>Billing readiness</dt>
                                 <dd>
                                     <StatusBadge
-                                        value={
-                                            ready
-                                                ? 'ready'
-                                                : 'configuration required'
-                                        }
+                                        value={ready ? "ready" : "configuration required"}
                                     />
                                 </dd>
                             </div>
@@ -332,10 +271,7 @@ export default function Configuration({
                                 <dd>{systemStatus.currency}</dd>
                             </div>
                         </dl>
-                        <Link
-                            className="platform-row-action mt-5"
-                            href="/platform/plans"
-                        >
+                        <Link className="platform-row-action mt-5" href="/platform/plans">
                             Manage subscription plan
                             <ArrowUpRight size={13} />
                         </Link>
@@ -352,8 +288,8 @@ export default function Configuration({
                                     <StatusBadge
                                         value={
                                             systemStatus.dummy_enabled
-                                                ? 'enabled in development'
-                                                : 'disabled'
+                                                ? "enabled in development"
+                                                : "disabled"
                                         }
                                     />
                                 </dd>
@@ -364,9 +300,8 @@ export default function Configuration({
                             </div>
                         </dl>
                         <p className="platform-footnote">
-                            Dummy payments never move real money. Gateway
-                            credentials are managed in protected deployment
-                            configuration.
+                            Dummy payments never move real money. Gateway credentials are managed in
+                            protected deployment configuration.
                         </p>
                     </section>
                     <section className="platform-section">
@@ -377,28 +312,24 @@ export default function Configuration({
                         <StatusBadge
                             value={
                                 systemStatus.mail_configured
-                                    ? 'transport configured'
-                                    : 'delivery not configured'
+                                    ? "transport configured"
+                                    : "delivery not configured"
                             }
                         />
                         <dl className="platform-info-list mt-5">
-                            {Object.entries(systemStatus.email_queue).map(
-                                ([status, count]) => (
-                                    <div key={status}>
-                                        <dt>{status.replaceAll('_', ' ')}</dt>
-                                        <dd>{count} notifications</dd>
-                                    </div>
-                                ),
-                            )}
+                            {Object.entries(systemStatus.email_queue).map(([status, count]) => (
+                                <div key={status}>
+                                    <dt>{status.replaceAll("_", " ")}</dt>
+                                    <dd>{count} notifications</dd>
+                                </div>
+                            ))}
                         </dl>
                         {!Object.keys(systemStatus.email_queue).length && (
-                            <p className="platform-footnote">
-                                No queued billing notifications.
-                            </p>
+                            <p className="platform-footnote">No queued billing notifications.</p>
                         )}
                         <p className="platform-footnote">
-                            Transport settings are protected. Queued and
-                            uncertain messages are not reported as delivered.
+                            Transport settings are protected. Queued and uncertain messages are not
+                            reported as delivered.
                         </p>
                     </section>
                     <section className="platform-section">
@@ -413,10 +344,7 @@ export default function Configuration({
                             </div>
                             <div>
                                 <dt>Access enforcement</dt>
-                                <dd>
-                                    Verified account, subscription and workspace
-                                    permissions
-                                </dd>
+                                <dd>Verified account, subscription and workspace permissions</dd>
                             </div>
                             <div>
                                 <dt>Customer data</dt>

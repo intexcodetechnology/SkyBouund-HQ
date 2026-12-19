@@ -25,7 +25,7 @@ final class PlatformPresentation
         $filters = $request->validate([
             'search' => 'nullable|string|max:150', 'status' => 'nullable|string|max:40',
             'actor' => ['nullable', 'string', 'regex:/^(system|[1-9][0-9]{0,18})$/'], 'organization' => 'nullable|uuid',
-            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent',
+'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent,manager',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'sort' => 'nullable|in:name,email,created_at,status,company_name,amount,issued_at',
             'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1|max:1000000',
@@ -278,7 +278,7 @@ final class PlatformPresentation
         $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->where('u.account_status', '!=', 'deleted')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-            ->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+->select('u.id', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
             ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
             ->selectRaw('r.id IS NOT NULL as is_owner')
             ->selectSub($this->workspaceRole(), 'workspace_role')
@@ -291,7 +291,7 @@ final class PlatformPresentation
             $q->where($section === 'Subscribers' ? 'subscription_status' : 'account_status', $f['status']);
         }
         if (! empty($f['role'])) {
-            match ($f['role']) {
+match ($f['role']) {
                 'super_admin' => $q->where('platform_role', 'super_admin'),
                 'subscriber' => $q->whereNull('platform_role')->whereNull('workspace_role'),
                 default => $q->whereNull('platform_role')->where('workspace_role', $f['role']),

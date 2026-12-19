@@ -101,6 +101,7 @@ final class WorkReport
             ->leftJoin('leads as l', fn (JoinClause $join) => $inScope($join->on('l.id', '=', 't.lead_id'), 'l'))
             ->leftJoin('customers as c', fn (JoinClause $join) => $inScope($join->on('c.id', '=', DB::raw(self::CUSTOMER_ID)), 'c'))
             ->where('e.organisation_id', $this->scope['organisation_id'])->where('e.branch_id', $this->scope['branch_id'])
+            ->when(auth()->check() && ! app(WorkspaceAuthority::class)->admin(), fn ($q) => $q->where('c.assigned_user_id', auth()->id()))
             ->whereIn('e.action', array_keys(self::ACTIVITIES))
             ->where('e.created_at', '>=', $start)->where('e.created_at', '<', $end)
             // A spreadsheet upload is one bulk action, not hundreds of customers worked on.

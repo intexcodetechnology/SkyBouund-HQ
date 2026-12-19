@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,12 +26,26 @@ class CustomerList extends Model
 
     protected $guarded = ['id', 'organisation_id', 'branch_id'];
 
+    protected static function booted(): void
+    {
+        static::addGlobalScope('owner', function ($query) {
+            if (auth()->check() && ! app(WorkspaceAuthority::class)->admin()) {
+                $query->where('created_by', auth()->id());
+            }
+        });
+    }
+
     /** Validation rule: a list id that exists in the current organisation and branch. */
     public static function existsRule(): Exists
     {
         $scope = app(TenantContext::class)->current();
 
-        return Rule::exists('customer_lists', 'id')->where('organisation_id', $scope['organisation_id'])->where('branch_id', $scope['branch_id']);
+        $rule = Rule::exists('customer_lists', 'id')->where('organisation_id', $scope['organisation_id'])->where('branch_id', $scope['branch_id']);
+        if (auth()->check() && ! app(WorkspaceAuthority::class)->admin()) {
+            $rule->where('created_by', auth()->id());
+        }
+
+        return $rule;
     }
 
     /** @return HasMany<Customer, $this> */

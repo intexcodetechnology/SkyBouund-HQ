@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
 use App\Services\WorkReport;
+use App\Services\WorkspaceAuthority;
 use App\Services\WorkspacePreferences;
+use App\Support\WorkbookTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,6 +26,7 @@ class ReportController extends Controller
         return $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'organisation_id' => ['prohibited'], 'branch_id' => ['prohibited'],
+            'agent' => ['nullable', 'integer'],
         ]);
     }
 
@@ -33,7 +37,13 @@ class ReportController extends Controller
      */
     private function work(Request $request, array $filters): WorkReport
     {
-        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $request->user()->id);
+        $admin = app(WorkspaceAuthority::class)->admin($request->user());
+        $agent = $admin ? ($filters['agent'] ?? null) : $request->user()->id;
+        if ($admin && $agent) {
+            abort_unless(DB::table('branch_memberships')->where(app(TenantContext::class)->current())->where('user_id', $agent)->exists(), 404);
+        }
+
+        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $agent);
     }
 
     public function index(Request $request): Response
@@ -43,7 +53,8 @@ class ReportController extends Controller
         $performance = $report->performance();
 
         return Inertia::render('reports/index', [
-            'filters' => $report->period(),
+            'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null],
+            'agentOptions' => app(WorkspaceAuthority::class)->admin($request->user()) ? $report->agents() : [],
             'outcomes' => config('crm.outcomes'),
             'performance' => $performance,
             'totals' => $report->totals($performance),
@@ -60,6 +71,17 @@ class ReportController extends Controller
 
         return $this->csv($this->filename('work', $report, 'csv'), ['Date', 'Customer', 'Activity', 'Previous status', 'New status'], $rows
             ->map(fn (array $row) => [$row['local'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all());
+    }
+
+    public function workExcel(Request $request): HttpResponse
+    {
+        $report = $this->work($request, $this->filters($request));
+        $rows = $report->rows(self::MAX_ROWS + 1);
+        abort_if($rows->count() > self::MAX_ROWS, 422, 'Narrow the date range to at most 10,000 records.');
+        $this->recordExport($request, 'work_xlsx', $report, $rows->count());
+        $data = [['Date', 'Customer', 'Activity', 'Previous status', 'New status'], ...$rows->map(fn ($row) => [$row['local'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all()];
+
+        return response(WorkbookTemplate::make($data))->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->header('Content-Disposition', 'attachment; filename="skybound-work-report.xlsx"')->header('Cache-Control', 'private, no-store');
     }
 
     public function performanceCsv(Request $request): HttpResponse

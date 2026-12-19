@@ -26,10 +26,11 @@ final class PublicController extends Controller
     {
         $configuration = app(BillingConfiguration::class);
 
-        $plan = $configuration->standardPlan();
+        $plans = $configuration->publicPlans()->filter(fn ($plan) => $configuration->available($plan))->values();
 
         $cycle = $request->session()->get('selected_offer.cycle', 'monthly');
-        return Inertia::render('public/pricing', ['plans' => $configuration->ready() && $plan && $configuration->available($plan) ? [$plan] : [], 'signupAvailable' => $configuration->ready() && $configuration->dummyEnabled(), 'testMode' => $configuration->dummyEnabled(), 'selectedCycle' => in_array($cycle, ['monthly', 'yearly'], true) ? $cycle : 'monthly']);
+
+        return Inertia::render('public/pricing', ['plans' => $configuration->ready() ? $plans : [], 'signupAvailable' => $configuration->ready() && $configuration->dummyEnabled(), 'testMode' => $configuration->dummyEnabled(), 'selectedCycle' => $cycle === 'yearly' && $plans->contains(fn ($p) => $p->yearly_amount > 0) ? 'yearly' : 'monthly']);
     }
 
     public function select(Request $request): RedirectResponse
@@ -39,7 +40,7 @@ final class PublicController extends Controller
         }
         $data = $request->validate(['plan_id' => 'required|uuid', 'cycle' => 'required|in:monthly,yearly']);
         $plan = Plan::whereKey($data['plan_id'])->firstOrFail();
-        abort_unless(app(BillingConfiguration::class)->dummyEnabled() && app(BillingConfiguration::class)->standardPlan()?->id === $plan->id && app(BillingConfiguration::class)->ready() && app(BillingConfiguration::class)->available($plan, $data['cycle']), 422, 'Signup is not available for this offer.');
+        abort_unless(app(BillingConfiguration::class)->dummyEnabled() && app(BillingConfiguration::class)->isPublic($plan) && app(BillingConfiguration::class)->ready() && app(BillingConfiguration::class)->available($plan, $data['cycle']), 422, 'Signup is not available for this offer.');
         $request->session()->put('selected_offer', $data);
 
         return redirect('/checkout');
@@ -47,12 +48,17 @@ final class PublicController extends Controller
 
     public function startCheckout(Request $request): RedirectResponse
     {
-        if ($request->user()?->isSuperAdmin()) return redirect('/platform');
-        $data = $request->validate(['cycle' => 'sometimes|in:monthly,yearly']);
+        if ($request->user()?->isSuperAdmin()) {
+            return redirect('/platform');
+        }
+        $data = $request->validate(['cycle' => 'sometimes|in:monthly,yearly', 'plan_id' => 'sometimes|uuid']);
         $configuration = app(BillingConfiguration::class);
-        $plan = $configuration->standardPlan();
+        if (empty($data['plan_id']) && $configuration->publicPlans()->count() > 1) {
+            return redirect('/plans');
+        }
+        $plan = isset($data['plan_id']) ? Plan::findOrFail($data['plan_id']) : $configuration->standardPlan();
         $cycle = $data['cycle'] ?? ($plan && $configuration->available($plan, 'monthly') ? 'monthly' : 'yearly');
-        if (! $configuration->dummyEnabled() || ! $configuration->ready() || ! $plan || ! $configuration->available($plan, $cycle)) {
+        if (! $configuration->dummyEnabled() || ! $configuration->ready() || ! $plan || ! $configuration->purchasableFor($request->user(), $plan) || ! $configuration->available($plan, $cycle)) {
             return back()->withErrors(['checkout' => 'Subscription checkout is currently unavailable for this billing interval. Please try another available interval or contact the platform administrator.']);
         }
         $request->session()->put('selected_offer', ['plan_id' => $plan->id, 'cycle' => $cycle]);

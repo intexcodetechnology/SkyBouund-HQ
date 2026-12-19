@@ -6,10 +6,13 @@ use App\Http\Requests\SaveCustomerRequest;
 use App\Models\Customer;
 use App\Models\CustomerList;
 use App\Models\Lead;
+use App\Models\ProductModel;
 use App\Models\Task;
 use App\Services\AuditLog;
 use App\Services\CustomerService;
 use App\Services\CustomerValidation;
+use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +32,7 @@ class CustomerController extends Controller
         Gate::authorize('viewAny', Customer::class);
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'agent' => ['nullable', 'integer'],
             'status' => ['nullable', Rule::in(array_keys(config('crm.lifecycle')))],
             'outcome' => ['nullable', Rule::in(array_keys(config('crm.outcomes')))],
             'dnc' => ['nullable', Rule::in(['yes', 'no'])],
@@ -38,6 +42,10 @@ class CustomerController extends Controller
             'list' => ['nullable', 'string', 'max:36'],
         ]);
         $sort = $filters['sort'] ?? 'newest';
+        $admin = app(WorkspaceAuthority::class)->admin($request->user());
+        if ($filters['agent'] ?? null) {
+            abort_unless($admin && DB::table('branch_memberships')->where(app(TenantContext::class)->current())->where('user_id', $filters['agent'])->exists(), 403);
+        }
         $lists = CustomerList::query()->withCount('customers')->latest()->orderByDesc('id')->get(['id', 'name', 'created_at']);
         $manualCount = Customer::whereNull('customer_list_id')->count();
         // One list per upload. Default to the list holding the most recently added
@@ -49,6 +57,7 @@ class CustomerController extends Controller
             $list = ! empty($filters['search']) || ! $latest ? 'all' : ($latest->customer_list_id ?? 'manual');
         }
         $customers = Customer::query()->with(['leads' => fn ($q) => $q->latest(), 'installations'])
+            ->when($filters['agent'] ?? null, fn ($q, $agent) => $q->where('assigned_user_id', $agent))
             ->when($list === 'manual', fn ($q) => $q->whereNull('customer_list_id'))
             ->when($list !== 'all' && $list !== 'manual', fn ($q) => $q->where('customer_list_id', $list))
             ->when($filters['search'] ?? null, function ($query, $search) {
@@ -85,6 +94,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/index', [
             'customers' => $customers,
+            'agentOptions' => $admin ? DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', app(TenantContext::class)->current()['organisation_id'])->where('m.branch_id', app(TenantContext::class)->current()['branch_id'])->get(['u.id', 'u.name']) : [],
             'filters' => [
                 'search' => $filters['search'] ?? '', 'status' => $filters['status'] ?? '', 'outcome' => $filters['outcome'] ?? '',
                 'dnc' => $filters['dnc'] ?? '', 'installed' => $filters['installed'] ?? '', 'sort' => $sort, 'list' => $list,
@@ -94,7 +104,7 @@ class CustomerController extends Controller
             'sorts' => self::SORTS,
             'lifecycle' => config('crm.lifecycle'),
             'outcomes' => config('crm.outcomes'),
-            'catalogProducts' => \App\Models\ProductModel::where('is_active', true)->orderBy('name')->get(['id','name','model_code','contract_months']),
+            'catalogProducts' => ProductModel::where('is_active', true)->orderBy('name')->get(['id', 'name', 'model_code', 'contract_months']),
         ]);
     }
 

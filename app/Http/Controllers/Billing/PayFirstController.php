@@ -13,6 +13,7 @@ use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\PayFirstService;
+use App\Services\Billing\SubscriberBilling;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -42,14 +43,16 @@ final class PayFirstController extends Controller
             return redirect('/platform');
         }
         $offer = $r->session()->get('selected_offer');
-        $plan = app(BillingConfiguration::class)->standardPlan();
-        if (! $offer || ! $plan || $plan->id !== $offer['plan_id']) {
+        $plan = $offer ? Plan::find($offer['plan_id']) : null;
+        if (! $offer || ! $plan || ! app(BillingConfiguration::class)->purchasableFor($r->user(), $plan)) {
             return redirect('/plans');
         }
 
+        $plan = app(BillingConfiguration::class)->quotedPlan($r->user(), $plan);
         $pending = Subscription::whereKey($r->session()->get('pay_first_checkout'))->where('status', 'pending_payment')
             ->where('payment_mode', 'dummy')->where('checkout_expires_at', '>', now())
             ->where('buyer_id', $r->user()?->id)->first();
+
         return Inertia::render('public/subscribe', ['plan' => $plan, 'cycle' => $offer['cycle'],
             'checkoutDetails' => $pending ? array_intersect_key($pending->billing_details, array_flip(['name', 'email', 'company', 'phone'])) : null,
             'customer' => $r->user() ? ['name' => $r->user()->name, 'email' => $r->user()->email] : null]);
@@ -86,7 +89,7 @@ final class PayFirstController extends Controller
         $token = $r->session()->get('onboarding.'.$order->id);
 
         return Inertia::render('public/dummy-bank', ['order' => $order,
-            'backupAvailable' => $order->organisation_id && app(\App\Services\Billing\SubscriberBilling::class)->state($order->organisation_id)['preferences']['backup_methods'],
+            'backupAvailable' => $order->organisation_id && app(SubscriberBilling::class)->state($order->organisation_id)['preferences']['backup_methods'],
             'payment' => Payment::where('subscription_id', $order->id)->latest('id')->first(),
             'invoice' => Invoice::where('subscription_id', $order->id)->first(['id', 'number']),
             'registrationUrl' => $token && $order->status === 'pending_registration' ? '/onboarding/'.$order->id.'/'.$token : null]);
@@ -122,17 +125,21 @@ final class PayFirstController extends Controller
             $saved = null;
             $backup = null;
             if ($data['use_saved_methods'] ?? false) {
-                $state = app(\App\Services\Billing\SubscriberBilling::class)->state($locked->organisation_id);
+                $state = app(SubscriberBilling::class)->state($locked->organisation_id);
                 abort_unless($locked->organisation_id && $data['payment_method'] === 'dummy_card' && $state['preferences']['backup_methods'] && count($state['methods']) >= 2, 422, 'Saved-card backup simulation is unavailable.');
                 $saved = collect($state['methods'])->firstWhere('id', $state['default_method_id']);
                 $backup = collect($state['methods'])->first(fn ($method) => $method['id'] !== $state['default_method_id']);
                 abort_unless($saved && $backup, 422);
                 $pending = Payment::where('subscription_id', $locked->id)->where('status', 'pending')->first();
-                if ($pending && str_starts_with($pending->review_note ?? '', 'Backup test card')) return;
+                if ($pending && str_starts_with($pending->review_note ?? '', 'Backup test card')) {
+                    return;
+                }
             }
             $payment = $service->attempt($locked, $data['bank'] ?? null, $data['payment_method']);
             if ($data['payment_method'] === 'dummy_card') {
-                if ($saved) $payment->update(['review_note' => 'Default test card •••• '.$saved['last_four']]);
+                if ($saved) {
+                    $payment->update(['review_note' => 'Default test card •••• '.$saved['last_four']]);
+                }
                 $settled = $service->settle($locked, $payment->id, $data['scenario']);
                 if ($backup && $payment->fresh()->status === 'failed') {
                     $fallback = $service->attempt($locked, null, 'dummy_card');
@@ -235,6 +242,7 @@ final class PayFirstController extends Controller
         $invoice = Invoice::where('subscription_id', $order->id)->firstOrFail();
 
         $type = $r->validate(['type' => 'nullable|in:invoice,receipt'])['type'] ?? 'invoice';
+
         return response(app(InvoicePdf::class)->render($invoice, $type))->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="'.$invoice->number.($type === 'receipt' ? '-receipt' : '').'.pdf"')->header('Cache-Control', 'private, no-store');
     }
 }

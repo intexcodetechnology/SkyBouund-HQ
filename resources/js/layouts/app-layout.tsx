@@ -1,20 +1,29 @@
-import { Link, usePage } from '@inertiajs/react';
-import { Menu, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
-import AppSidebar from '@/components/app-sidebar';
-import { platformNavigation, subscriberNavigation } from '@/lib/app-navigation';
-import { useSidebarCollapse } from '@/hooks/use-sidebar-collapse';
-import { AppNavigationContext } from '@/hooks/use-app-navigation';
-import { AvatarContent } from '@/components/profile-avatar';
-import { Button } from '@/components/ui/button';
-import { useWorkspace, can } from '@/components/workspace';
-import type { BreadcrumbItem, User } from '@/types';
-import '../../css/workspace.css';
-import '../../css/sidebar.css';
-import '../../css/console.css';
+import "../../css/workspace-enhancements.css";
+import { Link, usePage } from "@inertiajs/react";
+import { Menu, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import AppSidebar from "@/components/app-sidebar";
+import { navigationForRole, navigationMatches } from "@/lib/app-navigation";
+import { useSidebarCollapse } from "@/hooks/use-sidebar-collapse";
+import { AppNavigationContext } from "@/hooks/use-app-navigation";
+import { AvatarContent } from "@/components/profile-avatar";
+import { Button } from "@/components/ui/button";
+import { useWorkspace, can } from "@/components/workspace";
+import type { BreadcrumbItem, User } from "@/types";
+import "../../css/workspace.css";
+import "../../css/sidebar.css";
+import "../../css/console.css";
 // Workspace pages reached from other screens rather than the sidebar.
 const pageTitles: Record<string, string> = {
-    '/products': 'Product Catalog',
+    "/products": "Product Catalog",
+    "/dashboard": "Dashboard",
+    "/auto-dialing": "Auto Dialling",
+    "/catalogue-template": "Catalogue & Templates",
+    "/tasks": "Task Management",
+    "/customers": "Customer Database",
+    "/agents": "Agent Management",
+    "/reports": "Reports & Analytics",
+    "/system-settings": "Workspace Settings",
 };
 export default function AppLayout({
     children,
@@ -22,42 +31,42 @@ export default function AppLayout({
     children: ReactNode;
     breadcrumbs?: BreadcrumbItem[];
 }) {
-    const page = usePage<{ auth: { user: User; platformAdmin?: boolean } }>();
+    const page = usePage<{ auth: { user: User; platformAdmin?: boolean; portalRole?: string } }>();
     const { workspace, flash } = useWorkspace();
     const [open, setOpen] = useState(false);
-    const { collapsed, mobile, toggle } = useSidebarCollapse(
-        page.props.auth.user.id,
-    );
+    const { collapsed, mobile, toggle } = useSidebarCollapse(page.props.auth.user.id);
     useEffect(() => {
         if (!mobile) setOpen(false);
     }, [mobile]);
     useEffect(() => {
         if (!mobile || !open) return;
         const close = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
+            if (event.key === "Escape") {
                 setOpen(false);
                 requestAnimationFrame(() =>
-                    document
-                        .getElementById('mobile-navigation-toggle')
-                        ?.focus(),
+                    document.getElementById("mobile-navigation-toggle")?.focus(),
                 );
             }
         };
-        window.addEventListener('keydown', close);
-        return () => window.removeEventListener('keydown', close);
+        window.addEventListener("keydown", close);
+        return () => window.removeEventListener("keydown", close);
     }, [mobile, open]);
     const isPlatform = Boolean(page.props.auth.platformAdmin);
-    const navigation = isPlatform ? platformNavigation : subscriberNavigation;
-    const path = page.url.split('?')[0];
+    const navigation = navigationForRole(isPlatform ? "super_admin" : page.props.auth.portalRole);
+    const path = page.url.split("?")[0];
     const accountSettings = /^\/(settings|billing)(\/|$)/.test(path);
-    const current = navigation.find(
-        (n) =>
-            (path === '/super-admin' ? '/platform' : path) === n.url ||
-            (n.url === '/system-settings' &&
-                path.startsWith('/system-settings/')),
-    );
+    const current = navigation.find((item) => navigationMatches(item, path));
+    const pageTitle = pageTitles[path] ?? Object.entries(pageTitles).find(
+        ([url]) => path.startsWith(`${url}/`),
+    )?.[1];
     const user = page.props.auth.user;
-    const roleLabel = isPlatform ? 'Super Admin' : 'Subscriber';
+    const roleLabel = isPlatform
+        ? "Super Admin"
+        : page.props.auth.portalRole === "agent"
+          ? "Agent"
+          : page.props.auth.portalRole === "manager"
+            ? "Manager"
+            : "Admin";
     return (
         <div className="hq-shell">
             {open && mobile && (
@@ -72,9 +81,7 @@ export default function AppLayout({
                 items={navigation.filter(
                     (n) =>
                         isPlatform ||
-                        (!workspace
-                            ? n.url === '/dashboard'
-                            : can(n.permission, workspace)),
+                        (!workspace ? n.url === "/dashboard" : can(n.permission, workspace)),
                 )}
                 currentUrl={current?.url}
                 accountSettings={accountSettings}
@@ -92,9 +99,7 @@ export default function AppLayout({
                             className="hq-mobile-toggle"
                             variant="ghost"
                             size="icon"
-                            aria-label={
-                                open ? 'Close navigation' : 'Open navigation'
-                            }
+                            aria-label={open ? "Close navigation" : "Open navigation"}
                             aria-controls="workspace-sidebar"
                             aria-expanded={open}
                             onClick={() => setOpen(!open)}
@@ -104,10 +109,8 @@ export default function AppLayout({
                         <div className="hq-header-title">
                             <h1>
                                 {current?.title ??
-                                    pageTitles[path] ??
-                                    (isPlatform
-                                        ? 'Owner Account Settings'
-                                        : 'Account Settings')}
+                                    pageTitle ??
+                                    (isPlatform ? "Owner Account Settings" : "Account Settings")}
                             </h1>
                         </div>
                         {!accountSettings && (
@@ -115,7 +118,7 @@ export default function AppLayout({
                                 href="/settings/profile"
                                 className="hq-topbar-profile"
                                 aria-label="Account settings"
-                                title={user.name + ' · Account Settings'}
+                                title={user.name + " · Account Settings"}
                             >
                                 <span className="hq-avatar" aria-hidden="true">
                                     <AvatarContent user={user} />

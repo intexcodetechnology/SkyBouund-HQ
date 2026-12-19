@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from "@inertiajs/react";
 import {
     BedDouble,
     Clock,
@@ -16,61 +16,61 @@ import {
     UserRoundSearch,
     Wind,
     type LucideIcon,
-} from 'lucide-react';
-import { useEffect, useState, type CSSProperties } from 'react';
-import { Button } from '@/components/ui/button';
-import { DialerCustomerForm } from '@/components/dialer-customer-form';
-import { Panel, Empty } from '@/components/workspace';
-import type { Customer } from '@/pages/customers';
-import type { WhatsAppTemplate } from '@/components/task-tools';
-import type { Product } from '@/pages/products';
+} from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Button } from "@/components/ui/button";
+import { DialerCustomerForm } from "@/components/dialer-customer-form";
+import { Panel, Empty } from "@/components/workspace";
+import type { Customer } from "@/pages/customers";
+import type { WhatsAppTemplate } from "@/components/task-tools";
+import type { Product } from "@/pages/products";
 
 /** Seconds the dialer waits on each customer before moving on. */
 const RING_DEFAULT = 30;
 const RING_CHOICES = [10, 15, 20, 30, 45, 60, 90, 120];
-const RING_STORAGE_KEY = 'skybound.autodial.seconds';
+const RING_STORAGE_KEY = "skybound.autodial.seconds";
 
 function storedRingSeconds() {
-    if (typeof window === 'undefined') return RING_DEFAULT;
+    if (typeof window === "undefined") return RING_DEFAULT;
     const saved = Number(window.localStorage.getItem(RING_STORAGE_KEY));
     return RING_CHOICES.includes(saved) ? saved : RING_DEFAULT;
 }
 
-type CallState = 'idle' | 'calling' | 'done' | 'missed' | 'skipped';
-type DialerState = 'ready' | 'running' | 'paused' | 'finished';
+type CallState = "idle" | "calling" | "done" | "missed" | "skipped";
+type DialerState = "ready" | "running" | "paused" | "finished";
 
 const CALL_LABEL: Record<CallState, string> = {
-    idle: 'Not contacted',
-    calling: 'Calling...',
-    done: 'Called',
-    missed: 'No answer',
-    skipped: 'Skipped',
+    idle: "Not contacted",
+    calling: "Calling...",
+    done: "Called",
+    missed: "No answer",
+    skipped: "Skipped",
 };
 const DIALER_LABEL: Record<DialerState, string> = {
-    ready: 'Ready',
-    running: 'Call Active',
-    paused: 'Paused',
-    finished: 'Finished',
+    ready: "Ready",
+    running: "Call Active",
+    paused: "Paused",
+    finished: "Finished",
 };
 
 function categoryIcon(name: string): LucideIcon {
     const key = name.toLowerCase();
-    if (key.includes('udara') || key.includes('air purifier')) return Wind;
-    if (key.includes('aircond') || key.includes('air cond')) return Snowflake;
-    if (key.includes('air') || key.includes('water')) return GlassWater;
-    if (key.includes('mattress') || key.includes('tilam')) return BedDouble;
+    if (key.includes("udara") || key.includes("air purifier")) return Wind;
+    if (key.includes("aircond") || key.includes("air cond")) return Snowflake;
+    if (key.includes("air") || key.includes("water")) return GlassWater;
+    if (key.includes("mattress") || key.includes("tilam")) return BedDouble;
     return Package;
 }
 
 function money(product: Product) {
-    const currency = product.currency === 'MYR' ? 'RM' : product.currency;
+    const currency = product.currency === "MYR" ? "RM" : product.currency;
     return `${currency} ${product.monthly_price} / month`;
 }
 
 // Fixed, decorative bar heights for the idle call-history waveform.
 const WAVE = [
-    0.9, 1.4, 2.2, 1.6, 2.8, 3.4, 2.4, 1.8, 2.9, 3.8, 3.1, 2.2, 1.5, 2.4, 3.2,
-    2.6, 1.7, 2.8, 3.6, 2.7, 1.9, 1.3, 2.1, 2.9, 2.3, 1.6, 1.2, 1.8, 1.4, 0.9,
+    0.9, 1.4, 2.2, 1.6, 2.8, 3.4, 2.4, 1.8, 2.9, 3.8, 3.1, 2.2, 1.5, 2.4, 3.2, 2.6, 1.7, 2.8, 3.6,
+    2.7, 1.9, 1.3, 2.1, 2.9, 2.3, 1.6, 1.2, 1.8, 1.4, 0.9,
 ];
 
 export default function AutoDialing({
@@ -99,19 +99,17 @@ export default function AutoDialing({
     const [openId, setOpenId] = useState(loaded?.id ?? null);
     const queued = customers.find((c) => c.id === openId) ?? null;
     const selected =
-        loaded?.id === openId && loaded.version >= (queued?.version ?? 0)
-            ? loaded
-            : queued;
+        loaded?.id === openId && loaded.version >= (queued?.version ?? 0) ? loaded : queued;
 
     function openCustomer(id: string) {
         if (id === openId) return;
         setOpenId(id);
         // In the background: record the view and refresh this profile.
         router.get(
-            '/auto-dialing',
+            "/auto-dialing",
             { customer: id },
             {
-                only: ['selected'],
+                only: ["selected"],
                 async: true,
                 showProgress: false,
                 preserveState: true,
@@ -124,7 +122,7 @@ export default function AutoDialing({
     /* ---------- Call queue ---------- */
     const [calls, setCalls] = useState<Record<string, CallState>>({});
     const [current, setCurrent] = useState(-1);
-    const [dialer, setDialer] = useState<DialerState>('ready');
+    const [dialer, setDialer] = useState<DialerState>("ready");
     // How long each call rings before moving on; the agent's choice is remembered.
     const [ringSeconds, setRingSeconds] = useState(storedRingSeconds);
     const [seconds, setSeconds] = useState(ringSeconds);
@@ -132,18 +130,14 @@ export default function AutoDialing({
         setRingSeconds(value);
         window.localStorage.setItem(RING_STORAGE_KEY, String(value));
         // A paused call keeps its remaining time; the new length applies next.
-        if (dialer !== 'paused') setSeconds(value);
+        if (dialer !== "paused") setSeconds(value);
     }
     // Customers the agent has ticked for auto-dialing (all callable by default).
     const callable = customers.filter((c) => !c.do_not_call);
-    const [picked, setPicked] = useState<string[]>(() =>
-        callable.map((c) => c.id),
-    );
+    const [picked, setPicked] = useState<string[]>(() => callable.map((c) => c.id));
 
     function togglePick(id: string) {
-        setPicked((ids) =>
-            ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
-        );
+        setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
     }
 
     // Only ticked customers are dialled; Do Not Call customers never are.
@@ -157,13 +151,13 @@ export default function AutoDialing({
     function dial(index: number) {
         if (index === -1) {
             setCurrent(-1);
-            setDialer('finished');
+            setDialer("finished");
             setSeconds(ringSeconds);
             return;
         }
         setCurrent(index);
         setSeconds(ringSeconds);
-        setCalls((c) => ({ ...c, [customers[index].id]: 'calling' }));
+        setCalls((c) => ({ ...c, [customers[index].id]: "calling" }));
         // Show the customer being called in the Customer Information panel.
         openCustomer(customers[index].id);
     }
@@ -172,43 +166,40 @@ export default function AutoDialing({
         if (customer) setCalls((c) => ({ ...c, [customer.id]: outcome }));
     }
     function start() {
-        if (dialer === 'paused' && current !== -1) {
-            setDialer('running');
+        if (dialer === "paused" && current !== -1) {
+            setDialer("running");
             return;
         }
         const first = nextDialable(0);
         if (first === -1) return;
         setCalls({});
-        setDialer('running');
+        setDialer("running");
         dial(first);
     }
     function pause() {
-        setDialer('paused');
+        setDialer("paused");
     }
     // Call one chosen customer right away, then carry on down the queue.
     function callNow(index: number) {
         const customer = customers[index];
         if (!customer || customer.do_not_call) return;
-        if (current !== -1 && current !== index) leaveCurrent('skipped');
+        if (current !== -1 && current !== index) leaveCurrent("skipped");
         if (!picked.includes(customer.id)) {
             setPicked((ids) => [...ids, customer.id]);
         }
-        setDialer('running');
+        setDialer("running");
         dial(index);
     }
 
     // Count down while running; on timeout mark the call missed and move on.
     useEffect(() => {
-        if (dialer !== 'running') return;
-        const timer = window.setInterval(
-            () => setSeconds((s) => Math.max(0, s - 1)),
-            1000,
-        );
+        if (dialer !== "running") return;
+        const timer = window.setInterval(() => setSeconds((s) => Math.max(0, s - 1)), 1000);
         return () => window.clearInterval(timer);
     }, [dialer]);
     useEffect(() => {
-        if (dialer !== 'running' || seconds > 0) return;
-        leaveCurrent('missed');
+        if (dialer !== "running" || seconds > 0) return;
+        leaveCurrent("missed");
         dial(nextDialable(current + 1));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [seconds, dialer]);
@@ -218,46 +209,45 @@ export default function AutoDialing({
         const at = customers.findIndex((c) => c.id === selected?.id);
         const from = Math.max(current, at);
         const customer = customers[from];
-        if (customer) setCalls((c) => ({ ...c, [customer.id]: 'done' }));
+        if (customer) setCalls((c) => ({ ...c, [customer.id]: "done" }));
         const next = nextDialable(from + 1);
-        if (next !== -1) setDialer('running');
+        if (next !== -1) setDialer("running");
         dial(next);
     }
 
     /* ---------- Product + WhatsApp ---------- */
     const categories = [...new Set(products.map((p) => p.category.name))];
-    const [category, setCategory] = useState(categories[0] ?? '');
+    const [category, setCategory] = useState(categories[0] ?? "");
     const models = products.filter((p) => p.category.name === category);
-    const [modelId, setModelId] = useState('');
+    const [modelId, setModelId] = useState("");
     const product = models.find((p) => p.id === modelId) ?? models[0];
 
     // Templates from workspace settings may use {{ customer_name }} style fields.
     const { auth } = usePage<{ auth: { user: { name: string } } }>().props;
-    const [templateId, setTemplateId] = useState('');
+    const [templateId, setTemplateId] = useState("");
     const templateBody =
-        whatsapp.templates?.find((t) => t.id === templateId)?.body ??
-        whatsapp.body;
+        whatsapp.templates?.find((t) => t.id === templateId)?.body ?? whatsapp.body;
     const resolvedBody = templateBody.replace(
         /\{\{\s*(customer_name|product_name|agent_name)\s*\}\}/g,
         (_, key: string) =>
             ({
-                customer_name: selected?.display_name ?? 'Customer',
-                product_name: product?.name ?? 'Product',
+                customer_name: selected?.display_name ?? "Customer",
+                product_name: product?.name ?? "Product",
                 agent_name: auth.user.name,
-            })[key as 'customer_name' | 'product_name' | 'agent_name'],
+            })[key as "customer_name" | "product_name" | "agent_name"],
     );
     const generated = product
-        ? `${resolvedBody}\n\n📌 *${product.name}*\n💰 Price: ${money(product)}${product.description ? `\n✨ ${product.description}` : ''}`
+        ? `${resolvedBody}\n\n📌 *${product.name}*\n💰 Price: ${money(product)}${product.description ? `\n✨ ${product.description}` : ""}`
         : resolvedBody;
     // Agents may reword the message; a new customer, product or template starts
     // a fresh draft, so one customer's name is never sent to another.
-    const [draft, setDraft] = useState<{ key: string; text: string } | null>(
-        null,
-    );
-    const draftKey = [selected?.id, product?.id, templateId].join(':');
+    const [draft, setDraft] = useState<{ key: string; text: string } | null>(null);
+    const draftKey = [selected?.id, product?.id, templateId].join(":");
     const message = draft?.key === draftKey ? draft.text : generated;
-    const waPhone = selected?.phone.replace(/\D/g, '');
-    const canSend = Boolean(selected && waPhone && !selected.do_not_call);
+    const waPhone = selected?.phone.replace(/\D/g, "");
+    const [communicationConfirmed, setCommunicationConfirmed] = useState(false);
+    useEffect(() => setCommunicationConfirmed(false), [draftKey]);
+    const canSend = Boolean(selected && waPhone && !selected.do_not_call && communicationConfirmed);
 
     const liveId = current === -1 ? null : customers[current]?.id;
 
@@ -269,20 +259,18 @@ export default function AutoDialing({
                     <ShieldAlert size={17} />
                 </span>
                 <p>
-                    <strong>Telephony not connected.</strong> The queue walks
-                    through customers on a {ringSeconds}-second timer, but no
-                    real calls are placed until Asterisk / SIP.js is connected.
+                    <strong>Telephony not connected.</strong> The queue walks through customers on a{" "}
+                    {ringSeconds}-second timer, but no real calls are placed until Asterisk / SIP.js
+                    is connected.
                 </p>
             </div>
 
             {callingPreferences && (
                 <p className="hq-subtitle">
-                    Manual calling preferences: {callingPreferences.start}–
-                    {callingPreferences.end} · Retry after{' '}
-                    {callingPreferences.retry_minutes} minutes · Up to{' '}
-                    {callingPreferences.max_attempts} attempts. Automatic
-                    enforcement remains pending telephony integration. Do Not
-                    Call restrictions always apply.
+                    Manual calling preferences: {callingPreferences.start}–{callingPreferences.end}{" "}
+                    · Retry after {callingPreferences.retry_minutes} minutes · Up to{" "}
+                    {callingPreferences.max_attempts} attempts. Automatic enforcement remains
+                    pending telephony integration. Do Not Call restrictions always apply.
                 </p>
             )}
 
@@ -298,29 +286,22 @@ export default function AutoDialing({
                         </span>
                     </header>
                     <p className="hq-dial-intro">
-                        Tick the customers you want to call, or press the phone
-                        button to call one now. Click a name to view their
-                        details.
+                        Tick the customers you want to call, or press the phone button to call one
+                        now. Click a name to view their details.
                     </p>
                     {callable.length > 0 && (
                         <div className="hq-dial-pickbar">
                             <span>
-                                <b>{picked.length}</b> of {callable.length}{' '}
-                                selected to call
+                                <b>{picked.length}</b> of {callable.length} selected to call
                             </span>
                             <span>
                                 <button
                                     type="button"
-                                    onClick={() =>
-                                        setPicked(callable.map((c) => c.id))
-                                    }
+                                    onClick={() => setPicked(callable.map((c) => c.id))}
                                 >
                                     Select all
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setPicked([])}
-                                >
+                                <button type="button" onClick={() => setPicked([])}>
                                     Clear
                                 </button>
                             </span>
@@ -331,59 +312,43 @@ export default function AutoDialing({
                             {customers.map((customer, index) => {
                                 const state = customer.do_not_call
                                     ? null
-                                    : (calls[customer.id] ?? 'idle');
+                                    : (calls[customer.id] ?? "idle");
                                 return (
                                     <li
                                         key={customer.id}
                                         className="hq-dial-row"
                                         data-active={index === current}
                                         data-open={selected?.id === customer.id}
-                                        data-picked={picked.includes(
-                                            customer.id,
-                                        )}
+                                        data-picked={picked.includes(customer.id)}
                                     >
                                         <input
                                             type="checkbox"
                                             className="hq-dial-check"
                                             aria-label={`Include ${customer.display_name} in auto-dial`}
-                                            checked={picked.includes(
-                                                customer.id,
-                                            )}
+                                            checked={picked.includes(customer.id)}
                                             disabled={customer.do_not_call}
-                                            onChange={() =>
-                                                togglePick(customer.id)
-                                            }
+                                            onChange={() => togglePick(customer.id)}
                                         />
                                         <button
                                             type="button"
                                             className="hq-dial-open"
-                                            onClick={() =>
-                                                openCustomer(customer.id)
-                                            }
+                                            onClick={() => openCustomer(customer.id)}
                                         >
-                                            <span className="hq-dial-num">
-                                                {index + 1}
-                                            </span>
+                                            <span className="hq-dial-num">{index + 1}</span>
                                             <span className="hq-dial-who">
-                                                <strong>
-                                                    {customer.display_name}
-                                                </strong>
-                                                <small className="hq-mono">
-                                                    {customer.phone}
-                                                </small>
+                                                <strong>{customer.display_name}</strong>
+                                                <small className="hq-mono">{customer.phone}</small>
                                             </span>
                                         </button>
                                         {/* Not called yet needs no badge; the name keeps the room. */}
-                                        {state === 'idle' ? (
+                                        {state === "idle" ? (
                                             <span aria-hidden="true" />
                                         ) : (
                                             <span
                                                 className="hq-dial-status"
-                                                data-state={state ?? 'dnc'}
+                                                data-state={state ?? "dnc"}
                                             >
-                                                {state
-                                                    ? CALL_LABEL[state]
-                                                    : 'Do not call'}
+                                                {state ? CALL_LABEL[state] : "Do not call"}
                                             </span>
                                         )}
                                         <button
@@ -393,8 +358,7 @@ export default function AutoDialing({
                                             title="Call now"
                                             disabled={
                                                 customer.do_not_call ||
-                                                (index === current &&
-                                                    dialer === 'running')
+                                                (index === current && dialer === "running")
                                             }
                                             onClick={() => callNow(index)}
                                         >
@@ -417,24 +381,17 @@ export default function AutoDialing({
                                 <select
                                     aria-label="Seconds before moving to the next customer"
                                     value={ringSeconds}
-                                    disabled={dialer === 'running'}
+                                    disabled={dialer === "running"}
                                     title={
-                                        dialer === 'running'
-                                            ? 'Pause to change the timer'
+                                        dialer === "running"
+                                            ? "Pause to change the timer"
                                             : undefined
                                     }
-                                    onChange={(e) =>
-                                        chooseRingSeconds(
-                                            Number(e.target.value),
-                                        )
-                                    }
+                                    onChange={(e) => chooseRingSeconds(Number(e.target.value))}
                                 >
                                     {RING_CHOICES.map((n) => (
                                         <option key={n} value={n}>
-                                            {n}s
-                                            {n === RING_DEFAULT
-                                                ? ' (default)'
-                                                : ''}
+                                            {n}s{n === RING_DEFAULT ? " (default)" : ""}
                                         </option>
                                     ))}
                                 </select>
@@ -444,21 +401,16 @@ export default function AutoDialing({
                         <div className="grid grid-cols-2 gap-2">
                             <Button
                                 className="hq-gold-button hq-dial-btn"
-                                disabled={
-                                    dialer === 'running' ||
-                                    nextDialable(0) === -1
-                                }
+                                disabled={dialer === "running" || nextDialable(0) === -1}
                                 onClick={start}
                             >
                                 <Play size={15} fill="currentColor" />
-                                {dialer === 'paused'
-                                    ? 'Resume'
-                                    : 'Start Auto Call'}
+                                {dialer === "paused" ? "Resume" : "Start Auto Call"}
                             </Button>
                             <Button
                                 variant="secondary"
                                 className="hq-dial-btn"
-                                disabled={dialer !== 'running'}
+                                disabled={dialer !== "running"}
                                 onClick={pause}
                             >
                                 <Pause size={15} fill="currentColor" />
@@ -471,9 +423,8 @@ export default function AutoDialing({
                             </p>
                         )}
                         <p className="hq-dial-foot">
-                            * Auto-dial moves to the next customer after{' '}
-                            {ringSeconds}s with no answer. Use Proceed Next Call
-                            to move on sooner.
+                            * Auto-dial moves to the next customer after {ringSeconds}s with no
+                            answer. Use Proceed Next Call to move on sooner.
                         </p>
                     </div>
                 </section>
@@ -484,11 +435,8 @@ export default function AutoDialing({
                         <h2>
                             <IdCard size={18} /> Customer Information
                         </h2>
-                        <span
-                            className="hq-dial-pill"
-                            data-state={selected ? 'running' : 'ready'}
-                        >
-                            {selected ? 'Details Active' : 'No Active Call'}
+                        <span className="hq-dial-pill" data-state={selected ? "running" : "ready"}>
+                            {selected ? "Details Active" : "No Active Call"}
                         </span>
                     </header>
                     {selected ? (
@@ -506,11 +454,9 @@ export default function AutoDialing({
                                 <UserRoundSearch size={26} />
                             </span>
                             <p>
-                                The customer's full details appear here
-                                automatically when the customer{' '}
-                                <b>answers the call</b> or the agent{' '}
-                                <b>clicks a customer's name</b> in the call
-                                queue.
+                                The customer's full details appear here automatically when the
+                                customer <b>answers the call</b> or the agent{" "}
+                                <b>clicks a customer's name</b> in the call queue.
                             </p>
                         </div>
                     )}
@@ -527,8 +473,8 @@ export default function AutoDialing({
                         </span>
                     </header>
                     <p className="hq-dial-intro">
-                        Choose a product category and model to auto-generate its
-                        full details into the WhatsApp message.
+                        Choose a product category and model to auto-generate its full details into
+                        the WhatsApp message.
                     </p>
 
                     <h3 className="hq-dial-step">1. Choose Product Category</h3>
@@ -543,7 +489,7 @@ export default function AutoDialing({
                                         aria-pressed={name === category}
                                         onClick={() => {
                                             setCategory(name);
-                                            setModelId('');
+                                            setModelId("");
                                         }}
                                     >
                                         <Icon size={15} />
@@ -558,9 +504,7 @@ export default function AutoDialing({
 
                     {product && (
                         <>
-                            <h3 className="hq-dial-step">
-                                2. Choose Specific Model
-                            </h3>
+                            <h3 className="hq-dial-step">2. Choose Specific Model</h3>
                             <select
                                 aria-label="Select a specific model"
                                 className="hq-dial-select"
@@ -576,11 +520,16 @@ export default function AutoDialing({
                             <div className="hq-dial-product">
                                 <span aria-hidden="true">{product.name}</span>
                                 <div>
+                                    {product.image_url && (
+                                        <img
+                                            src={product.image_url}
+                                            alt={product.name}
+                                            className="mb-3 h-40 w-full rounded-lg object-contain"
+                                        />
+                                    )}
                                     <strong>{product.name}</strong>
                                     <b>{money(product)}</b>
-                                    {product.description && (
-                                        <p>{product.description}</p>
-                                    )}
+                                    {product.description && <p>{product.description}</p>}
                                 </div>
                             </div>
                         </>
@@ -588,6 +537,30 @@ export default function AutoDialing({
 
                     <div className="hq-dial-wa-head">
                         <h3 className="hq-dial-step">WhatsApp Message</h3>
+                        {product?.image_url && (
+                            <p>
+                                <a
+                                    href={product.image_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Open product image
+                                </a>{" "}
+                                · Attach the image manually in WhatsApp. The image remains private
+                                to your workspace.
+                            </p>
+                        )}
+                        <label className="my-3 flex items-start gap-2">
+                            <input
+                                type="checkbox"
+                                checked={communicationConfirmed}
+                                onChange={(event) =>
+                                    setCommunicationConfirmed(event.target.checked)
+                                }
+                            />
+                            I have confirmed permission to contact this customer. Opening WhatsApp
+                            prepares the message for review.
+                        </label>
                         <small>Auto-generated</small>
                     </div>
                     <label htmlFor="wa-template" className="hq-dial-label">
@@ -607,25 +580,19 @@ export default function AutoDialing({
                         ))}
                     </select>
                     <p className="hq-dial-hint">
-                        Agents can customise the wording in the message box
-                        below.
+                        Agents can customise the wording in the message box below.
                     </p>
                     <textarea
                         aria-label="WhatsApp message"
                         className="hq-dial-message"
                         rows={5}
                         value={message}
-                        onChange={(e) =>
-                            setDraft({ key: draftKey, text: e.target.value })
-                        }
+                        onChange={(e) => setDraft({ key: draftKey, text: e.target.value })}
                     />
 
                     <div className="hq-dial-send">
                         {canSend ? (
-                            <Button
-                                asChild
-                                className="hq-gold-button hq-dial-btn w-full"
-                            >
+                            <Button asChild className="hq-gold-button hq-dial-btn w-full">
                                 <a
                                     href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
                                     target="_blank"
@@ -637,17 +604,14 @@ export default function AutoDialing({
                             </Button>
                         ) : (
                             <>
-                                <Button
-                                    className="hq-gold-button hq-dial-btn w-full"
-                                    disabled
-                                >
+                                <Button className="hq-gold-button hq-dial-btn w-full" disabled>
                                     <MessageCircle size={17} />
                                     Send Directly to WhatsApp
                                 </Button>
                                 <p className="hq-dial-hint text-center">
                                     {selected?.do_not_call
-                                        ? 'This customer is marked Do Not Call.'
-                                        : 'Select a customer from the call queue first.'}
+                                        ? "This customer is marked Do Not Call."
+                                        : "Select a customer from the call queue first."}
                                 </p>
                             </>
                         )}
@@ -663,15 +627,15 @@ export default function AutoDialing({
                                 key={i}
                                 style={
                                     {
-                                        '--i': i,
-                                        '--h': h,
+                                        "--i": i,
+                                        "--h": h,
                                     } as CSSProperties
                                 }
                             />
                         ))}
                     </div>
-                    No calling service is connected. Call history will appear
-                    here after the telephony integration is implemented.
+                    No calling service is connected. Call history will appear here after the
+                    telephony integration is implemented.
                 </Empty>
             </Panel>
         </>

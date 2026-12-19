@@ -1,9 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
-import { Headset, Bell, ArrowRight, ContactRound } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Panel, Empty } from '@/components/workspace';
-import { KpiCardGrid } from '@/components/kpi-card';
-import type { TaskRecord } from '@/pages/tasks';
+import { Head, Link, usePage } from "@inertiajs/react";
+import { Headset, Bell, ArrowRight, ContactRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Panel, Empty } from "@/components/workspace";
+import { KpiCardGrid } from "@/components/kpi-card";
+import type { TaskRecord } from "@/pages/tasks";
 export default function Dashboard({
     metrics,
     outcomes,
@@ -16,6 +16,10 @@ export default function Dashboard({
         closed: number;
         agents: number;
         follow_up: number;
+        completed_follow_up: number;
+        available_slots: number;
+        active_agents: number;
+        total_agents: number;
     };
     outcomes: Record<string, number>;
     reminders: TaskRecord[];
@@ -28,16 +32,34 @@ export default function Dashboard({
         total: outcomes[key] ?? 0,
     }));
     const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
-    const stats: [string, number, string][] = [
-        [
-            'Total Customers',
-            metrics.customers,
-            'Company records in this branch',
-        ],
-        ['Closed Leads', metrics.closed, 'Current lead outcome'],
-        ['Branch Members', metrics.agents, 'Active branch memberships'],
-        ['Follow-up Tasks', metrics.follow_up, 'Open or in progress'],
+    const role = usePage<{ auth: { portalRole?: string } }>().props.auth.portalRole;
+    const stats: [string, number | string, string][] = [
+        ["Total Customers", metrics.customers, "Company records in this branch"],
+        ["Closed Leads", metrics.closed, "Current lead outcome"],
+        ["Branch Members", metrics.agents, "Active branch memberships"],
+        ["Follow-up Tasks", metrics.follow_up, "Open or in progress"],
     ];
+    stats.push(
+        ["Total Calls", "Not connected", "Telephony provider is not configured"],
+        ["Successful Calls", "Not connected", "No simulated call counts"],
+    );
+    if (role === "admin")
+        stats.push(
+            ["Total Agents", metrics.total_agents, "Agents in this branch"],
+            ["Active Agents", metrics.active_agents, "Active agent accounts"],
+            ["Available Slots", metrics.available_slots, "Purchased user capacity remaining"],
+            [
+                "Conversion Rate",
+                `${metrics.customers ? ((metrics.closed / metrics.customers) * 100).toFixed(1) : "0"}%`,
+                "Closed leads divided by customers",
+            ],
+        );
+    else
+        stats.push([
+            "Completed Follow-ups",
+            metrics.completed_follow_up,
+            "Completed tasks assigned to you",
+        ]);
     return (
         <>
             <Head title="Dashboard" />
@@ -59,8 +81,8 @@ export default function Dashboard({
                     <span className="hq-badge">SMART CALLING & CRM</span>
                     <h2>Make every customer conversation count.</h2>
                     <p>
-                        Open customer profiles, review their latest outcome and
-                        prepare your next action from one connected workspace.
+                        Open customer profiles, review their latest outcome and prepare your next
+                        action from one connected workspace.
                     </p>
                     <Button asChild className="hq-gold-button">
                         <Link href="/auto-dialing">
@@ -69,10 +91,7 @@ export default function Dashboard({
                             <ArrowRight size={15} />
                         </Link>
                     </Button>
-                    <p>
-                        Telephony connection pending. Calls cannot be placed
-                        yet.
-                    </p>
+                    <p>Telephony connection pending. Calls cannot be placed yet.</p>
                 </Panel>
                 <Panel title="Lead Status Summary">
                     <div className="hq-summary">
@@ -92,7 +111,7 @@ export default function Dashboard({
                         role="img"
                         aria-label={pipeline
                             .map((item) => `${item.label} ${item.total}`)
-                            .join(', ')}
+                            .join(", ")}
                     >
                         {pipeline
                             .filter((item) => item.total > 0)
@@ -120,19 +139,16 @@ export default function Dashboard({
                     title="Today's call queue"
                     action={
                         <span className="hq-queue-state">
-                            {callQueue.connected ? 'Running' : 'Not connected'}
+                            {callQueue.connected ? "Running" : "Not connected"}
                         </span>
                     }
                 >
                     <div className="hq-pipeline-bar" aria-hidden="true" />
                     <p className="hq-queue-note">
-                        <b>{callQueue.ready}</b>{' '}
-                        {callQueue.ready === 1
-                            ? 'customer is'
-                            : 'customers are'}{' '}
-                        ready to call (New, No Answer, Call Back or Follow Up,
-                        excluding Do Not Call). Call progress appears here once
-                        the dialer is connected.
+                        <b>{callQueue.ready}</b>{" "}
+                        {callQueue.ready === 1 ? "customer is" : "customers are"} ready to call
+                        (New, No Answer, Call Back or Follow Up, excluding Do Not Call). Call
+                        progress appears here once the dialer is connected.
                     </p>
                 </Panel>
             </div>
@@ -155,29 +171,22 @@ export default function Dashboard({
                             {reminders.map((task) => (
                                 <tr key={task.id}>
                                     <td className="font-semibold">
-                                        {task.lead.customer?.display_name ??
-                                            'Archived customer'}
+                                        {task.lead.customer?.display_name ?? "Archived customer"}
                                     </td>
                                     <td>{task.title}</td>
                                     <td>{task.due_on}</td>
                                     <td>
                                         <span className="hq-badge">
-                                            {task.status === 'in_progress'
-                                                ? 'In Progress'
-                                                : 'Open'}
+                                            {task.status === "in_progress" ? "In Progress" : "Open"}
                                         </span>
                                     </td>
                                     <td>
-                                        <Button
-                                            asChild
-                                            size="sm"
-                                            variant="outline"
-                                        >
+                                        <Button asChild size="sm" variant="outline">
                                             <Link
                                                 href={
                                                     task.lead.customer
                                                         ? `/customers?search=${encodeURIComponent(task.lead.customer.display_name)}`
-                                                        : '/customers'
+                                                        : "/customers"
                                                 }
                                             >
                                                 View Customer

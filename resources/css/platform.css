@@ -1,6 +1,25 @@
 .platform-intro {
     margin-bottom: 28px;
 }
+.platform-section-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+.platform-section-tabs a {
+    padding: 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-secondary);
+    transition: background-color 180ms, border-color 180ms;
+}
+.platform-section-tabs a:hover,
+.platform-section-tabs a[aria-current='page'] {
+    color: var(--brand-text);
+    background: var(--accent);
+    border-color: var(--ring);
+}
 .platform-intro p {
     color: var(--text-secondary);
     line-height: 1.7;

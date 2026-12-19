@@ -8,7 +8,10 @@ GRANT SELECT, INSERT, UPDATE ON skybound.organisations TO 'skybound_billing'@'%'
 GRANT SELECT, INSERT ON skybound.branches TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT ON skybound.branch_memberships TO 'skybound_billing'@'%';
 -- Super Admin account deletion deactivates memberships and removes role assignments.
-GRANT UPDATE (active, updated_at) ON skybound.branch_memberships TO 'skybound_billing'@'%';
+-- Agent status, group and supervisor assignments use the restricted billing connection.
+GRANT UPDATE ON skybound.branch_memberships TO 'skybound_billing'@'%';
+-- Run after the workspace roles/packages/capacity migration.
+GRANT SELECT, INSERT, UPDATE ON skybound.workspace_groups TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT, UPDATE ON skybound.organisation_members TO 'skybound_billing'@'%';
 GRANT SELECT ON skybound.permissions TO 'skybound_billing'@'%';
 GRANT SELECT, INSERT ON skybound.roles TO 'skybound_billing'@'%';

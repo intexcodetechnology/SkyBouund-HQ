@@ -4,10 +4,14 @@ namespace App\Providers;
 
 use App\Http\Responses\VerifiedSubscriberResponse;
 use App\Models\Billing\Subscription;
+use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\DummyPaymentProvider;
 use App\Services\Billing\PayFirstService;
+use App\Services\Billing\PaymentProvider;
 use App\Services\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -31,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(VerifyEmailResponse::class, VerifiedSubscriberResponse::class);
         $this->app->scoped(TenantContext::class);
-        $this->app->bind(\App\Services\Billing\PaymentProvider::class, \App\Services\Billing\DummyPaymentProvider::class);
+        $this->app->bind(PaymentProvider::class, DummyPaymentProvider::class);
     }
 
     /**
@@ -45,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
         }
         Event::listen(Login::class, function (Login $event) {
             $event->user->forceFill(['last_login_at' => Date::now()])->saveQuietly();
+            app(BillingAccess::class)->audit($event->user->id, 'auth.login_succeeded');
+        });
+        Event::listen(Failed::class, function ($event) {
+            app(BillingAccess::class)->audit($event->user?->id, 'auth.login_failed');
         });
         Event::listen(Verified::class, function ($event) {
             if ($event->user->account_status === 'pending_verification') {

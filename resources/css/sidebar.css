@@ -1,4 +1,11 @@
 /* One dimension contract for both authenticated portals. */
+.hq-nav a[data-wrap-label] {
+    padding-block: 6px;
+}
+.hq-nav a[data-wrap-label] > span {
+    white-space: normal;
+    line-height: 16px;
+}
 :root {
     --app-sidebar-width: 290px;
     --app-sidebar-collapsed-width: 80px;

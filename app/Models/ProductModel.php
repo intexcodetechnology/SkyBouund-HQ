@@ -17,6 +17,15 @@ class ProductModel extends Model
 
     protected $guarded = ['id', 'organisation_id'];
 
+    protected $hidden = ['image_path'];
+
+    protected $appends = ['image_url'];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_path ? '/products/'.$this->id.'/image?v='.$this->version : null;
+    }
+
     public function branchScoped(): bool
     {
         return false;

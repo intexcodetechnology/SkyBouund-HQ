@@ -1,6 +1,7 @@
-import { useWorkspaceClock } from '@/hooks/use-workspace-clock';
-import { Head, router, useForm } from '@inertiajs/react';
-import CustomerImportDialog from '@/components/customer-import-dialog';
+import AgentCustomerFilter from "@/components/agent-customer-filter";
+import { useWorkspaceClock } from "@/hooks/use-workspace-clock";
+import { Head, router, useForm } from "@inertiajs/react";
+import CustomerImportDialog from "@/components/customer-import-dialog";
 import {
     Plus,
     Search,
@@ -16,19 +17,19 @@ import {
     ClipboardList,
     Wrench,
     PhoneOff,
-} from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
+} from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
     Dialog,
     DialogContent,
     DialogHeader,
     DialogTitle,
     DialogDescription,
-} from '@/components/ui/dialog';
+} from "@/components/ui/dialog";
 import {
     Panel,
     PageIntro,
@@ -38,8 +39,8 @@ import {
     useWorkspace,
     can,
     type Paginated,
-} from '@/components/workspace';
-import '../../../css/customer-dialogs.css';
+} from "@/components/workspace";
+import "../../../css/customer-dialogs.css";
 
 export type Customer = {
     id: string;
@@ -60,34 +61,34 @@ export type Customer = {
     }[];
 };
 const defaults = {
-    display_name: '',
-    phone: '',
-    ic: '',
-    address: '',
-    legacy_hp_code: '',
-    lifecycle_status: 'pending',
-    action_status: 'new',
+    display_name: "",
+    phone: "",
+    ic: "",
+    address: "",
+    legacy_hp_code: "",
+    lifecycle_status: "pending",
+    action_status: "new",
     do_not_call: false,
-    remark: '',
-    existing_product: '',
-    installed_on: '',
-    expires_on: '',
-    contract_months: '',
+    remark: "",
+    existing_product: "",
+    installed_on: "",
+    expires_on: "",
+    contract_months: "",
     version: 1,
 };
 /** "2021-01-15" → "Jan 2021", matching the prototype's Installation column. */
 function monthYear(date: string | null | undefined): string {
     if (!date) {
-        return '—';
+        return "—";
     }
     const parsed = new Date(`${date.slice(0, 10)}T00:00:00Z`);
 
     return Number.isNaN(parsed.getTime())
         ? date
-        : parsed.toLocaleDateString('en-GB', {
-              month: 'short',
-              year: 'numeric',
-              timeZone: 'UTC',
+        : parsed.toLocaleDateString("en-GB", {
+              month: "short",
+              year: "numeric",
+              timeZone: "UTC",
           });
 }
 type Filters = {
@@ -106,12 +107,12 @@ export type CustomerList = {
     created_at: string;
     count: number;
 };
-const EMPTY_FILTERS: Omit<Filters, 'sort' | 'list'> = {
-    search: '',
-    status: '',
-    outcome: '',
-    dnc: '',
-    installed: '',
+const EMPTY_FILTERS: Omit<Filters, "sort" | "list"> = {
+    search: "",
+    status: "",
+    outcome: "",
+    dnc: "",
+    installed: "",
 };
 type Props = {
     catalogProducts?: {
@@ -144,20 +145,20 @@ export default function Customers({
     const [importOpen, setImportOpen] = useState(false);
     const [editing, setEditing] = useState<Customer | null>(null);
     const [removing, setRemoving] = useState<Customer | null>(null);
-    const [removeError, setRemoveError] = useState('');
+    const [removeError, setRemoveError] = useState("");
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState(filters.search);
     const [loading, setLoading] = useState(false);
     const [savingOutcome, setSavingOutcome] = useState<string | null>(null);
     const form = useForm(defaults);
     const typed = useRef(false);
-    const canDelete = can('customers.archive', workspace);
+    const canDelete = can("customers.archive", workspace);
     const currentList = lists.find((list) => list.id === filters.list);
     const listLabel = currentList
         ? currentList.name
-        : filters.list === 'manual'
-          ? 'Added manually'
-          : 'All customers';
+        : filters.list === "manual"
+          ? "Added manually"
+          : "All customers";
     /** Switching tab keeps search and filters but starts at page 1. */
     function openList(list: string) {
         if (list !== filters.list) applyFilters({ list });
@@ -168,11 +169,10 @@ export default function Customers({
         const merged = { ...filters, search, ...next };
         const query = Object.fromEntries(
             Object.entries(merged).filter(
-                ([key, value]) =>
-                    value !== '' && !(key === 'sort' && value === 'newest'),
+                ([key, value]) => value !== "" && !(key === "sort" && value === "newest"),
             ),
         );
-        router.get('/customers', query, {
+        router.get("/customers", query, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -198,46 +198,42 @@ export default function Customers({
     }, [filters.search]);
     const chips = [
         filters.search && {
-            key: 'search',
+            key: "search",
             label: `Search: “${filters.search}”`,
         },
         filters.status && {
-            key: 'status',
+            key: "status",
             label: `Lifecycle: ${lifecycle[filters.status] ?? filters.status}`,
         },
         filters.outcome && {
-            key: 'outcome',
+            key: "outcome",
             label: `Action: ${outcomes[filters.outcome] ?? filters.outcome}`,
         },
         filters.dnc && {
-            key: 'dnc',
-            label: filters.dnc === 'yes' ? 'Do Not Call only' : 'Callable only',
+            key: "dnc",
+            label: filters.dnc === "yes" ? "Do Not Call only" : "Callable only",
         },
         filters.installed && {
-            key: 'installed',
-            label:
-                filters.installed === 'yes'
-                    ? 'Has installation date'
-                    : 'No installation date',
+            key: "installed",
+            label: filters.installed === "yes" ? "Has installation date" : "No installation date",
         },
     ].filter(Boolean) as { key: keyof Filters; label: string }[];
     function clearFilters() {
         typed.current = false;
-        setSearch('');
+        setSearch("");
         applyFilters({ ...EMPTY_FILTERS });
     }
     function confirmDelete() {
         if (!removing) return;
         setDeleting(true);
-        setRemoveError('');
+        setRemoveError("");
         router.delete(`/customers/${removing.id}`, {
             data: { version: removing.version },
             preserveScroll: true,
             onSuccess: () => setRemoving(null),
             onError: (errors) =>
                 setRemoveError(
-                    Object.values(errors)[0] ??
-                        'Delete failed. Reload the page and try again.',
+                    Object.values(errors)[0] ?? "Delete failed. Reload the page and try again.",
                 ),
             onFinish: () => setDeleting(false),
         });
@@ -265,19 +261,17 @@ export default function Customers({
                       ...defaults,
                       display_name: customer.display_name,
                       phone: customer.phone,
-                      address: customer.address ?? '',
-                      legacy_hp_code: customer.legacy_hp_code ?? '',
+                      address: customer.address ?? "",
+                      legacy_hp_code: customer.legacy_hp_code ?? "",
                       lifecycle_status: customer.lifecycle_status,
                       do_not_call: customer.do_not_call,
                       version: customer.version,
-                      action_status: customer.leads[0]?.action_status ?? 'new',
-                      remark: customer.leads[0]?.remark ?? '',
-                      existing_product: installation?.legacy_product_name ?? '',
-                      installed_on: installation?.installed_on ?? '',
-                      expires_on: installation?.expires_on ?? '',
-                      contract_months: String(
-                          installation?.contract_months ?? '',
-                      ),
+                      action_status: customer.leads[0]?.action_status ?? "new",
+                      remark: customer.leads[0]?.remark ?? "",
+                      existing_product: installation?.legacy_product_name ?? "",
+                      installed_on: installation?.installed_on ?? "",
+                      expires_on: installation?.expires_on ?? "",
+                      contract_months: String(installation?.contract_months ?? ""),
                   }
                 : defaults,
         );
@@ -299,16 +293,17 @@ export default function Customers({
             ...data,
             customer_list_id: currentList?.id ?? null,
         }));
-        form.post('/customers', options);
+        form.post("/customers", options);
     }
     return (
         <>
             <Head title="Customer Database" />
+            <AgentCustomerFilter />
             <Panel>
                 <PageIntro
                     description="Company-owned customer records, installations and lead outcomes."
                     action={
-                        can('customers.create', workspace) && (
+                        can("customers.create", workspace) && (
                             <div className="flex flex-wrap gap-3">
                                 <Button
                                     variant="outline"
@@ -318,10 +313,7 @@ export default function Customers({
                                 >
                                     <Upload size={15} /> Import Customers
                                 </Button>
-                                <Button
-                                    className="hq-gold-button"
-                                    onClick={() => edit(null)}
-                                >
+                                <Button className="hq-gold-button" onClick={() => edit(null)}>
                                     <Plus size={15} />
                                     Add Customer
                                 </Button>
@@ -349,17 +341,13 @@ export default function Customers({
                             <optgroup label="Uploads (newest first)">
                                 {lists.map((list) => (
                                     <option key={list.id} value={list.id}>
-                                        {list.name} ·{' '}
-                                        {uploadedOn(list.created_at)} (
-                                        {list.count})
+                                        {list.name} · {uploadedOn(list.created_at)} ({list.count})
                                     </option>
                                 ))}
                             </optgroup>
                         )}
-                        {(manual_count > 0 || filters.list === 'manual') && (
-                            <option value="manual">
-                                Added manually ({manual_count})
-                            </option>
+                        {(manual_count > 0 || filters.list === "manual") && (
+                            <option value="manual">Added manually ({manual_count})</option>
                         )}
                         <option value="all">All customers</option>
                     </select>
@@ -376,7 +364,7 @@ export default function Customers({
                             }}
                             onKeyDown={(e) => {
                                 // Enter applies immediately instead of waiting for the pause.
-                                if (e.key === 'Enter') {
+                                if (e.key === "Enter") {
                                     typed.current = false;
                                     applyFilters({ search: search.trim() });
                                 }
@@ -386,10 +374,8 @@ export default function Customers({
                     <select
                         aria-label="Filter lifecycle"
                         value={filters.status}
-                        data-active={filters.status !== ''}
-                        onChange={(e) =>
-                            applyFilters({ status: e.target.value })
-                        }
+                        data-active={filters.status !== ""}
+                        onChange={(e) => applyFilters({ status: e.target.value })}
                     >
                         <option value="">All lifecycles</option>
                         {Object.entries(lifecycle).map(([key, label]) => (
@@ -401,10 +387,8 @@ export default function Customers({
                     <select
                         aria-label="Filter action status"
                         value={filters.outcome}
-                        data-active={filters.outcome !== ''}
-                        onChange={(e) =>
-                            applyFilters({ outcome: e.target.value })
-                        }
+                        data-active={filters.outcome !== ""}
+                        onChange={(e) => applyFilters({ outcome: e.target.value })}
                     >
                         <option value="">All action statuses</option>
                         {Object.entries(outcomes).map(([key, label]) => (
@@ -416,7 +400,7 @@ export default function Customers({
                     <select
                         aria-label="Filter Do Not Call"
                         value={filters.dnc}
-                        data-active={filters.dnc !== ''}
+                        data-active={filters.dnc !== ""}
                         onChange={(e) => applyFilters({ dnc: e.target.value })}
                     >
                         <option value="">Calling: all</option>
@@ -426,10 +410,8 @@ export default function Customers({
                     <select
                         aria-label="Filter installation"
                         value={filters.installed}
-                        data-active={filters.installed !== ''}
-                        onChange={(e) =>
-                            applyFilters({ installed: e.target.value })
-                        }
+                        data-active={filters.installed !== ""}
+                        onChange={(e) => applyFilters({ installed: e.target.value })}
                     >
                         <option value="">Installation: all</option>
                         <option value="yes">Has installation date</option>
@@ -450,18 +432,17 @@ export default function Customers({
                 <div className="hq-filter-summary" aria-live="polite">
                     <span>
                         {loading ? (
-                            'Updating…'
+                            "Updating…"
                         ) : customers.total === 0 ? (
-                            'No customers'
+                            "No customers"
                         ) : (
                             <>
-                                Showing{' '}
+                                Showing{" "}
                                 <strong>
                                     {customers.from}–{customers.to}
-                                </strong>{' '}
+                                </strong>{" "}
                                 of <strong>{customers.total}</strong> customer
-                                {customers.total === 1 ? '' : 's'} in{' '}
-                                <strong>{listLabel}</strong>
+                                {customers.total === 1 ? "" : "s"} in <strong>{listLabel}</strong>
                             </>
                         )}
                     </span>
@@ -472,11 +453,11 @@ export default function Customers({
                             className="hq-filter-chip"
                             aria-label={`Remove filter ${chip.label}`}
                             onClick={() => {
-                                if (chip.key === 'search') {
+                                if (chip.key === "search") {
                                     typed.current = false;
-                                    setSearch('');
+                                    setSearch("");
                                 }
-                                applyFilters({ [chip.key]: '' });
+                                applyFilters({ [chip.key]: "" });
                             }}
                         >
                             {chip.label}
@@ -484,11 +465,7 @@ export default function Customers({
                         </button>
                     ))}
                     {chips.length > 1 && (
-                        <button
-                            type="button"
-                            className="hq-filter-clear"
-                            onClick={clearFilters}
-                        >
+                        <button type="button" className="hq-filter-clear" onClick={clearFilters}>
                             Clear all
                         </button>
                     )}
@@ -503,15 +480,15 @@ export default function Customers({
                         <thead>
                             <tr>
                                 {[
-                                    'HP Code',
-                                    'Customer Name',
-                                    'Customer IC',
-                                    'Product Name',
-                                    'Address',
-                                    'Status',
-                                    'Installation',
-                                    'Action Status',
-                                    'Quick Actions',
+                                    "HP Code",
+                                    "Customer Name",
+                                    "Customer IC",
+                                    "Product Name",
+                                    "Address",
+                                    "Status",
+                                    "Installation",
+                                    "Action Status",
+                                    "Quick Actions",
                                 ].map((label) => (
                                     <th key={label} scope="col">
                                         {label}
@@ -522,22 +499,16 @@ export default function Customers({
                         <tbody>
                             {customers.data.map((customer) => {
                                 const installation = customer.installations[0];
-                                const outcome =
-                                    customer.leads[0]?.action_status ?? 'new';
-                                const canUpdate = can(
-                                    'customers.update',
-                                    workspace,
-                                );
+                                const outcome = customer.leads[0]?.action_status ?? "new";
+                                const canUpdate = can("customers.update", workspace);
 
                                 return (
                                     <tr key={customer.id}>
                                         <td className="font-mono whitespace-nowrap">
-                                            {customer.legacy_hp_code || '—'}
+                                            {customer.legacy_hp_code || "—"}
                                         </td>
                                         <td>
-                                            <span className="hq-name">
-                                                {customer.display_name}
-                                            </span>
+                                            <span className="hq-name">{customer.display_name}</span>
                                             <small className="hq-muted whitespace-nowrap tabular-nums">
                                                 {customer.phone}
                                             </small>
@@ -549,29 +520,21 @@ export default function Customers({
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="whitespace-nowrap">
-                                            {customer.masked_ic}
-                                        </td>
-                                        <td>
-                                            {installation?.legacy_product_name ||
-                                                '—'}
-                                        </td>
+                                        <td className="whitespace-nowrap">{customer.masked_ic}</td>
+                                        <td>{installation?.legacy_product_name || "—"}</td>
                                         <td className="max-w-60 min-w-40">
-                                            {customer.address || '—'}
+                                            {customer.address || "—"}
                                         </td>
                                         <td>
                                             <span
                                                 className={`hq-status hq-status-${customer.lifecycle_status}`}
                                             >
-                                                {lifecycle[
-                                                    customer.lifecycle_status
-                                                ] ?? customer.lifecycle_status}
+                                                {lifecycle[customer.lifecycle_status] ??
+                                                    customer.lifecycle_status}
                                             </span>
                                         </td>
                                         <td className="whitespace-nowrap">
-                                            {monthYear(
-                                                installation?.installed_on,
-                                            )}
+                                            {monthYear(installation?.installed_on)}
                                         </td>
                                         <td>
                                             {canUpdate ? (
@@ -579,38 +542,28 @@ export default function Customers({
                                                     className="hq-inline-select"
                                                     aria-label={`Action status for ${customer.display_name}`}
                                                     value={outcome}
-                                                    disabled={
-                                                        savingOutcome ===
-                                                        customer.id
-                                                    }
+                                                    disabled={savingOutcome === customer.id}
                                                     onChange={(e) =>
-                                                        changeOutcome(
-                                                            customer,
-                                                            e.target.value,
-                                                        )
+                                                        changeOutcome(customer, e.target.value)
                                                     }
                                                 >
-                                                    {Object.entries(
-                                                        outcomes,
-                                                    ).map(([key, label]) => (
-                                                        <option
-                                                            key={key}
-                                                            value={key}
-                                                        >
-                                                            {label}
-                                                        </option>
-                                                    ))}
+                                                    {Object.entries(outcomes).map(
+                                                        ([key, label]) => (
+                                                            <option key={key} value={key}>
+                                                                {label}
+                                                            </option>
+                                                        ),
+                                                    )}
                                                 </select>
                                             ) : (
-                                                (outcomes[outcome] ?? 'New')
+                                                (outcomes[outcome] ?? "New")
                                             )}
                                         </td>
                                         <td>
                                             <div className="hq-actions hq-quick-actions">
                                                 {customer.do_not_call ? (
                                                     <span className="hq-muted text-xs">
-                                                        Calls &amp; messages
-                                                        blocked
+                                                        Calls &amp; messages blocked
                                                     </span>
                                                 ) : (
                                                     <>
@@ -623,13 +576,11 @@ export default function Customers({
                                                         </a>
                                                         <a
                                                             className="hq-quick-action"
-                                                            href={`https://wa.me/${customer.phone.replace(/\D/g, '')}`}
+                                                            href={`https://wa.me/${customer.phone.replace(/\D/g, "")}`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                         >
-                                                            <MessageCircle
-                                                                size={13}
-                                                            />
+                                                            <MessageCircle size={13} />
                                                             WhatsApp
                                                         </a>
                                                     </>
@@ -640,9 +591,7 @@ export default function Customers({
                                                         size="sm"
                                                         title="Edit"
                                                         aria-label={`Edit ${customer.display_name}`}
-                                                        onClick={() =>
-                                                            edit(customer)
-                                                        }
+                                                        onClick={() => edit(customer)}
                                                     >
                                                         <Pencil size={13} />
                                                     </Button>
@@ -655,10 +604,8 @@ export default function Customers({
                                                         title="Delete"
                                                         aria-label={`Delete ${customer.display_name}`}
                                                         onClick={() => {
-                                                            setRemoveError('');
-                                                            setRemoving(
-                                                                customer,
-                                                            );
+                                                            setRemoveError("");
+                                                            setRemoving(customer);
                                                         }}
                                                     >
                                                         <Trash2 size={13} />
@@ -675,7 +622,7 @@ export default function Customers({
                 {customers.data.length === 0 &&
                     (chips.length > 0 ? (
                         <Empty>
-                            No customers match these filters.{' '}
+                            No customers match these filters.{" "}
                             <button
                                 type="button"
                                 className="hq-filter-clear"
@@ -688,7 +635,7 @@ export default function Customers({
                         <Empty>
                             {currentList
                                 ? `No customers left in “${currentList.name}”.`
-                                : 'No customers found. Import a spreadsheet or add a customer to begin working with real records.'}
+                                : "No customers found. Import a spreadsheet or add a customer to begin working with real records."}
                         </Empty>
                     ))}
                 <Pagination page={customers} />
@@ -701,31 +648,26 @@ export default function Customers({
             >
                 <DialogContent className="hq-dialog hq-delete-dialog">
                     <DialogHeader className="hq-dialog-head">
-                        <span
-                            className="hq-dialog-icon hq-dialog-icon-danger"
-                            aria-hidden="true"
-                        >
+                        <span className="hq-dialog-icon hq-dialog-icon-danger" aria-hidden="true">
                             <Trash2 size={18} />
                         </span>
                         <div>
                             <DialogTitle>Delete customer?</DialogTitle>
                             <DialogDescription>
                                 <strong>{removing?.display_name}</strong>
-                                {removing?.phone
-                                    ? ` (${removing.phone})`
-                                    : ''}{' '}
-                                will be permanently deleted.
+                                {removing?.phone ? ` (${removing.phone})` : ""} will be permanently
+                                deleted.
                             </DialogDescription>
                         </div>
                     </DialogHeader>
                     <ul className="hq-delete-notes">
                         <li>
-                            Their lead outcome and remarks, installation details
-                            and follow-up tasks are deleted too.
+                            Their lead outcome and remarks, installation details and follow-up tasks
+                            are deleted too.
                         </li>
                         <li>
-                            <strong>This cannot be undone.</strong> Only an
-                            audit entry (who deleted it and when) is kept.
+                            <strong>This cannot be undone.</strong> Only an audit entry (who deleted
+                            it and when) is kept.
                         </li>
                     </ul>
                     {removeError && (
@@ -749,7 +691,7 @@ export default function Customers({
                             onClick={confirmDelete}
                         >
                             <Trash2 size={14} />
-                            {deleting ? 'Deleting…' : 'Delete customer'}
+                            {deleting ? "Deleting…" : "Delete customer"}
                         </Button>
                     </div>
                 </DialogContent>
@@ -761,8 +703,8 @@ export default function Customers({
                 onImported={(listId) => {
                     // Open the list this upload went into, filters cleared, page 1.
                     typed.current = false;
-                    setSearch('');
-                    router.get('/customers', listId ? { list: listId } : {}, {
+                    setSearch("");
+                    router.get("/customers", listId ? { list: listId } : {}, {
                         preserveState: true,
                         preserveScroll: true,
                     });
@@ -777,29 +719,18 @@ export default function Customers({
                 <DialogContent className="hq-dialog hq-customer-dialog">
                     <DialogHeader className="hq-dialog-head">
                         <span className="hq-dialog-icon" aria-hidden="true">
-                            {editing ? (
-                                <Pencil size={18} />
-                            ) : (
-                                <UserPlus size={18} />
-                            )}
+                            {editing ? <Pencil size={18} /> : <UserPlus size={18} />}
                         </span>
                         <div>
-                            <DialogTitle>
-                                {editing ? 'Edit Customer' : 'Add Customer'}
-                            </DialogTitle>
+                            <DialogTitle>{editing ? "Edit Customer" : "Add Customer"}</DialogTitle>
                             <DialogDescription>
-                                Customer details, current lead outcome and
-                                primary installation. Fields marked * are
-                                required.
+                                Customer details, current lead outcome and primary installation.
+                                Fields marked * are required.
                                 {!editing && (
                                     <>
-                                        {' '}
-                                        Saved to{' '}
-                                        <strong>
-                                            {currentList?.name ??
-                                                'Added manually'}
-                                        </strong>
-                                        .
+                                        {" "}
+                                        Saved to{" "}
+                                        <strong>{currentList?.name ?? "Added manually"}</strong>.
                                     </>
                                 )}
                             </DialogDescription>
@@ -825,10 +756,7 @@ export default function Customers({
                                         placeholder="Full name"
                                         value={form.data.display_name}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'display_name',
-                                                e.target.value,
-                                            )
+                                            form.setData("display_name", e.target.value)
                                         }
                                     />
                                 </Field>
@@ -847,20 +775,15 @@ export default function Customers({
                                         placeholder="+60123456789"
                                         required
                                         value={form.data.phone}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'phone',
-                                                e.target.value,
-                                            )
-                                        }
+                                        onChange={(e) => form.setData("phone", e.target.value)}
                                     />
                                 </Field>
                                 <Field
                                     name="ic"
                                     label={
                                         editing
-                                            ? 'Replace IC (leave blank to keep)'
-                                            : 'IC number (optional)'
+                                            ? "Replace IC (leave blank to keep)"
+                                            : "IC number (optional)"
                                     }
                                     error={form.errors.ic}
                                 >
@@ -871,9 +794,7 @@ export default function Customers({
                                         maxLength={12}
                                         placeholder="12 digits · stored encrypted"
                                         value={form.data.ic}
-                                        onChange={(e) =>
-                                            form.setData('ic', e.target.value)
-                                        }
+                                        onChange={(e) => form.setData("ic", e.target.value)}
                                     />
                                 </Field>
                                 <Field
@@ -885,10 +806,7 @@ export default function Customers({
                                         id="legacy_hp_code"
                                         value={form.data.legacy_hp_code}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'legacy_hp_code',
-                                                e.target.value,
-                                            )
+                                            form.setData("legacy_hp_code", e.target.value)
                                         }
                                     />
                                 </Field>
@@ -904,10 +822,7 @@ export default function Customers({
                                             placeholder="Street, area, postcode, city, state"
                                             value={form.data.address}
                                             onChange={(e) =>
-                                                form.setData(
-                                                    'address',
-                                                    e.target.value,
-                                                )
+                                                form.setData("address", e.target.value)
                                             }
                                         />
                                     </Field>
@@ -931,19 +846,14 @@ export default function Customers({
                                         required
                                         value={form.data.lifecycle_status}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'lifecycle_status',
-                                                e.target.value,
-                                            )
+                                            form.setData("lifecycle_status", e.target.value)
                                         }
                                     >
-                                        {Object.entries(lifecycle).map(
-                                            ([key, label]) => (
-                                                <option key={key} value={key}>
-                                                    {label}
-                                                </option>
-                                            ),
-                                        )}
+                                        {Object.entries(lifecycle).map(([key, label]) => (
+                                            <option key={key} value={key}>
+                                                {label}
+                                            </option>
+                                        ))}
                                     </select>
                                 </Field>
                                 <Field
@@ -957,19 +867,14 @@ export default function Customers({
                                         required
                                         value={form.data.action_status}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'action_status',
-                                                e.target.value,
-                                            )
+                                            form.setData("action_status", e.target.value)
                                         }
                                     >
-                                        {Object.entries(outcomes).map(
-                                            ([key, label]) => (
-                                                <option key={key} value={key}>
-                                                    {label}
-                                                </option>
-                                            ),
-                                        )}
+                                        {Object.entries(outcomes).map(([key, label]) => (
+                                            <option key={key} value={key}>
+                                                {label}
+                                            </option>
+                                        ))}
                                     </select>
                                 </Field>
                                 <div className="hq-span-2">
@@ -983,12 +888,7 @@ export default function Customers({
                                             rows={2}
                                             placeholder="Notes from the latest call or visit"
                                             value={form.data.remark}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'remark',
-                                                    e.target.value,
-                                                )
-                                            }
+                                            onChange={(e) => form.setData("remark", e.target.value)}
                                         />
                                     </Field>
                                 </div>
@@ -1014,15 +914,13 @@ export default function Customers({
                                             onChange={(e) =>
                                                 form.setData((data) => ({
                                                     ...data,
-                                                    existing_product:
-                                                        e.target.value,
+                                                    existing_product: e.target.value,
                                                     contract_months: String(
                                                         catalogProducts.find(
                                                             (p) =>
                                                                 `${p.name} · ${p.model_code}` ===
                                                                 e.target.value,
-                                                        )?.contract_months ??
-                                                            data.contract_months,
+                                                        )?.contract_months ?? data.contract_months,
                                                     ),
                                                 }))
                                             }
@@ -1047,10 +945,7 @@ export default function Customers({
                                         type="date"
                                         value={form.data.installed_on}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'installed_on',
-                                                e.target.value,
-                                            )
+                                            form.setData("installed_on", e.target.value)
                                         }
                                     />
                                 </Field>
@@ -1063,12 +958,7 @@ export default function Customers({
                                         id="expires_on"
                                         type="date"
                                         value={form.data.expires_on}
-                                        onChange={(e) =>
-                                            form.setData(
-                                                'expires_on',
-                                                e.target.value,
-                                            )
-                                        }
+                                        onChange={(e) => form.setData("expires_on", e.target.value)}
                                     />
                                 </Field>
                                 <Field
@@ -1084,10 +974,7 @@ export default function Customers({
                                         placeholder="e.g. 60"
                                         value={form.data.contract_months}
                                         onChange={(e) =>
-                                            form.setData(
-                                                'contract_months',
-                                                e.target.value,
-                                            )
+                                            form.setData("contract_months", e.target.value)
                                         }
                                     />
                                 </Field>
@@ -1102,16 +989,15 @@ export default function Customers({
                             <span>
                                 <strong>Do Not Call</strong>
                                 <small>
-                                    Keep this customer out of calling lists.
-                                    Leaving this off does not mean the customer
-                                    has agreed to be called.
+                                    Keep this customer out of calling lists. Leaving this off does
+                                    not mean the customer has agreed to be called.
                                 </small>
                             </span>
                             <Checkbox
                                 id="do_not_call"
                                 checked={form.data.do_not_call}
                                 onCheckedChange={(value) =>
-                                    form.setData('do_not_call', value === true)
+                                    form.setData("do_not_call", value === true)
                                 }
                             />
                         </label>
@@ -1128,7 +1014,7 @@ export default function Customers({
                                     className="hq-row-delete mr-auto"
                                     disabled={form.processing}
                                     onClick={() => {
-                                        setRemoveError('');
+                                        setRemoveError("");
                                         setRemoving(editing);
                                         setOpen(false);
                                     }}
@@ -1145,11 +1031,8 @@ export default function Customers({
                             >
                                 Cancel
                             </Button>
-                            <Button
-                                className="hq-gold-button"
-                                disabled={form.processing}
-                            >
-                                {form.processing ? 'Saving…' : 'Save Customer'}
+                            <Button className="hq-gold-button" disabled={form.processing}>
+                                {form.processing ? "Saving…" : "Save Customer"}
                             </Button>
                         </div>
                     </form>

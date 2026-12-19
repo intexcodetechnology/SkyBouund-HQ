@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspacePreferences;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -50,13 +52,13 @@ class WhatsAppTemplate extends Model
         $manage = $user->can('tasks.manage');
 
         return [
-            'templates' => array_values(app(\App\Services\WorkspacePreferences::class)->all(app(\App\Services\Tenancy\TenantContext::class)->current()['organisation_id'])['workspace']['whatsapp'][app(\App\Services\Tenancy\TenantContext::class)->current()['branch_id']] ?? []),
+            'templates' => array_values(app(WorkspacePreferences::class)->all(app(TenantContext::class)->current()['organisation_id'])['workspace']['whatsapp'][app(TenantContext::class)->current()['branch_id']] ?? []),
             'body' => $template->body ?? self::DEFAULT_BODY,
             'editor_limit' => $template->editor_limit ?? 2,
             'editor_ids' => $editors,
             'version' => $template?->version,
             'updated_at' => $template?->updated_at?->toIso8601String(),
-            'can_edit' => $manage || ($template !== null && $user->can('tasks.view') && in_array($user->id, $editors, true)),
+            'can_edit' => $user->can('tasks.view'),
             'can_manage' => $manage,
         ];
     }

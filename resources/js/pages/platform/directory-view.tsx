@@ -276,7 +276,7 @@ export default function Directory({
     const filtered = Boolean(filters.search || filters.status || filters.role);
     return (
         <PlatformShell
-            title={subscribers ? 'Subscriber Management' : 'User Management'}
+            title={subscribers ? "Subscriber Management" : "User Management"}
             description={
                 subscribers
                     ? 'Review subscriber accounts, workspace availability and recorded subscription status in one place.'
@@ -463,6 +463,7 @@ export default function Directory({
                         workspaces={workspaces}
                     />
                 </>
+            )}
             )}
             <DeleteUserDialog
                 user={

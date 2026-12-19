@@ -19,7 +19,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-type NavigationItem = { title: string; url: string; icon: LucideIcon };
+type NavigationItem = { title: string; url: string; icon: LucideIcon; wrapLabel?: boolean };
 type Props = {
     isPlatform: boolean;
     items: NavigationItem[];
@@ -205,6 +205,7 @@ export default function AppSidebar({
                                 <Link
                                     href={item.url}
                                     aria-label={item.title}
+                                    data-wrap-label={item.wrapLabel || undefined}
                                     onClick={close}
                                     data-active={currentUrl === item.url}
                                     aria-current={

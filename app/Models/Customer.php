@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignedCustomerAccess;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -17,9 +18,9 @@ use Illuminate\Support\Carbon;
  */
 class Customer extends Model
 {
-    use BelongsToTenant, HasUuids, SoftDeletes;
+    use AssignedCustomerAccess, BelongsToTenant, HasUuids, SoftDeletes;
 
-    protected $guarded = ['id', 'organisation_id', 'branch_id'];
+    protected $guarded = ['id', 'organisation_id', 'branch_id', 'assigned_user_id'];
 
     protected $hidden = ['ic', 'ic_last_four'];
 

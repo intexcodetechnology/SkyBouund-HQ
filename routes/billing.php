@@ -4,11 +4,14 @@ use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Billing\PayFirstController;
 use App\Http\Controllers\Billing\PlatformController;
 use App\Http\Controllers\Billing\PublicController;
+use App\Http\Controllers\PlatformOrganisationController;
 use App\Http\Controllers\PlatformPortalController;
 use App\Http\Middleware\RequireActiveAccount;
+use App\Http\Middleware\RequireBillingOwner;
 use App\Http\Middleware\RequirePlatformAdministrator;
 use App\Http\Middleware\RequireSubscriberAccount;
 use App\Http\Middleware\UseTenantWorkspace;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -33,13 +36,13 @@ Route::post('/pricing/select', [PublicController::class, 'select'])->middleware(
 Route::post('/plans/select', [PublicController::class, 'select'])->middleware('throttle:20,1')->name('plans.select');
 Route::get('/terms', [PublicController::class, 'legal'])->defaults('policy', 'terms')->name('terms');
 Route::get('/privacy', [PublicController::class, 'legal'])->defaults('policy', 'privacy')->name('privacy');
-Route::get('/legal/{policy}', fn (\Illuminate\Http\Request $request, string $policy) => redirect('/'.$policy.($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301))->whereIn('policy', ['terms', 'privacy']);
+Route::get('/legal/{policy}', fn (Request $request, string $policy) => redirect('/'.$policy.($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301))->whereIn('policy', ['terms', 'privacy']);
 Route::middleware('guest')->group(function () {
     Route::get('/register', [PublicController::class, 'register'])->name('register');
     Route::post('/register', [PublicController::class, 'store'])->middleware('throttle:5,1')->name('register.store');
 });
 Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(function () {
-    Route::middleware(RequireSubscriberAccount::class)->group(function () {
+    Route::middleware([RequireSubscriberAccount::class, RequireBillingOwner::class])->group(function () {
         Route::get('/billing', [BillingController::class, 'index'])->middleware(UseTenantWorkspace::class.':navigation')->name('billing');
         Route::get('/billing/checkout', [BillingController::class, 'checkout'])->middleware(UseTenantWorkspace::class.':navigation');
         Route::post('/billing/checkout', [BillingController::class, 'place'])->middleware('throttle:10,1');
@@ -77,5 +80,10 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatf
     Route::post('/users/{user}/status', [PlatformPortalController::class, 'user'])->whereNumber('user');
     Route::delete('/users/{user}', [PlatformPortalController::class, 'destroyUser'])->whereNumber('user');
     Route::post('/organizations/{organisation}/seats', [PlatformPortalController::class, 'seats'])->whereUuid('organisation');
+    Route::post('/users/{user}/password-reset', [PlatformPortalController::class, 'passwordReset'])->whereNumber('user')->middleware('throttle:5,1');
+    Route::post('/organizations', [PlatformOrganisationController::class, 'store']);
+    Route::get('/organizations/{organisation}/structure', [PlatformOrganisationController::class, 'structure'])->whereUuid('organisation');
+    Route::post('/organizations/{organisation}/groups', [PlatformOrganisationController::class, 'group'])->whereUuid('organisation');
+    Route::post('/organizations/{organisation}/members', [PlatformOrganisationController::class, 'member'])->whereUuid('organisation');
     Route::post('/subscriptions/{subscription}/state', [PlatformPortalController::class, 'subscription'])->whereUuid('subscription');
 });

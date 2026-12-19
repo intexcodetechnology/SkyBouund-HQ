@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Billing\Subscription;
+use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
@@ -61,6 +63,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->platform_role === 'super_admin';
     }
 
+    public function portalRole(): string
+    {
+        if ($this->isSuperAdmin()) {
+            return 'super_admin';
+        }
+        if (app(BillingAccess::class)->organisationIds($this)) {
+            return 'admin';
+        }
+        $roles = DB::connection('billing')->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')->where('m.model_id', $this->id)->where('m.model_type', $this->getMorphClass())->pluck('r.name');
+        if ($roles->contains('branch_admin')) {
+            return 'admin';
+        }
+        if ($roles->contains('manager')) {
+            return 'manager';
+        }
+
+        return $this->agent_code || $roles->contains('agent') ? 'agent' : 'admin';
+    }
+
     protected function accountRole(): Attribute
     {
         return Attribute::get(fn () => $this->isSuperAdmin() ? 'super_admin' : 'subscriber');
@@ -101,6 +122,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'password_change_required' => 'boolean',
             'password' => 'hashed',
             'platform_admin' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',

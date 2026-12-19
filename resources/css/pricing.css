@@ -94,13 +94,12 @@
     text-transform: uppercase;
 }
 .sky-pricing .eyebrow:before {
-    content: '';
+    content: "";
     width: 7px;
     height: 7px;
     background: var(--primary);
     border-radius: 50%;
-    box-shadow: 0 0 0 4px
-        color-mix(in srgb, var(--background) 11.8%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--background) 11.8%, transparent);
 }
 .sky-pricing h1,
 .sky-pricing h2,
@@ -149,11 +148,10 @@
     cursor: pointer;
     font-size: 13px;
 }
-.sky-pricing .switch button[aria-pressed='true'] {
+.sky-pricing .switch button[aria-pressed="true"] {
     background: var(--cyan);
     color: var(--primary-foreground);
-    box-shadow: 0 3px 12px
-        color-mix(in srgb, var(--background) 33.3%, transparent);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--background) 33.3%, transparent);
 }
 .sky-pricing .billing-note {
     color: var(--text-secondary);
@@ -186,14 +184,8 @@
 }
 .sky-pricing .plan.featured {
     border-color: color-mix(in srgb, var(--border) 53.3%, transparent);
-    background: linear-gradient(
-        155deg,
-        var(--surface),
-        var(--surface) 56%,
-        var(--surface)
-    );
-    box-shadow: 0 0 0 1px
-        color-mix(in srgb, var(--background) 8.2%, transparent);
+    background: linear-gradient(155deg, var(--surface), var(--surface) 56%, var(--surface));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 8.2%, transparent);
 }
 .sky-pricing .ribbon {
     position: absolute;
@@ -322,8 +314,7 @@
 .sky-pricing th,
 .sky-pricing td {
     padding: 17px 22px;
-    border-bottom: 1px solid
-        color-mix(in srgb, var(--border) 46.7%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 46.7%, transparent);
     font-size: 13px;
 }
 .sky-pricing th {
@@ -591,4 +582,22 @@
 }
 .sky-pricing .plan-limits ul {
     margin-top: 12px;
+}
+.sky-pricing .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 1300px;
+    margin-inline: auto;
+    gap: 24px;
+}
+.sky-pricing .pricing-grid .plan {
+    width: 100%;
+    min-width: 0;
+    max-width: 480px;
+}
+@media (max-width: 1000px) {
+    .sky-pricing .pricing-grid {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+        justify-items: center;
+    }
 }
