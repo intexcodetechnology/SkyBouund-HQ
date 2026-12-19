@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 final class AgentManagementController extends Controller
@@ -35,7 +36,7 @@ final class AgentManagementController extends Controller
         $current = app(BillingAccess::class)->current($org);
         $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $org)->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->select('u.id', 'u.agent_code', 'u.name', 'u.email', 'm.group_id', 'm.manager_user_id')->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS account_status")->orderBy('u.name')->get();
 
-        return Inertia::render('agents/index', ['agents' => $agents, 'usage' => $current ? app(AgentCapacity::class)->usage($current) : null, 'groups' => DB::connection('billing')->table('workspace_groups')->where($scope)->get(), 'subscription' => $current?->id, 'extraAgentMonthlyAmount' => app(BillingConfiguration::class)->get()['extra_agent_monthly_amount'] ?? null]);
+        return Inertia::render('agents/index', ['agents' => $agents, 'usage' => $current ? app(AgentCapacity::class)->usage($current, $r->user()->id) : null, 'groups' => DB::connection('billing')->table('workspace_groups')->where($scope)->get(), 'subscription' => $current?->id, 'extraAgentMonthlyAmount' => app(BillingConfiguration::class)->get()['extra_agent_monthly_amount'] ?? null]);
     }
 
     public function store(Request $r)
@@ -47,14 +48,15 @@ final class AgentManagementController extends Controller
             $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
             $current = app(BillingAccess::class)->current($scope['organisation_id']);
             abort_unless($current, 403);
-            $usage = app(AgentCapacity::class)->usage($current);
-            abort_unless($usage['available'] > 0, 422, 'All purchased user slots are occupied. Purchase another slot before creating an agent.');
             if ($data['group_id'] ?? null) {
                 abort_unless($db->table('workspace_groups')->where($scope)->where('id', $data['group_id'])->exists(), 422, 'Select an authorized group.');
             }
             if ($data['manager_user_id'] ?? null) {
                 abort_unless($db->table('branch_memberships')->where($scope)->where('active', true)->where('user_id', $data['manager_user_id'])->exists(), 422, 'Select an authorized supervisor.');
             }
+            // The agent takes a shared seat, or an extra seat of the Admin they will report to.
+            $usage = app(AgentCapacity::class)->usage($current, (int) ($data['manager_user_id'] ?? $r->user()->id));
+            abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot, or ask the Super Admin for extra seats, before creating an agent.');
             $agent = User::on('billing')->create(['name' => $data['name'], 'email' => mb_strtolower($data['email']), 'password' => $data['password']]);
             $agent->forceFill(['agent_code' => 'AG-'.Str::upper((string) Str::ulid()), 'password_change_required' => true, 'account_status' => 'active'])->save();
             $db->table('branch_memberships')->insert([...$scope, 'user_id' => $agent->id, 'active' => true, 'group_id' => $data['group_id'] ?? null, 'manager_user_id' => $data['manager_user_id'] ?? $r->user()->id, 'created_at' => now(), 'updated_at' => now()]);
@@ -100,6 +102,10 @@ final class AgentManagementController extends Controller
         DB::connection('billing')->transaction(function () use ($r, $scope, $agent, $data) {
             $db = DB::connection('billing');
             abort_unless($db->table('branch_memberships')->where($scope)->where('user_id', $agent)->exists(), 404);
+            $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
+            $capacity = app(AgentCapacity::class);
+            $current = app(BillingAccess::class)->current($scope['organisation_id']);
+            $before = $capacity->overflow($capacity->seats($scope['organisation_id'], $current));
             $target = User::on('billing')->whereKey($agent)->lockForUpdate()->firstOrFail();
             abort_unless($target->agent_code && ! $target->isSuperAdmin(), 403);
             if ($data['group_id'] ?? null) {
@@ -110,6 +116,9 @@ final class AgentManagementController extends Controller
             }
             $target->forceFill(['name' => $data['name']])->save();
             $db->table('branch_memberships')->where($scope)->where('user_id', $agent)->update(['group_id' => $data['group_id'] ?? null, 'manager_user_id' => $data['manager_user_id'] ?? $r->user()->id, 'updated_at' => now()]);
+            if ($capacity->overflow($capacity->seats($scope['organisation_id'], $current)) > $before) {
+                throw ValidationException::withMessages(['manager_user_id' => 'No seat is available under this supervisor. The agent is using an extra seat that belongs to their current Admin.']);
+            }
             app(BillingAccess::class)->audit($r->user()->id, 'agent.updated', (string) $agent, $scope['organisation_id'], ['fields' => array_keys($data)]);
         });
 

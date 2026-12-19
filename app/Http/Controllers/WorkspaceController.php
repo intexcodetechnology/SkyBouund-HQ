@@ -35,7 +35,7 @@ class WorkspaceController extends Controller
                 'agents' => DB::table('branch_memberships')->where($scope)->where('active', true)->count(),
                 'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
                 'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
-                'available_slots' => $subscription ? app(AgentCapacity::class)->usage($subscription)['available'] : 0,
+                'available_slots' => $subscription ? app(AgentCapacity::class)->usage($subscription, $request->user()->id)['available'] : 0,
                 'active_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->whereNotNull('u.agent_code')->where('u.account_status', 'active')->count(),
                 'total_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->count(),
                 'total_calls' => null, 'successful_calls' => null,

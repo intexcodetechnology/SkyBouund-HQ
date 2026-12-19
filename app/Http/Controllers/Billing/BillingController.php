@@ -46,7 +46,7 @@ final class BillingController extends Controller
             'selectedOrganisation' => $selected, 'registration' => Registration::where('user_id', $r->user()->id)->first(),
             'payments' => $history->items(), 'transactionPagination' => ['current_page' => $history->currentPage(), 'last_page' => $history->lastPage(), 'total' => $history->total(), 'links' => $history->linkCollection()],
             'billingState' => $state,
-            'capacityUsage' => $current && $current->purchase_type === 'subscription' ? app(AgentCapacity::class)->usage($current) : null,
+            'capacityUsage' => $current && $current->purchase_type === 'subscription' ? app(AgentCapacity::class)->usage($current, $r->user()->id) : null,
             'availablePlan' => $configuration->ready() && $configuration->dummyEnabled() && $plan && $configuration->available($plan) ? $plan : null,
             'dummyEnabled' => $configuration->dummyEnabled(),
             'mailConfigured' => ! in_array(config('mail.default'), ['log', 'array'], true),

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing\Payment;
+use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Models\User;
+use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
+use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
@@ -68,21 +71,43 @@ final class PlatformPortalController extends Controller
         app(BillingAccess::class)->audit($request->user()->id, 'platform.directory_viewed', metadata: ['section' => $section, 'count' => count($data['rows'])]);
 
         return Inertia::render('platform/directory', ['section' => $section, ...$data,
-            'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : []]);
+            'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : [],
+            'plans' => $section === 'Users' ? app(PlatformPresentation::class)->plans() : [],
+            'billingReady' => app(BillingConfiguration::class)->ready()]);
     }
 
-    /** Add an Admin to an existing workspace branch. */
+    /**
+     * Add an Admin with the plan they paid for. They either get a new organisation on that plan, or
+     * join an existing one, which keeps its current plan unless a different paid plan is chosen.
+     */
     public function storeUser(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:billing.users,email',
-            'organisation_id' => 'required|uuid',
-            'branch_id' => 'required|uuid',
-            'password' => ['required', 'string', Password::default(), 'confirmed'],
+            'workspace' => 'nullable|in:new,existing',
+            'organisation_id' => 'exclude_if:workspace,new|required|uuid',
+            'branch_id' => 'exclude_if:workspace,new|required|uuid',
+            'company_name' => 'exclude_unless:workspace,new|required|string|max:255',
+            'plan_id' => 'nullable|required_if:workspace,new|uuid',
+            'cycle' => 'nullable|required_with:plan_id|in:monthly,yearly',
+            'amount' => 'nullable|required_with:plan_id|integer|min:1',
+            'reference' => 'nullable|required_with:plan_id|string|max:180',
+            'password' => ['required', 'string', PasswordRule::default(), 'confirmed'],
         ]);
         $user = DB::connection('billing')->transaction(function () use ($request, $data) {
             $db = DB::connection('billing');
+            $paid = ! empty($data['plan_id']);
+            if (($data['workspace'] ?? null) === 'new') {
+                $user = $this->createAdmin($data);
+                // The Admin has not accepted the policies themselves, so no acceptance is recorded for them.
+                $registration = Registration::create(['user_id' => $user->id, 'plan_id' => $this->planId($data['plan_id']), 'cycle' => $data['cycle'],
+                    'company_name' => $data['company_name'], 'legal_acceptance' => ['recorded_by' => $request->user()->id, 'accepted_at' => null]]);
+                $order = app(BillingService::class)->recordPaidPlan($request->user(), $user, $data, $data['company_name'], null, $registration);
+                app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $order->organisation_id, ['role' => 'admin', 'plan_id' => $data['plan_id']]);
+
+                return $user;
+            }
             $organisation = $db->table('organisations')->where('id', $data['organisation_id'])->lockForUpdate()->first();
             if (! $organisation || $organisation->workspace_status === 'suspended') {
                 throw ValidationException::withMessages(['organisation_id' => 'Choose an organization that is not suspended.']);
@@ -91,16 +116,22 @@ final class PlatformPortalController extends Controller
                 throw ValidationException::withMessages(['branch_id' => 'Choose a branch that belongs to this organization.']);
             }
             $seats = app(PlatformPresentation::class)->seats($organisation->id);
-            if ($seats['limit'] !== null && $seats['used'] >= $seats['limit']) {
-                throw ValidationException::withMessages(['organisation_id' => "All {$seats['limit']} accounts for this organization are in use. Add extra seats first."]);
+            if (! $paid && $seats['shared_limit'] !== null && $seats['shared_used'] >= $seats['shared_limit']) {
+                throw ValidationException::withMessages(['organisation_id' => "All {$seats['shared_limit']} shared seats of this organization are in use. Extra seats that belong to an Admin are only for their agents. Choose a larger plan."]);
             }
-            $user = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-            $user->setConnection('billing');
-            $user->forceFill(['account_status' => 'active'])->save();
+            $user = $this->createAdmin($data);
             $db->table('organisation_members')->insert(['organisation_id' => $organisation->id, 'user_id' => $user->id, 'is_admin' => true, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $db->table('branch_memberships')->insert(['organisation_id' => $organisation->id, 'branch_id' => $data['branch_id'], 'user_id' => $user->id, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $db->table('model_has_roles')->insert(['organisation_id' => $organisation->id, 'role_id' => $this->workspaceRoleId($organisation->id, 'organization_admin'), 'model_type' => $user->getMorphClass(), 'model_id' => $user->id]);
             app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $organisation->id, ['role' => 'admin', 'branch_id' => $data['branch_id']]);
+            if ($paid) {
+                // Runs after the Admin joins, so the new plan must have a seat for them too.
+                app(BillingService::class)->recordPaidPlan($request->user(), $user, $data, $organisation->name, $organisation->id);
+                $capacity = app(AgentCapacity::class);
+                if ($capacity->overflow($capacity->seats($organisation->id, app(BillingAccess::class)->current($organisation->id))) > 0) {
+                    throw ValidationException::withMessages(['plan_id' => 'This plan does not have enough seats for the accounts already in this organization.']);
+                }
+            }
 
             return $user;
         });
@@ -111,25 +142,62 @@ final class PlatformPortalController extends Controller
             ->with('success', "{$user->name} can sign in after verifying {$user->email}.");
     }
 
-    /** Set the extra paid accounts a workspace may have on top of its plan's user limit. */
+    /** @param array<string, mixed> $data */
+    private function createAdmin(array $data): User
+    {
+        $user = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
+        $user->setConnection('billing');
+        $user->forceFill(['account_status' => 'active'])->save();
+
+        return $user;
+    }
+
+    private function planId(string $id): string
+    {
+        if (! DB::connection('billing')->table('subscription_plans')->where('id', $id)->exists()) {
+            throw ValidationException::withMessages(['plan_id' => 'Choose an available plan.']);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Set the extra paid seats one Admin holds for their own agents. Without an Admin, only extra
+     * seats that nobody holds can be reduced; they stay shared until then.
+     */
     public function seats(Request $request, string $organisation): RedirectResponse
     {
-        $data = $request->validate(['extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
-        $name = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
+        $data = $request->validate(['admin_user_id' => 'nullable|integer', 'extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
+        $message = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
             $db = DB::connection('billing');
             $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
             abort_unless($org, 404);
-            $seats = app(PlatformPresentation::class)->seats($organisation);
-            if ($seats['limit'] !== null && $seats['used'] > $seats['plan_users'] + $data['extra_user_seats']) {
-                throw ValidationException::withMessages(['extra_user_seats' => "{$seats['used']} accounts are in use. Delete accounts before reducing seats below that."]);
+            $capacity = app(AgentCapacity::class);
+            $current = app(BillingAccess::class)->current($organisation);
+            $before = $capacity->seats($organisation, $current);
+            $adminId = isset($data['admin_user_id']) ? (int) $data['admin_user_id'] : null;
+            $admin = $adminId ? ($before['admins'][$adminId] ?? null) : null;
+            $to = (int) $data['extra_user_seats'];
+            $from = $admin ? $admin['extra'] : $before['unassigned'];
+            if (! $admin && ($adminId || $to > $from)) {
+                throw ValidationException::withMessages(['admin_user_id' => 'Choose the Admin in this organization who gets the extra seats.']);
             }
-            $db->table('organisations')->where('id', $organisation)->update(['extra_user_seats' => $data['extra_user_seats'], 'updated_at' => now()]);
-            app(BillingAccess::class)->audit($request->user()->id, 'platform.extra_seats_changed', $organisation, $organisation, ['from' => (int) $org->extra_user_seats, 'to' => $data['extra_user_seats'], 'reason' => $data['reason']]);
+            $db->table('organisations')->where('id', $organisation)->update(['extra_user_seats' => max(0, $before['extra'] + $to - $from), 'updated_at' => now()]);
+            if ($admin) {
+                $member = ['organisation_id' => $organisation, 'user_id' => $adminId];
+                // Older Admins may only have a branch role. This row holds seats and grants no authority.
+                $db->table('organisation_members')->insertOrIgnore([...$member, 'is_admin' => false, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+                $db->table('organisation_members')->where($member)->update(['extra_user_seats' => $to, 'updated_at' => now()]);
+            }
+            if ($to < $from && $capacity->overflow($capacity->seats($organisation, $current)) > $capacity->overflow($before)) {
+                throw ValidationException::withMessages(['extra_user_seats' => 'These seats are in use. Delete accounts before reducing them this far.']);
+            }
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.extra_seats_changed', $organisation, $organisation, ['admin_user_id' => $adminId, 'from' => $from, 'to' => $to, 'reason' => $data['reason']]);
 
-            return $org->name;
+            return $admin ? "{$admin['name']} now has {$to} extra seat(s) for their agents in {$org->name}." : "{$org->name} now has {$to} shared extra seat(s).";
         });
 
-        return back()->with('flash_title', 'Seats updated')->with('success', "{$name} now has {$data['extra_user_seats']} extra account(s) on top of its plan.");
+        return back()->with('flash_title', 'Seats updated')->with('success', $message);
     }
 
     /** Find the organisation's role, creating it with full workspace permissions if it is missing. */

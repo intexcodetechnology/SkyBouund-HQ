@@ -19,15 +19,70 @@ final class AgentCapacity
         return $limits;
     }
 
-    public function usage(Subscription $subscription): array
+    /**
+     * Who holds which seats. Plan seats are shared. An Admin's extra seats are only for the agents who
+     * report to that Admin, directly or through a supervisor; those agents fill them before shared seats.
+     *
+     * @return array<string, mixed>
+     */
+    public function seats(string $org, ?Subscription $subscription): array
     {
         $db = DB::connection('billing');
-        $org = $subscription->organisation_id;
-        $used = $db->table('branch_memberships')->where('organisation_id', $org)->distinct()->count('user_id');
-        $limits = $this->limits($subscription);
-        $agents = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')->where('m.organisation_id', $org)->whereIn('r.name', ['agent', 'Agent'])->distinct()->count('m.model_id');
+        $members = $db->table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.organisation_id', $org)->where('u.account_status', '!=', 'deleted')->orderBy('u.name')->orderBy('m.id')
+            ->get(['m.user_id', 'm.manager_user_id', 'u.name', 'u.email'])->groupBy('user_id');
+        $roles = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')->where('m.organisation_id', $org)
+            ->where('m.model_type', (new User)->getMorphClass())->get(['m.model_id', 'r.name'])->groupBy('model_id');
+        $holds = fn (int $id, string $role) => $roles->get($id, collect())->pluck('name')->intersect(PlatformPresentation::WORKSPACE_ROLES[$role])->isNotEmpty();
+        $extras = $db->table('organisation_members')->where('organisation_id', $org)->pluck('extra_user_seats', 'user_id');
+        $admins = $members->filter(fn ($rows, $id) => $holds($id, 'admin'));
+        $agents = $members->filter(fn ($rows, $id) => $holds($id, 'agent') && ! $admins->has($id));
+        $managers = $members->map(fn ($rows) => $rows->pluck('manager_user_id')->filter()->first());
+        $responsible = $members->map(function ($rows, $id) use ($admins, $managers) {
+            for ($seen = []; $id && ! isset($seen[$id]); $id = $managers->get($id)) {
+                if ($admins->has($id)) {
+                    return $id;
+                }
+                $seen[$id] = true;
+            }
 
-        return ['purchased' => $limits['users'], 'occupied' => $used, 'available' => max(0, min($limits['users'] - $used, $limits['agents'] - $agents)), 'agent_limit' => $limits['agents']];
+            return null;
+        });
+        $perAdmin = $agents->keys()->countBy(fn ($id) => $responsible[$id] ?? 0);
+        $admins = $admins->map(fn ($rows, $id) => ['id' => $id, 'name' => $rows[0]->name, 'email' => $rows[0]->email,
+            'extra' => (int) ($extras[$id] ?? 0), 'agents' => (int) $perAdmin->get($id, 0)]);
+        $total = (int) $db->table('organisations')->where('id', $org)->value('extra_user_seats');
+        $unassigned = max(0, $total - $admins->sum('extra'));
+        $own = $admins->sum(fn ($a) => min($a['agents'], $a['extra']));
+        $limits = $subscription ? $this->limits($subscription) : null;
+
+        return ['limits' => $limits, 'extra' => $total, 'unassigned' => $unassigned, 'used' => $members->count(),
+            'admins' => $admins->all(), 'responsible' => $responsible->all(),
+            'agent_ids' => $agents->keys()->all(), 'supervisors' => $managers->map(fn ($id) => $members->get($id)?->first()->name)->all(),
+            'shared_limit' => $limits ? $limits['users'] + $unassigned : null, 'shared_used' => $members->count() - $own,
+            'shared_agent_limit' => $limits ? $limits['agents'] + $unassigned : null, 'shared_agents' => $agents->count() - $own];
+    }
+
+    /**
+     * Accounts that do not fit: more people on shared seats than the plan allows.
+     *
+     * @param  array<string, mixed>  $seats
+     */
+    public function overflow(array $seats): int
+    {
+        return $seats['limits'] ? max(0, $seats['shared_used'] - $seats['shared_limit'], $seats['shared_agents'] - $seats['shared_agent_limit']) : 0;
+    }
+
+    /** Agents that can still be added under this supervisor: free shared seats plus their Admin's own extra seats. */
+    public function usage(Subscription $subscription, int $supervisor): array
+    {
+        $seats = $this->seats($subscription->organisation_id, $subscription);
+        $admin = $seats['admins'][$seats['responsible'][$supervisor] ?? 0] ?? null;
+        $shared = max(0, min($seats['shared_limit'] - $seats['shared_used'], $seats['shared_agent_limit'] - $seats['shared_agents']));
+        $own = $admin ? max(0, $admin['extra'] - $admin['agents']) : 0;
+
+        return ['purchased' => $seats['limits']['users'] + $seats['extra'], 'occupied' => $seats['used'], 'available' => $shared + $own,
+            'own_extra' => $admin['extra'] ?? 0, 'own_available' => $own, 'agent_limit' => $seats['limits']['agents'] + $seats['extra']];
     }
 
     public function quote(Subscription $parent, int $quantity): array

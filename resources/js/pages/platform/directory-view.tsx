@@ -1,11 +1,13 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     Armchair,
+    ChevronRight,
     Eye,
     Search,
     SlidersHorizontal,
     Trash2,
     UserPlus,
+    Users,
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -28,6 +30,7 @@ import {
     roleLabel,
     words,
     type DirectoryUser,
+    type PlanOffer,
     type Workspace,
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
@@ -45,6 +48,37 @@ const sortOptions: Record<string, string> = {
     'created_at:asc': 'Oldest registered',
 };
 
+/** An agent's supervisor, or how many agents work under an Admin. */
+function TeamLine({ user }: { user: DirectoryUser }) {
+    if (user.workspace_role === 'agent') {
+        const { name, admin } = user.reports_to ?? { name: null, admin: null };
+        return (
+            <span className="hq-cell-sub">
+                {name ? `Reports to ${name}` : 'No supervisor'}
+                {name && admin && admin !== name && ` (Admin: ${admin})`}
+                {name && !admin && ' (no Admin)'}
+            </span>
+        );
+    }
+    if (user.workspace_role !== 'admin' || user.agent_count == null)
+        return null;
+    if (user.agent_count === 0)
+        return <span className="hq-cell-sub">No agents</span>;
+    return (
+        <Link
+            href={`/platform/users?admin=${user.id}`}
+            className="hq-team-link"
+            title={`Show agents under ${user.name}`}
+            preserveScroll
+        >
+            <Users size={12} aria-hidden="true" />
+            {user.agent_count} agent{user.agent_count === 1 ? '' : 's'}
+            <span className="sr-only"> under {user.name}</span>
+            <ChevronRight size={12} aria-hidden="true" />
+        </Link>
+    );
+}
+
 /** Filter bar in the same design as the workspace Customer Database filters. */
 function DirectoryFilters({
     filters,
@@ -52,6 +86,7 @@ function DirectoryFilters({
     statuses,
     statusLabel,
     roles,
+    workspaces,
     children,
 }: {
     filters: Filters;
@@ -59,6 +94,7 @@ function DirectoryFilters({
     statuses: string[];
     statusLabel: string;
     roles: Record<string, string> | null;
+    workspaces: Workspace[];
     children?: ReactNode;
 }) {
     const path = usePage().url.split('?')[0];
@@ -100,6 +136,12 @@ function DirectoryFilters({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.search]);
     const sort = `${current('sort') || 'name'}:${current('direction') || 'asc'}`;
+    const teams = workspaces.filter((w) => w.seats.admins.length > 0);
+    const adminName =
+        teams
+            .flatMap((w) => w.seats.admins)
+            .find((a) => String(a.id) === current('admin'))?.name ??
+        'Selected Admin';
     const chips = [
         current('search') && {
             key: { search: '' },
@@ -112,6 +154,10 @@ function DirectoryFilters({
         current('role') && {
             key: { role: '' },
             label: `Role: ${roles?.[current('role')] ?? words(current('role'))}`,
+        },
+        current('admin') && {
+            key: { admin: '' },
+            label: `Agents under: ${adminName}`,
         },
     ].filter(Boolean) as { key: Filters; label: string }[];
     return (
@@ -162,13 +208,47 @@ function DirectoryFilters({
                         aria-label="Filter role"
                         value={current('role')}
                         data-active={current('role') !== ''}
-                        onChange={(e) => apply({ role: e.target.value })}
+                        onChange={(e) =>
+                            apply({
+                                role: e.target.value,
+                                // The Admin filter lists agents only.
+                                ...(['', 'agent'].includes(e.target.value)
+                                    ? {}
+                                    : { admin: '' }),
+                            })
+                        }
                     >
                         <option value="">All roles</option>
                         {Object.entries(roles).map(([value, label]) => (
                             <option key={value} value={value}>
                                 {label}
                             </option>
+                        ))}
+                    </select>
+                )}
+                {roles && (
+                    <select
+                        aria-label="Filter agents by Admin"
+                        value={current('admin')}
+                        data-active={current('admin') !== ''}
+                        onChange={(e) =>
+                            apply({ admin: e.target.value, role: '' })
+                        }
+                    >
+                        <option value="">Agents under any Admin</option>
+                        {current('admin') && adminName === 'Selected Admin' && (
+                            <option value={current('admin')}>
+                                {adminName}
+                            </option>
+                        )}
+                        {teams.map((w) => (
+                            <optgroup key={w.id} label={w.name}>
+                                {w.seats.admins.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                        {a.name} ({a.agents})
+                                    </option>
+                                ))}
+                            </optgroup>
                         ))}
                     </select>
                 )}
@@ -224,7 +304,12 @@ function DirectoryFilters({
                             onClick={() => {
                                 typed.current = false;
                                 setSearch('');
-                                apply({ search: '', status: '', role: '' });
+                                apply({
+                                    search: '',
+                                    status: '',
+                                    role: '',
+                                    admin: '',
+                                });
                             }}
                         >
                             Clear all
@@ -257,6 +342,8 @@ export default function Directory({
     filters,
     stats,
     workspaces = [],
+    plans = [],
+    billingReady = false,
 }: {
     section: string;
     rows: DirectoryUser[];
@@ -266,6 +353,8 @@ export default function Directory({
     filters: Filters;
     stats: Record<string, number>;
     workspaces?: Workspace[];
+    plans?: PlanOffer[];
+    billingReady?: boolean;
 }) {
     const [selected, setSelected] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
@@ -273,10 +362,12 @@ export default function Directory({
     const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
     const user = rows.find((row) => row.id === selected) ?? null;
     const subscribers = section === 'Subscribers';
-    const filtered = Boolean(filters.search || filters.status || filters.role);
+    const filtered = Boolean(
+        filters.search || filters.status || filters.role || filters.admin,
+    );
     return (
         <PlatformShell
-            title={subscribers ? "Subscriber Management" : "User Management"}
+            title={subscribers ? 'Subscriber Management' : 'User Management'}
             description={
                 subscribers
                     ? 'Review subscriber accounts, workspace availability and recorded subscription status in one place.'
@@ -295,6 +386,7 @@ export default function Directory({
                         subscribers ? 'subscriptions' : 'account statuses'
                     }
                     roles={subscribers ? null : roleOptions}
+                    workspaces={workspaces}
                 >
                     {!subscribers && (
                         <div className="flex flex-wrap gap-3">
@@ -361,6 +453,7 @@ export default function Directory({
                                     </td>
                                     <td>
                                         <RoleBadge user={row} />
+                                        <TeamLine user={row} />
                                     </td>
                                     <td>
                                         <span className="hq-name">
@@ -456,14 +549,17 @@ export default function Directory({
                         open={adding}
                         onOpenChange={setAdding}
                         workspaces={workspaces}
+                        plans={plans}
+                        billingReady={billingReady}
                     />
-                    <ManageSeatsDialog
-                        open={managingSeats}
-                        onOpenChange={setManagingSeats}
-                        workspaces={workspaces}
-                    />
+                    {managingSeats && (
+                        <ManageSeatsDialog
+                            open={managingSeats}
+                            onOpenChange={setManagingSeats}
+                            workspaces={workspaces}
+                        />
+                    )}
                 </>
-            )}
             )}
             <DeleteUserDialog
                 user={

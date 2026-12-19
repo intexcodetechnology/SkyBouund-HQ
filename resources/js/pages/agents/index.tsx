@@ -27,7 +27,13 @@ export default function Agents({
     extraAgentMonthlyAmount,
 }: {
     agents: Agent[];
-    usage: { purchased: number; occupied: number; available: number } | null;
+    usage: {
+        purchased: number;
+        occupied: number;
+        available: number;
+        own_extra: number;
+        own_available: number;
+    } | null;
     groups: { id: string; name: string }[];
     extraAgentMonthlyAmount: number | null;
 }) {
@@ -88,6 +94,18 @@ export default function Agents({
                             Purchased slots: <strong>{usage.purchased}</strong> · Occupied:{" "}
                             <strong>{usage.occupied}</strong> · Available:{" "}
                             <strong>{usage.available}</strong>
+                            {usage.own_extra > 0 && (
+                                <>
+                                    {" "}
+                                    ({usage.own_available} of your {usage.own_extra} extra seats)
+                                </>
+                            )}
+                        </p>
+                    )}
+                    {usage && (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Available counts shared seats and your own extra seats, not those held by
+                            other Admins.
                         </p>
                     )}
                     <div className="mt-4 flex flex-wrap items-center gap-3">

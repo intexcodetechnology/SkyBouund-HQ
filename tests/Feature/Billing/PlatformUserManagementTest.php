@@ -4,6 +4,8 @@ use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Models\User;
+use App\Services\Billing\AgentCapacity;
+use App\Services\Billing\PlatformPresentation;
 use Database\Seeders\WorkspacePermissionSeeder;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -74,18 +76,149 @@ it('rejects invalid additions and enforces the plan user limit plus extra seats'
     ($this->member)(User::factory()->create(), 'agent');
     $this->post('/platform/users', $valid)->assertSessionHasErrors('organisation_id');
     $this->assertDatabaseMissing('users', ['email' => 'admin@example.test']);
-    // The workspace pays for one more account: the Super Admin grants an extra seat.
-    $this->post('/platform/organizations/'.$this->org.'/seats', ['extra_user_seats' => 1, 'reason' => 'TEST paid for 1 extra'])->assertRedirect()->assertSessionHas('success');
+    // Extra seats belong to an Admin and are for their agents, so they never make room for another Admin.
+    $url = '/platform/organizations/'.$this->org.'/seats';
+    $this->post($url, ['extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
+    $this->post($url, ['admin_user_id' => $this->agent->id, 'extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
+    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => -1, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
+    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'reason' => 'TEST paid for 1 extra'])->assertSessionHasNoErrors()->assertSessionHas('success');
+    $this->assertDatabaseHas('organisation_members', ['user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'is_admin' => false]);
     $this->assertDatabaseHas('billing_audit_logs', ['action' => 'platform.extra_seats_changed', 'entity_id' => $this->org]);
-    $this->post('/platform/users', $valid)->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('users', ['email' => 'admin@example.test']);
-    $this->post('/platform/users', [...$valid, 'email' => 'second@example.test'])->assertSessionHasErrors('organisation_id');
-    // Seats cannot drop below the accounts already in use.
-    $this->post('/platform/organizations/'.$this->org.'/seats', ['extra_user_seats' => 0, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
-    $this->post('/platform/organizations/'.$this->org.'/seats', ['extra_user_seats' => -1, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
+    $this->post('/platform/users', $valid)->assertSessionHasErrors('organisation_id');
     $this->actingAs($this->subscriber);
     $this->post('/platform/users', $valid)->assertForbidden();
     $this->post('/platform/organizations/'.$this->org.'/seats', ['extra_user_seats' => 50, 'reason' => 'TEST'])->assertForbidden();
+});
+
+describe('plans chosen while adding an admin', function () {
+    beforeEach(function () {
+        DB::table('billing_settings')->insert(['id' => 1, 'configuration' => json_encode([
+            'issuer_name' => 'TEST issuer', 'issuer_address' => 'TEST address', 'issuer_registration' => 'TEST',
+            'invoice_prefix' => 'TEST', 'payment_instructions' => 'TEST ONLY', 'tax_mode' => 'none',
+            'terms_content' => 'TEST terms', 'privacy_content' => 'TEST privacy', 'policies_approved' => true, 'policy_version' => 'test-v1',
+        ]), 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->paidPlan = Plan::create(['name' => 'TEST Ten Users', 'public_slot' => 2, 'active' => true, 'monthly_amount' => 120000, 'features' => ['dashboard' => true], 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 1]]);
+        $this->admin = ['name' => 'TEST Payer', 'email' => 'payer@example.test', 'password' => 'Str0ng-Password!', 'password_confirmation' => 'Str0ng-Password!'];
+        $this->payment = ['plan_id' => $this->paidPlan->id, 'cycle' => 'monthly', 'amount' => 120000, 'reference' => 'TEST-REF-1'];
+        $this->existing = ['workspace' => 'existing', 'organisation_id' => $this->org, 'branch_id' => $this->branch];
+        Notification::fake();
+    });
+
+    it('creates a new organization on the paid plan with its seats', function () {
+        $this->post('/platform/users', [...$this->admin, ...$this->payment, 'workspace' => 'new', 'company_name' => 'TEST New Company'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $user = User::where('email', 'payer@example.test')->firstOrFail();
+        $subscription = Subscription::where('buyer_id', $user->id)->firstOrFail();
+        expect($subscription->status)->toBe('active')->and($user->portalRole())->toBe('admin');
+        expect(app(PlatformPresentation::class)->seats($subscription->organisation_id))->toMatchArray(['plan' => 'TEST Ten Users', 'limit' => 10, 'used' => 1]);
+        $this->assertDatabaseHas('organisations', ['id' => $subscription->organisation_id, 'name' => 'TEST New Company', 'workspace_status' => 'ready']);
+        $this->assertDatabaseHas('payment_transactions', ['subscription_id' => $subscription->id, 'status' => 'paid', 'amount' => 120000, 'verified_reference' => 'TEST-REF-1', 'provider' => 'manual']);
+        $this->assertDatabaseHas('invoices', ['subscription_id' => $subscription->id]);
+        Notification::assertSentTo($user, VerifyEmail::class);
+        $this->get('/platform/users')->assertInertia(fn ($page) => $page->where('billingReady', true)->has('plans', 1)->where('plans.0.totals.monthly', 120000)->where('plans.0.limits.users', 10));
+    });
+
+    it('moves an existing full organization to a different paid plan', function () {
+        ($this->member)(User::factory()->create(), 'branch_admin');
+        ($this->member)(User::factory()->create(), 'agent');
+        $this->post('/platform/users', [...$this->admin, ...$this->existing])->assertSessionHasErrors('organisation_id');
+        $old = Subscription::where('organisation_id', $this->org)->firstOrFail();
+        $this->post('/platform/users', [...$this->admin, ...$this->existing, ...$this->payment])->assertSessionHasNoErrors();
+        expect($old->fresh()->status)->toBe('cancelled');
+        expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['plan_id' => $this->paidPlan->id, 'limit' => 10, 'used' => 5]);
+        // Another Admin joins on the same plan without a second payment.
+        $this->post('/platform/users', [...$this->admin, ...$this->existing, 'email' => 'second@example.test'])->assertSessionHasNoErrors();
+        expect(app(PlatformPresentation::class)->seats($this->org)['used'])->toBe(6)->and(Subscription::where('organisation_id', $this->org)->count())->toBe(2);
+        $this->post('/platform/users', [...$this->admin, ...$this->existing, ...$this->payment, 'email' => 'third@example.test', 'reference' => 'TEST-REF-2'])->assertSessionHasErrors('plan_id');
+    });
+
+    it('saves nothing when the plan or payment is invalid', function () {
+        $new = [...$this->admin, ...$this->payment, 'workspace' => 'new', 'company_name' => 'TEST New Company'];
+        $this->post('/platform/users', [...$new, 'plan_id' => ''])->assertSessionHasErrors('plan_id');
+        $this->post('/platform/users', [...$new, 'plan_id' => (string) Str::uuid()])->assertSessionHasErrors('plan_id');
+        $this->post('/platform/users', [...$new, 'reference' => ''])->assertSessionHasErrors('reference');
+        $this->post('/platform/users', [...$new, 'amount' => 1])->assertSessionHasErrors('plan_id');
+        $this->post('/platform/users', [...$new, 'cycle' => 'yearly'])->assertSessionHasErrors('plan_id');
+        $small = Plan::create(['name' => 'TEST Tiny', 'active' => true, 'monthly_amount' => 100, 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+        $this->post('/platform/users', [...$this->admin, ...$this->existing, ...$this->payment, 'plan_id' => $small->id, 'amount' => 100])->assertSessionHasErrors('plan_id');
+        DB::table('billing_settings')->update(['configuration' => '{}']);
+        $this->post('/platform/users', $new)->assertSessionHasErrors('plan_id');
+        $this->assertDatabaseMissing('users', ['email' => 'payer@example.test']);
+        $this->assertDatabaseMissing('organisations', ['name' => 'TEST New Company']);
+        $this->assertDatabaseCount('payment_transactions', 0);
+        expect(Subscription::where('organisation_id', $this->org)->value('status'))->toBe('active');
+    });
+
+    it('rejects a payment reference that was already used', function () {
+        $new = [...$this->admin, ...$this->payment, 'workspace' => 'new', 'company_name' => 'TEST New Company'];
+        $this->post('/platform/users', $new)->assertSessionHasNoErrors();
+        $this->post('/platform/users', [...$new, 'email' => 'other@example.test'])->assertSessionHasErrors('reference');
+        $this->assertDatabaseMissing('users', ['email' => 'other@example.test']);
+    });
+});
+
+it('keeps extra seats for the agents of the admin who holds them', function () {
+    $second = ($this->member)(User::factory()->create(['name' => 'TEST Second Admin']), 'branch_admin');
+    $report = fn (User $agent, ?User $admin) => DB::table('branch_memberships')->where('user_id', $agent->id)->update(['manager_user_id' => $admin?->id]);
+    $extra = ($this->member)(User::factory()->create(), 'agent');
+    $report($this->agent, $second);
+    $report($extra, $second);
+    $capacity = app(AgentCapacity::class);
+    $subscription = Subscription::where('organisation_id', $this->org)->firstOrFail();
+    $available = fn (User $admin) => $capacity->usage($subscription, $admin->id)['available'];
+    // All 4 plan seats are taken: 2 admins and 2 agents.
+    expect($available($this->subscriber))->toBe(0)->and($available($second))->toBe(0);
+    $url = '/platform/organizations/'.$this->org.'/seats';
+    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 2, 'reason' => 'TEST'])->assertSessionHasNoErrors();
+    expect($available($this->subscriber))->toBe(2)->and($available($second))->toBe(0)->and($available($this->agent))->toBe(0);
+    $own = ($this->member)(User::factory()->create(), 'agent');
+    $nested = ($this->member)(User::factory()->create(), 'agent');
+    $report($own, $this->subscriber);
+    $report($nested, $own);
+    expect($available($this->subscriber))->toBe(0)->and($capacity->overflow($capacity->seats($this->org, $subscription)))->toBe(0);
+    // Their agents cannot move to an Admin without a seat, and seats in use cannot be taken away.
+    $this->post('/platform/organizations/'.$this->org.'/members', ['user_id' => $own->id, 'branch_id' => $this->branch, 'manager_user_id' => $second->id])->assertSessionHasErrors('manager_user_id');
+    expect(DB::table('branch_memberships')->where('user_id', $own->id)->value('manager_user_id'))->toBe($this->subscriber->id);
+    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
+    expect((int) DB::table('organisations')->where('id', $this->org)->value('extra_user_seats'))->toBe(2);
+    $this->get('/platform/users')->assertInertia(fn ($page) => $page->where('workspaces.0.seats.used', 6)->where('workspaces.0.seats.limit', 6)->where('workspaces.0.seats.shared_used', 4)->has('workspaces.0.seats.admins', 2));
+    // Deleting the Admin keeps the paid seats as shared seats, so the workspace is not locked out.
+    $this->delete('/platform/users/'.$second->id, ['reason' => 'TEST'])->assertSessionHasNoErrors();
+    expect($capacity->overflow($capacity->seats($this->org, $subscription)))->toBe(0);
+});
+
+it('shows and filters agents by the admin they work under', function () {
+    $second = ($this->member)(User::factory()->create(['name' => 'TEST Second Admin']), 'branch_admin');
+    $nested = ($this->member)(User::factory()->create(['name' => 'TEST Nested Agent']), 'agent');
+    $loose = ($this->member)(User::factory()->create(['name' => 'TEST Loose Agent']), 'agent');
+    $report = fn (User $agent, User $to) => DB::table('branch_memberships')->where('user_id', $agent->id)->update(['manager_user_id' => $to->id]);
+    $report($this->agent, $this->subscriber);
+    $report($nested, $this->agent);
+    $rows = fn (string $query) => collect($this->get('/platform/users'.$query)->assertOk()->inertiaProps()['rows'])->keyBy('id');
+    $all = $rows('');
+    expect($all[$this->subscriber->id]['agent_count'])->toBe(2)->and($all[$second->id]['agent_count'])->toBe(0);
+    expect($all[$this->agent->id]['reports_to'])->toBe(['name' => 'TEST Workspace Owner', 'admin' => 'TEST Workspace Owner']);
+    expect($all[$nested->id]['reports_to'])->toBe(['name' => 'TEST Agent', 'admin' => 'TEST Workspace Owner']);
+    expect($all[$loose->id]['reports_to'])->toBe(['name' => null, 'admin' => null])->and($all[$this->owner->id]['agent_count'])->toBeNull();
+    expect($rows('?admin='.$this->subscriber->id)->keys()->sort()->values()->all())->toBe([$this->agent->id, $nested->id]);
+    expect($rows('?search=Nested&admin='.$this->subscriber->id)->keys()->all())->toBe([$nested->id]);
+    expect($rows('?admin='.$second->id))->toBeEmpty()->and($rows('?admin='.$this->agent->id))->toBeEmpty();
+    $this->get('/platform/users?admin=abc')->assertSessionHasErrors('admin');
+    // Deleted agents leave the count, and agents of a deleted Admin have nobody above them.
+    $this->delete('/platform/users/'.$nested->id, ['reason' => 'TEST'])->assertSessionHasNoErrors();
+    $report($this->agent, $second);
+    expect($rows('')[$second->id]['agent_count'])->toBe(1);
+    $this->delete('/platform/users/'.$second->id, ['reason' => 'TEST'])->assertSessionHasNoErrors();
+    expect($rows('')[$this->agent->id]['reports_to'])->toBe(['name' => null, 'admin' => null]);
+});
+
+it('keeps extra seats granted before admins were chosen as shared seats', function () {
+    DB::table('organisations')->where('id', $this->org)->update(['extra_user_seats' => 2]);
+    expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['limit' => 6, 'shared_limit' => 6, 'unassigned' => 2]);
+    $url = '/platform/organizations/'.$this->org.'/seats';
+    $this->post($url, ['extra_user_seats' => 3, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
+    $this->post($url, ['extra_user_seats' => 0, 'reason' => 'TEST'])->assertSessionHasNoErrors();
+    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 2, 'reason' => 'TEST'])->assertSessionHasNoErrors();
+    expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['limit' => 6, 'shared_limit' => 4, 'unassigned' => 0, 'extra' => 2]);
 });
 
 it('deletes an agent account without losing its history', function () {

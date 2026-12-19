@@ -66,6 +66,26 @@ it('counts the admin slot and blocks agent creation beyond purchased capacity', 
     $agent->forceFill(['email_verified_at' => now()])->save();
     $this->actingAs($agent->fresh())->get('/billing')->assertForbidden();
 });
+it('lets only the admin holding extra seats create agents beyond the plan', function () {
+    $second = User::factory()->create();
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $second->id, 'active' => true]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $second->id, 'active' => true, 'is_admin' => true, 'extra_user_seats' => 1]);
+    DB::table('organisations')->where('id', $this->org)->update(['extra_user_seats' => 1]);
+    setPermissionsTeamId($this->org);
+    $second->assignRole('organization_admin');
+    setPermissionsTeamId(null);
+    $data = ['name' => 'TEST Agent', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    $this->actingAs($this->owner)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 0)->where('usage.own_extra', 0));
+    $this->post('/agents', [...$data, 'email' => 'first@example.test'])->assertStatus(422);
+    $this->actingAs($second)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 1)->where('usage.own_extra', 1));
+    $this->post('/agents', [...$data, 'email' => 'second@example.test'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post('/agents', [...$data, 'email' => 'third@example.test'])->assertStatus(422);
+    $agent = User::where('email', 'second@example.test')->firstOrFail();
+    $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $this->owner->id])->assertSessionHasErrors('manager_user_id');
+    expect($agent->fresh()->name)->toBe('TEST Agent');
+    $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $second->id])->assertSessionHasNoErrors();
+    $this->get('/agents')->assertOk();
+});
 it('increases prorated capacity only once after verified successful payment', function () {
     $service = app(AgentCapacity::class);
     $order = $service->checkout($this->owner, $this->sub, 1);

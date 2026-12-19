@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Billing\Plan;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -30,7 +31,7 @@ final class PlatformPresentation
             'sort' => 'nullable|in:name,email,created_at,status,company_name,amount,issued_at',
             'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1|max:1000000',
             'cursor' => 'nullable|string|max:1024', 'mode' => 'nullable|in:dummy,live',
-            'method' => 'nullable|in:dummy_card,dummy_fpx',
+            'method' => 'nullable|in:dummy_card,dummy_fpx', 'admin' => 'nullable|integer|min:1',
         ]);
         if (! empty($filters['from']) && ! empty($filters['to']) && $filters['to'] < $filters['from']) {
             throw ValidationException::withMessages(['to' => 'The end date must be on or after the start date.']);
@@ -241,21 +242,35 @@ final class PlatformPresentation
     }
 
     /**
-     * Account seats for a workspace: the plan's user limit, extra paid seats granted by the
-     * Super Admin, and accounts in use (the subscriber's own account included).
+     * Account seats for a workspace: the plan's user limit, extra paid seats (per Admin, or shared when
+     * unassigned) and accounts in use. New Admins can only take shared seats.
      *
-     * @return array{plan: ?string, plan_users: int, extra: int, limit: ?int, used: int}
+     * @return array<string, mixed>
      */
     public function seats(string $organisation): array
     {
-        $db = DB::connection('billing');
         $subscription = app(BillingAccess::class)->current($organisation);
-        $planUsers = (int) ($subscription?->snapshot['limits']['users'] ?? 0);
-        $extra = (int) $db->table('organisations')->where('id', $organisation)->value('extra_user_seats');
+        $seats = app(AgentCapacity::class)->seats($organisation, $subscription);
+        $planUsers = (int) ($seats['limits']['users'] ?? 0);
 
-        return ['plan' => $subscription?->snapshot['name'] ?? null, 'plan_users' => $planUsers, 'extra' => $extra,
-            'limit' => $subscription ? $planUsers + $extra : null,
-            'used' => $db->table('branch_memberships')->where('organisation_id', $organisation)->where('active', true)->distinct()->count('user_id')];
+        return ['plan' => $subscription?->snapshot['name'] ?? null, 'plan_id' => $subscription?->plan_id, 'plan_users' => $planUsers,
+            'extra' => $seats['extra'], 'unassigned' => $seats['unassigned'], 'limit' => $subscription ? $planUsers + $seats['extra'] : null,
+            'used' => $seats['used'], 'shared_limit' => $seats['shared_limit'], 'shared_used' => $seats['shared_used'],
+            'admins' => array_values($seats['admins'])];
+    }
+
+    /** Plans that can be sold today, with the total payable (tax included) for each billing cycle offered. */
+    public function plans(): array
+    {
+        $config = app(BillingConfiguration::class);
+        $billing = app(BillingService::class);
+
+        return Plan::where('active', true)->orderByRaw('public_slot IS NULL')->orderBy('public_slot')->orderBy('name')->get()
+            ->filter(fn ($plan) => $config->available($plan))
+            ->map(fn ($plan) => ['id' => $plan->id, 'name' => $plan->name, 'limits' => $plan->limits,
+                'totals' => collect(['monthly', 'yearly'])->filter(fn ($cycle) => $config->available($plan, $cycle))
+                    ->mapWithKeys(fn ($cycle) => [$cycle => $billing->snapshot($plan, $cycle)['total']])->all()])
+            ->values()->all();
     }
 
     /** Organisations with their branches and seats, for adding Admins and granting extra seats. */
@@ -267,6 +282,34 @@ final class PlatformPresentation
 
         return $organisations->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'seats' => $this->seats($o->id),
             'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()])->values()->all();
+    }
+
+    /**
+     * Which Admin each agent works under, in every organisation the given users belong to.
+     * Follows supervisors up to an Admin, the same rule that decides whose extra seats an agent uses.
+     *
+     * @param  iterable<int>  $users
+     * @return array{agents: array<int, list<int>>, reports: array<int, array{name: ?string, admin: ?string}>}
+     */
+    private function teams(iterable $users): array
+    {
+        $teams = ['agents' => [], 'reports' => []];
+        $organisations = DB::connection('billing')->table('branch_memberships')->whereIn('user_id', collect($users)->all())->distinct()->pluck('organisation_id');
+        foreach ($organisations as $organisation) {
+            $seats = app(AgentCapacity::class)->seats($organisation, null);
+            foreach ($seats['agent_ids'] as $agent) {
+                $admin = $seats['responsible'][$agent];
+                if ($admin) {
+                    $teams['agents'][$admin][] = $agent;
+                }
+                // For an agent in several organisations, show the first one where they have a supervisor.
+                if (! isset($teams['reports'][$agent]['name'])) {
+                    $teams['reports'][$agent] = ['name' => $seats['supervisors'][$agent] ?? null, 'admin' => $seats['admins'][$admin]['name'] ?? null];
+                }
+            }
+        }
+
+        return ['agents' => array_map(fn ($ids) => array_values(array_unique($ids)), $teams['agents']), 'reports' => $teams['reports']];
     }
 
     public function directory(Request $request, string $section): array
@@ -297,6 +340,9 @@ match ($f['role']) {
                 default => $q->whereNull('platform_role')->where('workspace_role', $f['role']),
             };
         }
+        if ($section === 'Users' && ! empty($f['admin'])) {
+            $q->whereIn('id', $this->teams([(int) $f['admin']])['agents'][(int) $f['admin']] ?? []);
+        }
         if (! empty($f['search'])) {
             $term = '%'.addcslashes($f['search'], '%_\\').'%';
             $q->where(fn ($q) => $q->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('company_name', 'like', $term));
@@ -304,8 +350,16 @@ match ($f['role']) {
         $total = (clone $q)->count();
         $page = (int) ($f['page'] ?? 1);
         $sort = in_array($f['sort'] ?? '', ['name', 'email', 'created_at', 'company_name'], true) ? $f['sort'] : 'name';
+        $rows = $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get();
+        if ($section === 'Users') {
+            $teams = $this->teams($rows->whereNotNull('workspace_role')->pluck('id'));
+            foreach ($rows as $row) {
+                $row->agent_count = $row->workspace_role === 'admin' ? count($teams['agents'][$row->id] ?? []) : null;
+                $row->reports_to = $row->workspace_role === 'agent' ? ($teams['reports'][$row->id] ?? null) : null;
+            }
+        }
 
-        return ['rows' => $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get(),
+        return ['rows' => $rows,
             'stats' => [...($section === 'Users' ? ['Total admins' => (int) $counts->admins, 'Total agents' => (int) $counts->agents] : ['Total '.$section => (int) $counts->total]), 'Active accounts' => (int) $counts->active, 'Pending verification' => (int) $counts->pending, 'Suspended accounts' => (int) $counts->suspended],
             'total' => $total, 'page' => $page, 'hasMore' => $page * 30 < $total, 'search' => $f['search'] ?? '', 'filters' => $f];
     }

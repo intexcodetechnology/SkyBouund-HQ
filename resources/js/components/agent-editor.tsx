@@ -55,6 +55,9 @@ export default function AgentEditor({
                         value={form.data.manager_user_id}
                         onChange={(e) => form.setData("manager_user_id", e.target.value)}
                     />
+                    {form.errors.manager_user_id && (
+                        <span role="alert">{form.errors.manager_user_id}</span>
+                    )}
                 </label>
                 <Button disabled={form.processing}>Save Agent</Button>
                 <Button
