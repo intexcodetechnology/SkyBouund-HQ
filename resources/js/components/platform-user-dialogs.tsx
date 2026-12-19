@@ -77,6 +77,8 @@ export type PlanOffer = {
 
 export type DirectoryUser = {
     id: number;
+    /** Role-based user ID, such as AG-26-0001. */
+    user_code: string | null;
     name: string;
     email: string;
     account_status: string;
@@ -1230,7 +1232,9 @@ function UserDetails({
                     <dl className="hq-detail-grid">
                         <div>
                             <dt>Account ID</dt>
-                            <dd className="font-mono">#{user.id}</dd>
+                            <dd className="font-mono">
+                                {user.user_code ?? `#${user.id}`}
+                            </dd>
                         </div>
                         <div>
                             <dt>Role</dt>

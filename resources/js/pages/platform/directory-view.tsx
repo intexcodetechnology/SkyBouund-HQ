@@ -35,22 +35,6 @@ import {
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
 import { Empty, Panel } from '@/components/workspace';
-
-type Row = {
-    id: number;
-    user_code: string | null;
-    name: string;
-    email: string;
-    account_status: string;
-    platform_role: string | null;
-    portal_role?: string;
-    company_name: string | null;
-    organisation_id: string | null;
-    workspace_status: string | null;
-    subscription_status: string | null;
-    created_at: string;
-    last_login_at: string | null;
-};
 const roleOptions: Record<string, string> = {
     super_admin: 'Super Admin',
     admin: 'Admin',
@@ -558,87 +542,6 @@ export default function Directory({
                 onClose={() => setSelected(null)}
                 onDelete={(target) => setDeleting(target)}
             />
-            {user && (
-                <RecordDialog title={user.name} open onClose={() => setSelected(null)}>
-                    <dl className="platform-record-facts">
-                        {Object.entries({
-                            "Account ID": user.user_code ?? user.id,
-                            Email: user.email,
-                            Role:
-                                user.platform_role === "super_admin"
-                                    ? "Super Admin"
-                                    : user.portal_role === "admin"
-                                      ? "Admin"
-                                      : user.portal_role === "manager"
-                                        ? "Manager"
-                                        : "Agent",
-                            Organization: user.company_name ?? "Not linked",
-                            "Workspace ID": user.organisation_id ?? "Not provisioned",
-                            "Workspace status": user.workspace_status ?? "Not provisioned",
-                            "Subscription status":
-                                user.platform_role === "super_admin"
-                                    ? "Exempt"
-                                    : (user.subscription_status ?? "Not recorded"),
-                            "Last login": timestamp(user.last_login_at, true),
-                            Registered: timestamp(user.created_at, true),
-                        }).map(([key, value]) => (
-                            <div key={key}>
-                                <dt>{key}</dt>
-                                <dd>{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                    {user.platform_role !== "super_admin" && (
-                        <button
-                            className="platform-row-action"
-                            onClick={() => router.post(`/platform/users/${user.id}/password-reset`)}
-                        >
-                            Queue password reset email
-                        </button>
-                    )}
-                    {user.platform_role === "super_admin" ? (
-                        <p className="platform-footnote">
-                            The designated Super Admin is protected and cannot be suspended or
-                            modified through subscriber management.
-                        </p>
-                    ) : (
-                        <ConfirmedEditor
-                            key={`${user.id}-${user.account_status}`}
-                            action={`/platform/users/${user.id}/status`}
-                            confirmation="This changes account availability. Verification, paid entitlement and workspace permissions will continue to be enforced."
-                            initial={{
-                                status:
-                                    user.account_status === "suspended" ? "active" : "suspended",
-                                reason: "",
-                            }}
-                            fields={[
-                                {
-                                    name: "status",
-                                    label: "Account availability",
-                                    type: "select",
-                                    options: [
-                                        {
-                                            value: "active",
-                                            label: "Reactivate · verification still required",
-                                        },
-                                        {
-                                            value: "suspended",
-                                            label: "Suspend account access",
-                                        },
-                                    ],
-                                },
-                                {
-                                    name: "reason",
-                                    label: "Administrative reason",
-                                    type: "textarea",
-                                    required: true,
-                                },
-                            ]}
-                            submit="Update account status"
-                        />
-                    )}
-                </RecordDialog>
-            )}
             {!subscribers && (
                 <>
                     <AddUserDialog
