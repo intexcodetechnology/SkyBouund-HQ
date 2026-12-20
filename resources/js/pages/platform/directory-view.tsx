@@ -25,12 +25,14 @@ import {
     RoleBadge,
     StatusPill,
     UserDetailsDialog,
+    daysLeft,
     deletable,
     initials,
     roleLabel,
     words,
     type DirectoryUser,
     type PlanOffer,
+    type Subscriber,
     type Workspace,
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
@@ -46,6 +48,125 @@ const sortOptions: Record<string, string> = {
     'created_at:desc': 'Newest registered',
     'created_at:asc': 'Oldest registered',
 };
+
+const subscriberSortOptions: Record<string, string> = {
+    ...sortOptions,
+    'period_end:asc': 'Ending soonest',
+};
+type PlanOption = { id: string; name: string };
+type SelectFilter = {
+    key: string;
+    label: string;
+    all: string;
+    options: [string, string][];
+};
+const subscriptionFilters = (plans: PlanOption[]): SelectFilter[] => [
+    {
+        key: 'plan',
+        label: 'Plan',
+        all: 'All plans',
+        options: plans.map((plan) => [plan.id, plan.name]),
+    },
+    {
+        key: 'cycle',
+        label: 'Billing cycle',
+        all: 'Any billing cycle',
+        options: [
+            ['monthly', 'Monthly'],
+            ['yearly', 'Yearly'],
+        ],
+    },
+    {
+        key: 'ending',
+        label: 'Period end',
+        all: 'Any end date',
+        options: [
+            ['7', 'Ending in 7 days'],
+            ['30', 'Ending in 30 days'],
+        ],
+    },
+    {
+        key: 'mode',
+        label: 'Mode',
+        all: 'Live and test',
+        options: [
+            ['live', 'Live'],
+            ['dummy', 'Test'],
+        ],
+    },
+];
+
+/** When the paid period ends, and whether it needs attention. */
+function PeriodEnd({ row }: { row: Subscriber }) {
+    if (!row.period_end) return <span className="hq-muted text-xs">—</span>;
+    const days = daysLeft(row.period_end);
+    const running = days > 0 && row.subscription_status !== 'cancelled';
+    return (
+        <>
+            {timestamp(row.period_end)}
+            <span
+                className="hq-cell-sub"
+                data-soon={running && !row.renewed_until && days <= 7}
+            >
+                {!running
+                    ? 'Ended'
+                    : row.renewed_until
+                      ? `Renewed until ${timestamp(row.renewed_until)}`
+                      : `${days} day${days === 1 ? '' : 's'} left`}
+            </span>
+            {running && Boolean(row.cancel_at_period_end) && (
+                <span className="hq-cell-sub">Cancellation scheduled</span>
+            )}
+        </>
+    );
+}
+
+function SeatUse({ row }: { row: Subscriber }) {
+    const seats = row.seats;
+    if (!seats) return <span className="hq-muted text-xs">—</span>;
+    const left = seats.limit === null ? null : seats.limit - seats.used;
+    return (
+        <>
+            {seats.limit === null ? seats.used : `${seats.used} / ${seats.limit}`}
+            <span className="hq-cell-sub">
+                {left === null
+                    ? 'No active plan'
+                    : left < 0
+                      ? 'Over the limit'
+                      : left === 0
+                        ? 'Full'
+                        : `${left} available`}
+            </span>
+        </>
+    );
+}
+
+/** Plan, period end and seat columns of the Subscribers page. */
+function SubscriptionCells({ row }: { row: Subscriber }) {
+    return (
+        <>
+            <td className="hq-plan-cell">
+                {row.plan ? (
+                    <>
+                        <span className="hq-name">{row.plan}</span>
+                        <span className="hq-cell-sub">
+                            {words(row.cycle ?? '')}
+                            {row.is_test ? ' · Test' : ''}
+                        </span>
+                    </>
+                ) : (
+                    <span className="hq-muted text-xs">No plan</span>
+                )}
+            </td>
+            <td className="whitespace-nowrap">
+                <PeriodEnd row={row} />
+            </td>
+            <td className="whitespace-nowrap">
+                <SeatUse row={row} />
+            </td>
+        </>
+    );
+}
 
 /** An agent's supervisor, or how many agents work under an Admin. */
 function TeamLine({ user }: { user: DirectoryUser }) {
@@ -86,6 +207,7 @@ function DirectoryFilters({
     statusLabel,
     roles,
     workspaces,
+    planOptions,
     children,
 }: {
     filters: Filters;
@@ -94,6 +216,8 @@ function DirectoryFilters({
     statusLabel: string;
     roles: Record<string, string> | null;
     workspaces: Workspace[];
+    /** Subscribers page only: adds the subscription filters. */
+    planOptions: PlanOption[] | null;
     children?: ReactNode;
 }) {
     const path = usePage().url.split('?')[0];
@@ -134,6 +258,8 @@ function DirectoryFilters({
         if (!typed.current) setSearch(current('search'));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.search]);
+    const sorts = planOptions ? subscriberSortOptions : sortOptions;
+    const selects = planOptions ? subscriptionFilters(planOptions) : [];
     const sort = `${current('sort') || 'name'}:${current('direction') || 'asc'}`;
     const teams = workspaces.filter((w) => w.seats.admins.length > 0);
     const adminName =
@@ -158,6 +284,13 @@ function DirectoryFilters({
             key: { admin: '' },
             label: `Agents under: ${adminName}`,
         },
+        ...selects.map(
+            ({ key, label, options }) =>
+                current(key) && {
+                    key: { [key]: '' },
+                    label: `${label}: ${options.find(([value]) => value === current(key))?.[1] ?? current(key)}`,
+                },
+        ),
     ].filter(Boolean) as { key: Filters; label: string }[];
     return (
         <div>
@@ -251,15 +384,31 @@ function DirectoryFilters({
                         ))}
                     </select>
                 )}
+                {selects.map(({ key, label, all, options }) => (
+                    <select
+                        key={key}
+                        aria-label={`Filter ${label.toLowerCase()}`}
+                        value={current(key)}
+                        data-active={current(key) !== ''}
+                        onChange={(e) => apply({ [key]: e.target.value })}
+                    >
+                        <option value="">{all}</option>
+                        {options.map(([value, text]) => (
+                            <option key={value} value={value}>
+                                {text}
+                            </option>
+                        ))}
+                    </select>
+                ))}
                 <select
                     aria-label="Sort accounts"
-                    value={sortOptions[sort] ? sort : 'name:asc'}
+                    value={sorts[sort] ? sort : 'name:asc'}
                     onChange={(e) => {
                         const [field, direction] = e.target.value.split(':');
                         apply({ sort: field, direction });
                     }}
                 >
-                    {Object.entries(sortOptions).map(([value, label]) => (
+                    {Object.entries(sorts).map(([value, label]) => (
                         <option key={value} value={value}>
                             Sort: {label}
                         </option>
@@ -308,6 +457,10 @@ function DirectoryFilters({
                                     status: '',
                                     role: '',
                                     admin: '',
+                                    plan: '',
+                                    cycle: '',
+                                    ending: '',
+                                    mode: '',
                                 });
                             }}
                         >
@@ -325,8 +478,8 @@ const subscriberStatuses = [
     'active',
     'expired',
     'pending_payment',
-    'pending_registration',
     'pending_verification',
+    'past_due',
     'suspended',
     'cancelled',
 ];
@@ -342,6 +495,8 @@ export default function Directory({
     stats,
     workspaces = [],
     plans = [],
+    planOptions = [],
+    awaitingRegistration = 0,
     billingReady = false,
 }: {
     section: string;
@@ -353,6 +508,8 @@ export default function Directory({
     stats: Record<string, number>;
     workspaces?: Workspace[];
     plans?: PlanOffer[];
+    planOptions?: PlanOption[];
+    awaitingRegistration?: number;
     billingReady?: boolean;
 }) {
     const [selected, setSelected] = useState<number | null>(null);
@@ -362,18 +519,38 @@ export default function Directory({
     const user = rows.find((row) => row.id === selected) ?? null;
     const subscribers = section === 'Subscribers';
     const filtered = Boolean(
-        filters.search || filters.status || filters.role || filters.admin,
+        filters.search ||
+        filters.status ||
+        filters.role ||
+        filters.admin ||
+        filters.plan ||
+        filters.cycle ||
+        filters.ending ||
+        filters.mode,
     );
     return (
         <PlatformShell
             title={subscribers ? 'Subscriber Management' : 'User Management'}
             description={
                 subscribers
-                    ? 'Review subscriber accounts, workspace availability and recorded subscription status in one place.'
+                    ? 'See what each subscriber pays for, when it ends and who needs attention.'
                     : 'Admins and Agents across every workspace. Add Admins, grant extra paid seats and manage account access.'
             }
         >
             <MetricCards stats={stats} />
+            {awaitingRegistration > 0 && (
+                <p className="hq-subscriber-notice">
+                    <span>
+                        {awaitingRegistration === 1
+                            ? '1 buyer has paid but not created an account yet, so they are not listed here.'
+                            : `${awaitingRegistration} buyers have paid but not created an account yet, so they are not listed here.`}
+                    </span>
+                    <Link href="/platform/subscriptions?status=pending_registration">
+                        View paid orders
+                        <ChevronRight size={13} aria-hidden="true" />
+                    </Link>
+                </p>
+            )}
             <Panel className="hq-users-panel">
                 <DirectoryFilters
                     filters={filters}
@@ -386,6 +563,7 @@ export default function Directory({
                     }
                     roles={subscribers ? null : roleOptions}
                     workspaces={workspaces}
+                    planOptions={subscribers ? planOptions : null}
                 >
                     {!subscribers && (
                         <div className="flex flex-wrap gap-3">
@@ -412,16 +590,21 @@ export default function Directory({
                     aria-label={`${section} table`}
                     tabIndex={0}
                 >
-                    <table className="hq-table hq-users-table">
+                    <table
+                        className={`hq-table hq-users-table ${subscribers ? 'hq-subscribers-table' : ''}`}
+                    >
                         <caption className="sr-only">{section} records</caption>
                         <thead>
                             <tr>
                                 {[
                                     subscribers ? 'Subscriber' : 'User',
-                                    'Role',
+                                    ...(subscribers ? [] : ['Role']),
                                     'Organization',
                                     'Account Status',
                                     'Subscription',
+                                    ...(subscribers
+                                        ? ['Plan', 'Period end', 'Seats']
+                                        : []),
                                     'Registered',
                                     'Actions',
                                 ].map((label) => (
@@ -450,10 +633,12 @@ export default function Directory({
                                             </div>
                                         </div>
                                     </td>
-                                    <td>
-                                        <RoleBadge user={row} />
-                                        <TeamLine user={row} />
-                                    </td>
+                                    {!subscribers && (
+                                        <td>
+                                            <RoleBadge user={row} />
+                                            <TeamLine user={row} />
+                                        </td>
+                                    )}
                                     <td>
                                         <span className="hq-name">
                                             {row.company_name ?? '—'}
@@ -480,6 +665,11 @@ export default function Directory({
                                             />
                                         )}
                                     </td>
+                                    {subscribers && (
+                                        <SubscriptionCells
+                                            row={row as Subscriber}
+                                        />
+                                    )}
                                     <td className="whitespace-nowrap">
                                         {timestamp(row.created_at)}
                                         <span className="hq-cell-sub">
@@ -539,6 +729,7 @@ export default function Directory({
             </Panel>
             <UserDetailsDialog
                 user={user}
+                subscriber={subscribers ? (user as Subscriber | null) : null}
                 onClose={() => setSelected(null)}
                 onDelete={(target) => setDeleting(target)}
             />

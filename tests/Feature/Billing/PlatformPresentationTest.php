@@ -85,3 +85,56 @@ it('rejects malformed filters and withholds secret configuration values', functi
         $this->get('/platform/'.$path)->assertForbidden();
     }
 });
+
+it('shows the plan in use even when a renewal checkout or extra-agent order is newer', function () {
+    $copy = fn (array $changes) => Subscription::create([...$this->subscription->only(['buyer_id', 'organisation_id', 'plan_id', 'cycle', 'payment_mode', 'snapshot', 'billing_details']), ...$changes]);
+    $copy(['status' => 'pending_payment', 'cycle' => 'yearly'])->forceFill(['created_at' => now()->addMinute()])->save();
+    $copy(['status' => 'completed', 'purchase_type' => 'extra_users', 'parent_subscription_id' => $this->subscription->id, 'period_start' => now(), 'period_end' => now()->addMonth()])->forceFill(['created_at' => now()->addMinutes(2)])->save();
+    $this->get('/platform/subscribers')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 1)
+        ->where('rows.0.subscription_id', $this->subscription->id)->where('rows.0.subscription_status', 'active')->where('rows.0.cycle', 'monthly')
+        ->where('rows.0.plan', 'TEST Presentation Plan')->where('rows.0.price', 12345)->where('rows.0.is_test', 1)->where('rows.0.subscription_paid', 1)
+        ->where('rows.0.latest_payment.amount', 12345)->where('rows.0.latest_payment.invoice_number', 'TEST-PRESENTATION-INVOICE')->has('rows.0.seats.used')
+        ->where('stats.Active subscriptions', 1)->where('stats.Awaiting payment or setup', 0));
+    $this->get('/platform/users?role=subscriber')->assertInertia(fn ($page) => $page->where('rows.0.subscription_status', 'active')->missing('rows.0.phone')->missing('rows.0.latest_payment')->where('planOptions', []));
+
+    // A suspended plan with paid time left is still the plan to manage.
+    $this->subscription->update(['status' => 'suspended']);
+    $this->get('/platform/subscribers?status=suspended')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.subscription_id', $this->subscription->id));
+});
+
+it('filters subscribers by plan, cycle, mode and end date', function () {
+    $other = Plan::create(['name' => 'TEST Other Plan', 'active' => false, 'features' => [], 'limits' => ['users' => 1, 'agents' => 0, 'branches' => 1]]);
+    $rows = fn (string $query, int $count) => $this->get('/platform/subscribers?'.$query)->assertOk()->assertInertia(fn ($page) => $page->has('rows', $count)->where('total', $count));
+    $rows('plan='.$this->plan->id, 1);
+    $rows('plan='.$other->id, 0);
+    $rows('cycle=monthly', 1);
+    $rows('cycle=yearly', 0);
+    $rows('mode=dummy', 1);
+    $rows('mode=live', 0);
+    $this->subscription->update(['period_end' => now()->addDays(10)]);
+    $rows('ending=7', 0);
+    $rows('ending=30', 1);
+    $this->get('/platform/subscribers')->assertInertia(fn ($page) => $page->where('stats.Ending in 30 days', 1)->has('planOptions', 2));
+
+    // A paid renewal means the account is not about to lapse.
+    Subscription::create([...$this->subscription->only(['buyer_id', 'organisation_id', 'plan_id', 'cycle', 'payment_mode', 'snapshot', 'billing_details']),
+        'status' => 'active', 'period_start' => $this->subscription->fresh()->period_end, 'period_end' => now()->addDays(40)]);
+    $rows('ending=30', 0);
+    $this->get('/platform/subscribers')->assertInertia(fn ($page) => $page->where('stats.Ending in 30 days', 0)->where('rows.0.subscription_id', $this->subscription->id)->where('rows.0.renewed_until', fn ($value) => $value !== null));
+    $this->get('/platform/subscribers?ending=14')->assertSessionHasErrors('ending');
+});
+
+it('lists subscribers ending soonest first and counts buyers without an account', function () {
+    $ended = User::factory()->create(['name' => 'Aaa Ended Subscriber']);
+    $waiting = User::factory()->create(['name' => 'Aab Waiting Subscriber']);
+    foreach ([$ended, $waiting] as $user) {
+        Registration::create(['user_id' => $user->id, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'company_name' => $user->name, 'legal_acceptance' => []]);
+    }
+    $order = $this->subscription->only(['plan_id', 'cycle', 'payment_mode', 'snapshot', 'billing_details']);
+    Subscription::create([...$order, 'buyer_id' => $ended->id, 'status' => 'expired', 'period_start' => now()->subMonths(2), 'period_end' => now()->subMonth()]);
+    Subscription::create([...$order, 'buyer_id' => null, 'status' => 'pending_registration']);
+    $this->get('/platform/subscribers?sort=period_end&direction=asc')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 3)
+        ->where('rows.0.name', $this->subscriber->name)
+        ->where('stats.Total Subscribers', 3)->where('stats.Awaiting payment or setup', 1)->where('stats.Expired or cancelled', 1)->where('awaitingRegistration', 1));
+    $this->actingAs($this->subscriber)->get('/platform/subscribers')->assertForbidden();
+});

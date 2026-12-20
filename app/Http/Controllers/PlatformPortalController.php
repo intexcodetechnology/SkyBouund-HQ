@@ -73,6 +73,8 @@ final class PlatformPortalController extends Controller
         return Inertia::render('platform/directory', ['section' => $section, ...$data,
             'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : [],
             'plans' => $section === 'Users' ? app(PlatformPresentation::class)->plans() : [],
+            'planOptions' => $section === 'Subscribers' ? app(PlatformPresentation::class)->planOptions() : [],
+            'awaitingRegistration' => $section === 'Subscribers' ? app(PlatformPresentation::class)->awaitingRegistration() : 0,
             'billingReady' => app(BillingConfiguration::class)->ready()]);
     }
 
