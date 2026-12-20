@@ -4,6 +4,34 @@
     --app-header-height: 90px;
     --app-divider-color: rgb(150 190 200 / 18%);
 }
+/* One geometry contract for all authenticated roles; public pages retain their sizing. */
+:root[data-theme-scope='authenticated'] {
+    --page-gutter: clamp(0.85rem, 2.05vw, 2.5rem);
+    --app-header-height: clamp(4.5rem, 5.85vw, 7rem);
+    --app-settings-header-height: clamp(3.75rem, 4.77vw, 5.65rem);
+    --app-settings-sidebar-width: clamp(12rem, 21.1vw, 25rem);
+    --app-sidebar-width: 18.125rem;
+    --app-sidebar-collapsed-width: 4.375rem;
+    --app-sidebar-brand-height: 5.625rem;
+    --app-sidebar-item-height: 3rem;
+    --app-sidebar-padding: 1.375rem;
+    --app-sidebar-compact-padding: 0.5rem;
+    --app-sidebar-icon-size: 1.25rem;
+    --app-header-avatar-size: clamp(1.65rem, 5vw, 2.25rem);
+    --app-header-profile-gap: clamp(0.35rem, 1.2vw, 0.65rem);
+    --app-content-padding: clamp(1rem, 2.5vw, 2.5rem);
+    --app-navigation-duration: 160ms;
+    --app-sidebar-duration: 200ms;
+    --app-drawer-duration: 190ms;
+    --app-backdrop-duration: 170ms;
+}
+@media (width < 64rem) {
+    :root[data-theme-scope='authenticated'] {
+        --app-header-height: 3.75rem;
+        --app-settings-header-height: 3.75rem;
+        --app-sidebar-brand-height: 4rem;
+    }
+}
 html,
 body,
 #app,

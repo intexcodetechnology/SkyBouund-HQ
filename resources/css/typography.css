@@ -12,7 +12,7 @@
     --font-size-body: 14px;
     --font-size-navigation: 14px;
     --font-size-label: 12px;
-    --font-size-page-title: 20px;
+    --font-size-page-title: 1.25rem;
     --font-weight-regular: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -32,19 +32,19 @@
 :root[data-theme-scope='authenticated'] {
     --font-primary: 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
     --font-mono: var(--font-primary);
-    --font-size-body: 14px;
-    --font-size-navigation: 14px;
-    --font-size-page-title: 24px;
-    --font-size-section: 20px;
-    --font-size-card: 18px;
-    --font-size-button: 14px;
-    --font-size-table-heading: 12px;
-    --font-size-label: 13px;
-    --font-size-description: 13px;
-    --font-size-status: 12px;
-    --font-size-kpi: 32px;
-    --font-size-caption: 11px;
-    --font-size-brand-caption: 9px;
+    --font-size-body: 0.875rem;
+    --font-size-navigation: 0.875rem;
+    --font-size-page-title: 1.5rem;
+    --font-size-section: 1.25rem;
+    --font-size-card: 1.125rem;
+    --font-size-button: 0.875rem;
+    --font-size-table-heading: 0.75rem;
+    --font-size-label: 0.8125rem;
+    --font-size-description: 0.8125rem;
+    --font-size-status: 0.75rem;
+    --font-size-kpi: 2rem;
+    --font-size-caption: 0.6875rem;
+    --font-size-brand-caption: 0.5625rem;
 }
 :root[data-theme-scope='authenticated'] body {
     -webkit-font-smoothing: antialiased;
@@ -156,10 +156,23 @@
     font-size: var(--font-size-section) !important;
     font-weight: var(--font-weight-bold) !important;
 }
-:root[data-theme-scope='authenticated'] .settings-content-heading h2 {
-    font-size: var(--font-size-page-title) !important;
-    font-weight: var(--font-weight-bold) !important;
+:root[data-theme-scope='authenticated'] :is(.settings-panel-heading h1, .settings-content-heading h2) {
+    font-size: clamp(1.25rem, 1.65vw, 1.625rem) !important;
+    font-weight: var(--font-weight-semibold) !important;
 }
+:root[data-theme-scope='authenticated'] .hq-topbar-profile-copy strong {
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    line-height: 1.6 !important;
+}
+:root[data-theme-scope='authenticated'] .hq-topbar-profile-copy small {
+    font-size: 0.8125rem !important;
+    line-height: 1.6 !important;
+}
+:root[data-theme-scope='authenticated'] .hq-sidebar-appearance .appearance-option {
+    font-weight: 500 !important;
+}
+
 :root[data-theme-scope='authenticated']
     :is(
         .hq-subtitle,
@@ -218,9 +231,9 @@
     font-size: var(--font-size-section) !important;
     font-weight: var(--font-weight-bold) !important;
 }
-@media (max-width: 640px) {
+@media (max-width: 40rem) {
     :root[data-theme-scope='authenticated'] {
-        --font-size-page-title: 20px;
+        --font-size-page-title: 1.25rem;
     }
 }
 :root[data-theme-scope='authenticated'] [data-sonner-toast] {

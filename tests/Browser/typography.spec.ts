@@ -162,7 +162,7 @@ test('authenticated portals share Manrope and one type scale, including overlays
         await page
             .getByRole('button', { name: 'Collapse sidebar', exact: true })
             .click();
-        await expect(page.locator('.hq-sidebar')).toHaveCSS('width', '80px');
+        await expect(page.locator('.hq-sidebar')).toHaveCSS('width', '70px');
         await page
             .getByRole('link', {
                 name: admin ? 'Platform Overview' : 'Dashboard',

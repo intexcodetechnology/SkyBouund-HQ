@@ -18,11 +18,17 @@
                 document.documentElement.dataset.themeScope = theme.scope;
                 document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
                 var collapsed = null;
+                var sidebarRole = @json($page['props']['auth']['portalRole'] ?? 'subscriber');
                 var sidebarUser = theme.scope === 'authenticated' && theme.userId ? String(theme.userId) : '';
                 try {
                     if (sidebarUser) {
-                        var sidebarKey = 'skybound.sidebar.collapsed.user.' + sidebarUser;
+                        var legacySidebarKey = 'skybound.sidebar.collapsed.user.' + sidebarUser;
+                        var sidebarKey = legacySidebarKey + '.role.' + sidebarRole;
                         collapsed = localStorage.getItem(sidebarKey);
+                        if (collapsed === null) {
+                            collapsed = localStorage.getItem(legacySidebarKey);
+                            if (collapsed === 'true' || collapsed === 'false') localStorage.setItem(sidebarKey, collapsed);
+                        }
                         if (collapsed === null && !localStorage.getItem('skybound.sidebar.legacy-owner')) {
                             var legacy = localStorage.getItem('skybound.sidebar.collapsed');
                             if (legacy === 'true' || legacy === 'false') {
@@ -34,7 +40,8 @@
                     }
                 } catch (error) {}
                 document.documentElement.dataset.sidebarUser = sidebarUser;
-                if (collapsed !== 'true' && collapsed !== 'false') collapsed = window.matchMedia('(min-width: 641px) and (max-width: 1000px)').matches ? 'true' : 'false';
+                document.documentElement.dataset.sidebarRole = sidebarRole;
+                if (collapsed !== 'true' && collapsed !== 'false') collapsed = 'false';
                 document.documentElement.dataset.sidebarCollapsed = collapsed;
             })();
         </script>

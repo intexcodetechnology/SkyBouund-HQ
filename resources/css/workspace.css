@@ -4,7 +4,9 @@
     font-family: var(--font-sans);
 }
 .hq-shell {
-    min-height: 100dvh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     background: var(--background);
     display: flex;
     font-size: var(--font-size-body);
@@ -13,6 +15,12 @@
     margin-left: var(--sidebar-width);
     min-width: 0;
     flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: var(--app-header-height) minmax(0, 1fr);
+}
+.hq-main:has(.settings-shell) {
+    grid-template-rows: minmax(0, 1fr);
 }
 .hq-header {
     height: var(--app-header-height);
@@ -22,33 +30,43 @@
     background: var(--header-background);
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 0.6rem;
     justify-content: space-between;
-    padding: 10px var(--page-gutter);
+    padding: 0 var(--page-gutter);
 }
 .hq-header h1 {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: var(--font-weight-bold);
     font-size: var(--font-size-page-title);
 }
 .hq-header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     min-width: 0;
 }
 .hq-topbar-profile {
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-header-profile-gap);
     min-width: 0;
-    max-width: 260px;
+    max-width: min(51%, 21rem);
     flex-shrink: 0;
     border-radius: 10px;
-    padding: 5px;
+    padding: 0;
     color: var(--foreground);
     text-decoration: none;
 }
 .hq-topbar-profile .hq-avatar {
-    width: 42px;
-    height: 42px;
+    width: var(--app-header-avatar-size);
+    height: var(--app-header-avatar-size);
+    font-size: 0.8125rem;
+    font-weight: 700;
     flex-shrink: 0;
     border: 0;
     background: var(--navigation-active);
@@ -57,16 +75,21 @@
 .hq-topbar-profile-copy {
     display: grid;
     min-width: 0;
-    gap: 4px;
+    gap: 0;
+    font-weight: 600;
 }
 .hq-topbar-profile-copy strong {
-    font-size: 13px;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .hq-topbar-profile-copy small {
-    font-size: 11px;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    font-weight: 400;
     color: var(--muted-foreground);
 }
 .hq-topbar-profile:hover {
@@ -76,14 +99,9 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
 }
-@media (max-width: 1200px) {
-    .hq-topbar-profile-copy {
-        display: none;
-    }
-}
 @media (max-width: 640px) {
     .hq-header {
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
     }
     .hq-header-title {
         flex: 1;
@@ -126,7 +144,12 @@
     color: var(--muted-foreground);
 }
 .hq-content {
-    padding: 24px var(--page-gutter);
+    padding: var(--app-content-padding) var(--page-gutter);
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    align-content: start;
     display: grid;
     gap: 22px;
     width: 100%;
@@ -896,31 +919,19 @@ button.hq-chip:not(:disabled):hover {
         grid-template-columns: 1fr;
     }
     .hq-content {
-        padding: 20px var(--page-gutter);
-    }
-    .hq-header h1 {
-        font-size: 18px;
+        padding: var(--app-content-padding) var(--page-gutter);
     }
 }
 @media (max-width: 640px) {
-    .hq-main {
-        margin-left: 0;
-    }
-    .hq-mobile-toggle {
-        display: inline-flex;
-    }
     .hq-header {
-        padding: 13px 16px;
+        padding: 0 var(--page-gutter);
         gap: 10px;
-    }
-    .hq-header h1 {
-        font-size: 16px;
     }
     .hq-profile {
         display: none;
     }
     .hq-content {
-        padding: 16px var(--page-gutter);
+        padding: var(--app-content-padding) var(--page-gutter);
         gap: 16px;
     }
     .hq-panel {
@@ -956,12 +967,6 @@ button.hq-chip:not(:disabled):hover {
     .hq-banner h2 {
         font-size: 22px;
     }
-    .hq-backdrop {
-        position: fixed;
-        inset: 0;
-        background: var(--overlay);
-        z-index: 35;
-    }
     .hq-pagination nav [data-slot='button'] {
         font-size: 10px;
     }
@@ -969,13 +974,6 @@ button.hq-chip:not(:disabled):hover {
         width: calc(100% - 24px) !important;
     }
 }
-/* Explicit desktop/tablet state; mobile drawer never changes the saved preference. */
-@media (prefers-reduced-motion: no-preference) {
-    .hq-main {
-        transition: margin-left 180ms ease;
-    }
-}
-
 /* Shared SkyBound identity; transparent artwork supports both appearances. */
 
 /* Customer table — prototype layout: coloured lifecycle status, inline action status, quick actions. */
@@ -1275,3 +1273,19 @@ button.hq-chip:not(:disabled):hover {
 .hq-report-table td:not(:first-child) {
     text-align: right;
 }
+
+@media (width < 64rem) {
+    .hq-main { margin-left: 0; }
+    .hq-mobile-toggle { display: inline-flex; flex-shrink: 0; }
+    .hq-header { gap: 0.6rem; flex-wrap: nowrap; }
+    .hq-header-title { flex: 1; }
+    .hq-backdrop { position: fixed; inset: 0; background: var(--overlay); z-index: 35; }
+}
+
+.hq-mobile-toggle {
+    width: 2.3rem;
+    height: 2.3rem;
+    padding: 0;
+    border-radius: 0.7rem;
+}
+.hq-mobile-toggle svg { width: 1.05rem; height: 1.05rem; }

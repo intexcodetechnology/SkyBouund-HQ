@@ -47,18 +47,19 @@
 .hq-header {
     position: sticky;
     top: 0;
-    z-index: 30;
+    z-index: 20;
     background: color-mix(in srgb, var(--header-background) 78%, transparent);
     backdrop-filter: blur(16px) saturate(150%);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 .hq-header h1 {
-    font-weight: 800;
-    letter-spacing: -0.03em;
+    font-weight: 700;
+    letter-spacing: -0.015em;
 }
 .hq-topbar-profile .hq-avatar {
-    font-weight: 800;
-    letter-spacing: 0.02em;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: normal;
 }
 
 /* ---------- Panels: layered surface, hairline highlight, console headings. */

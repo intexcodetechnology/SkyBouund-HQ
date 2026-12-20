@@ -5,23 +5,28 @@ import {
     useSyncExternalStore,
 } from 'react';
 
-const preferenceKey = (userId: number) =>
-    'skybound.sidebar.collapsed.user.' + userId;
-const mobileQuery = '(max-width: 640px)';
-const defaultCollapsed = () =>
-    window.matchMedia('(min-width: 641px) and (max-width: 1000px)').matches;
+const preferenceKey = (userId: number, role: string) =>
+    `skybound.sidebar.collapsed.user.${userId}.role.${role}`;
+const mobileQuery = '(width < 64rem)';
+const defaultCollapsed = () => false;
 
-function initialCollapsed(userId: number): boolean {
-    const key = preferenceKey(userId);
+function initialCollapsed(userId: number, role: string): boolean {
+    const key = preferenceKey(userId, role);
     if (typeof window === 'undefined') return false;
     const initial = document.documentElement.dataset.sidebarCollapsed;
     if (
         document.documentElement.dataset.sidebarUser === String(userId) &&
+        document.documentElement.dataset.sidebarRole === role &&
         (initial === 'true' || initial === 'false')
     )
         return initial === 'true';
     try {
         let value = localStorage.getItem(key);
+        // Carry forward the existing account preference once, then save each role independently.
+        if (value === null) {
+            value = localStorage.getItem('skybound.sidebar.collapsed.user.' + userId);
+            if (value === 'true' || value === 'false') localStorage.setItem(key, value);
+        }
         if (
             value === null &&
             !localStorage.getItem('skybound.sidebar.legacy-owner')
@@ -48,13 +53,14 @@ function subscribeMobile(listener: () => void) {
     return () => query.removeEventListener('change', listener);
 }
 
-export function useSidebarCollapse(userId: number) {
-    const key = preferenceKey(userId);
-    const [collapsed, setCollapsed] = useState(() => initialCollapsed(userId));
+export function useSidebarCollapse(userId: number, role: string) {
+    const key = preferenceKey(userId, role);
+    const [collapsed, setCollapsed] = useState(() => initialCollapsed(userId, role));
     useLayoutEffect(() => {
-        setCollapsed(initialCollapsed(userId));
+        setCollapsed(initialCollapsed(userId, role));
         document.documentElement.dataset.sidebarUser = String(userId);
-    }, [userId]);
+        document.documentElement.dataset.sidebarRole = role;
+    }, [userId, role]);
     const mobile = useSyncExternalStore(
         subscribeMobile,
         () => window.matchMedia(mobileQuery).matches,
