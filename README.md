@@ -39,8 +39,19 @@ Laravel uses restricted skybound_app credentials. Keep migration/provisioning cr
 1. Install Composer and Node dependencies from lockfiles. Copy .env.example to ignored .env, generate an app key and privately supply database credentials.
 2. Start Sail Compose application/MySQL/Redis/MinIO. Docker startup is unverified here. Reverb/Asterisk/coturn services are not configured yet.
 3. Use a migration administrator to run `php artisan migrate --force`. Create a runtime account with a unique password, then review/apply database/runtime-role.sql, adjusting the MySQL account host.
-4. Provision organisation, branch, user and active membership through a trusted administrative process. With administrator DB credentials, run `php artisan skybound:grant-role user@example.com ORGANISATION_UUID "HQ Admin"`. The command refuses nonmembers. Seeders create permission metadata only, never sample customer records or default-password users.
+4. Provision organisation, branch, user and active membership through a trusted administrative process. With administrator DB credentials, run `php artisan skybound:grant-role user@example.com ORGANISATION_UUID "HQ Admin"`. The command refuses nonmembers. Seeders create permission metadata and local/testing subscription packages, never sample customers or default-password users.
 5. Configure mail, HTTPS/session security, storage and remaining services before external deployment. No production deployment is claimed.
+
+## Shared local subscription packages
+
+After pulling the latest code and configuring the existing migration and billing
+database connections, run `php artisan migrate --seed`. The default seeder creates
+the 5-, 10- and 15-user monthly MYR test packages without duplicate plans or changes
+to existing subscriptions, payments, invoices or accounts. To seed only plans,
+run `php artisan db:seed --class=SubscriptionPlanSeeder`.
+
+See [subscription package seeding](docs/SUBSCRIPTION_PLAN_SEEDING.md) for prices,
+limits, production safeguards and checkout setup requirements.
 
 ## Verification
 

@@ -30,7 +30,7 @@ final class PublicController extends Controller
 
         $cycle = $request->session()->get('selected_offer.cycle', 'monthly');
 
-        return Inertia::render('public/pricing', ['plans' => $configuration->ready() ? $plans : [], 'signupAvailable' => $configuration->ready() && $configuration->dummyEnabled(), 'testMode' => $configuration->dummyEnabled(), 'selectedCycle' => $cycle === 'yearly' && $plans->contains(fn ($p) => $p->yearly_amount > 0) ? 'yearly' : 'monthly']);
+        return Inertia::render('public/pricing', ['plans' => $configuration->ready() || $configuration->dummyEnabled() ? $plans : [], 'signupAvailable' => $configuration->ready() && $configuration->dummyEnabled(), 'testMode' => $configuration->dummyEnabled(), 'selectedCycle' => $cycle === 'yearly' && $plans->contains(fn ($p) => $p->yearly_amount > 0) ? 'yearly' : 'monthly']);
     }
 
     public function select(Request $request): RedirectResponse
