@@ -9,7 +9,7 @@
             (function () {
                 var theme = @json($themeContext ?? ['scope' => 'public', 'userId' => null, 'preference' => 'dark']);
                 window.__SKYBOUND_THEME__ = theme;
-                var mode = theme.scope === 'authenticated' ? theme.preference : 'dark';
+                var mode = theme.scope === 'authenticated' ? theme.preference : 'light';
                 if (['light', 'dark'].indexOf(mode) === -1) mode = 'dark';
                 var dark = mode === 'dark';
                 document.documentElement.classList.toggle('dark', dark);
@@ -45,14 +45,14 @@
                 document.documentElement.dataset.sidebarCollapsed = collapsed;
             })();
         </script>
-        <style>html { background: #0B1D26; color-scheme: dark; } html:not(.dark)[data-appearance] { background: #C5D6DA; color-scheme: light; }</style>
+        <style>html { background: #0C0C0C; color-scheme: dark; } html:not(.dark)[data-appearance] { background: #F5F3ED; color-scheme: light; }</style>
 
-        <link rel="icon" href="/favicon.ico?v=sb-4" sizes="16x16 32x32 48x48 64x64 256x256" type="image/x-icon">
-        <link rel="icon" href="/brand/favicon-32.png?v=sb-4" sizes="32x32" type="image/png">
-        <link rel="icon" href="/brand/favicon-16.png?v=sb-4" sizes="16x16" type="image/png">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=sb-4" sizes="180x180">
-        <link rel="manifest" href="/site.webmanifest?v=sb-4">
-        <meta name="theme-color" content="#0B1D26">
+        <link rel="icon" href="/favicon.ico?v=sb-6" sizes="16x16 32x32 48x48 64x64 256x256" type="image/x-icon">
+        <link rel="icon" href="/brand/favicon-32.png?v=sb-6" sizes="32x32" type="image/png">
+        <link rel="icon" href="/brand/favicon-16.png?v=sb-6" sizes="16x16" type="image/png">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=sb-6" sizes="180x180">
+        <link rel="manifest" href="/site.webmanifest?v=sb-6">
+        <meta name="theme-color" content="#0C0C0C">
         <meta name="application-name" content="SkyBound HQ">
         <meta name="apple-mobile-web-app-title" content="SkyBound HQ">
 

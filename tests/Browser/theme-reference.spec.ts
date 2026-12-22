@@ -5,15 +5,15 @@ const accounts = JSON.parse(
     readFileSync('.local/subscriber-browser-credentials.json', 'utf8'),
 ) as Record<'active' | 'pending', { email: string; password: string }>;
 const palette = {
-    light: { background: 'rgb(197, 214, 218)', surface: 'rgb(229, 234, 242)' },
-    dark: { background: 'rgb(11, 29, 38)', surface: 'rgb(16, 35, 45)' },
+    light: { background: 'rgb(245, 243, 237)', surface: 'rgb(255, 255, 255)' },
+    dark: { background: 'rgb(12, 12, 12)', surface: 'rgb(22, 22, 22)' },
 };
 
-test('public pages are fixed dark regardless of saved browser preference and OS appearance', async ({
+test('public pages are fixed light regardless of saved browser preference and OS appearance', async ({
     page,
 }) => {
-    await page.addInitScript(() => localStorage.setItem('appearance', 'light'));
-    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.setItem('appearance', 'dark'));
+    await page.emulateMedia({ colorScheme: 'dark' });
     for (const path of [
         '/',
         '/login',
@@ -27,7 +27,7 @@ test('public pages are fixed dark regardless of saved browser preference and OS 
         await page.goto(path);
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
-            'dark',
+            'light',
         );
         await expect(page.locator('html')).toHaveAttribute(
             'data-theme-scope',
@@ -38,7 +38,7 @@ test('public pages are fixed dark regardless of saved browser preference and OS 
             await page.evaluate(
                 () => getComputedStyle(document.body).backgroundColor,
             ),
-        ).toBe(palette.dark.background);
+        ).toBe(palette.light.background);
         for (const width of [1440, 390, 320]) {
             await page.setViewportSize({ width, height: 1000 });
             expect(
@@ -125,28 +125,6 @@ test('active test subscriber has isolated paid-feature access in both themes wit
         }
     }
     await page.goto('/dashboard');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    // Banner hover: the card stays put, its border firms up and the signal rings spread.
-    const card = page.locator('.hq-banner.interactive-card');
-    const ring = card.locator('.hq-banner-signal i').last();
-    const restingBorder = await card.evaluate(
-        (el) => getComputedStyle(el).borderTopColor,
-    );
-    await card.hover();
-    await expect
-        .poll(() => ring.evaluate((el) => getComputedStyle(el).transform))
-        .not.toBe('none');
-    await expect
-        .poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor))
-        .not.toBe(restingBorder);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(card).toHaveCSS('transform', 'none');
-    await expect(ring).toHaveCSS('transform', 'none');
-    await page.mouse.move(0, 0);
-    await card.getByRole('link').focus();
-    await expect
-        .poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor))
-        .not.toBe(restingBorder);
     await expect(page.locator('.hq-stat').first()).toHaveClass(/animated-card/);
     await page.goto('/billing');
     await expect(

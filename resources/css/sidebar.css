@@ -1,10 +1,10 @@
 /* Shared presentation; dimensions are defined in layout.css. */
 :root {
     /* Shared in both themes: the only decorative marks are square grid lines. */
-    --sidebar-base: #0b2630;
-    --sidebar-teal: #07383c;
-    --sidebar-green: #156f4e;
-    --sidebar-cyan: #4ed5e5;
+    --sidebar-base: #0b0b0b;
+    --sidebar-mid: #111111;
+    --sidebar-green: #5c4300;
+    --sidebar-gold: #f5b800;
     --sidebar-grid-size: 2rem;
     --sidebar-grid-line: color-mix(in srgb, var(--navigation-text) 3.14%, transparent);
 }
@@ -13,8 +13,8 @@
     background: var(--page-background);
 }
 .hq-sidebar {
-    --navigation-active: #1f4c4f;
-    --navigation-ring: var(--sidebar-cyan);
+    --navigation-active: #2a2312;
+    --navigation-ring: var(--sidebar-gold);
     --header: var(--navigation-header);
     --sidebar: var(--navigation-background);
     --sidebar-active: var(--navigation-active);
@@ -23,6 +23,7 @@
     --foreground: var(--navigation-text);
     --muted-foreground: var(--navigation-muted);
     --brand-text: var(--navigation-ring);
+    --primary-text: var(--navigation-ring);
     --ring: var(--navigation-ring);
     --border: var(--sidebar-border);
     --accent: var(--navigation-active);
@@ -62,8 +63,8 @@
         linear-gradient(
             180deg,
             var(--sidebar-base) 0%,
-            var(--sidebar-teal) 55%,
-            #104d45 100%
+            var(--sidebar-mid) 55%,
+            #17130a 100%
         );
     background-size:
         var(--sidebar-grid-size) var(--sidebar-grid-size),
@@ -201,14 +202,15 @@
     transform: scaleY(0.6);
     pointer-events: none;
 }
+/* The current page is a solid gold pill with dark text. */
 .hq-nav a[data-active='true'] {
-    background: var(--navigation-active);
-    border-color: color-mix(in srgb, var(--navigation-ring) 70%, transparent);
-    color: var(--navigation-text);
+    background: linear-gradient(135deg, #ffcc33, var(--navigation-ring));
+    border-color: var(--navigation-ring);
+    color: #111111;
+    font-weight: 600;
 }
 .hq-nav a[data-active='true']::before {
-    opacity: 1;
-    transform: scaleY(1);
+    opacity: 0;
 }
 .hq-sidebar :is(a, button):focus-visible {
     outline: 2px solid var(--navigation-ring);
@@ -245,8 +247,12 @@
         transform: scaleY(1);
     }
     .hq-nav a[data-active='true']:hover {
-        background: var(--navigation-active);
+        background: linear-gradient(135deg, #ffd84d, #ffcc33);
         border-color: var(--navigation-ring);
+        color: #111111;
+    }
+    .hq-nav a[data-active='true']:hover::before {
+        opacity: 0;
     }
 }
 .hq-sidebar-footer {

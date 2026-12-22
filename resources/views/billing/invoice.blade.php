@@ -1,10 +1,10 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
-body{font-family:"DejaVu Sans",sans-serif;color:#263238;font-size:11px;line-height:1.6}h1{color:#156f4e;font-size:26px}h2{font-size:15px}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:12px 8px;border-bottom:1px solid #e4e8e7;text-align:left}th{background:#e9f0ee}.total{font-size:16px;font-weight:bold}.meta{color:#536168}.box{white-space:pre-wrap}
+body{font-family:"DejaVu Sans",sans-serif;color:#1a1714;font-size:11px;line-height:1.6}h1{color:#9a6700;font-size:26px}h2{font-size:15px}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{padding:12px 8px;border-bottom:1px solid #ece6d8;text-align:left}th{background:#f3ecd9}.total{font-size:16px;font-weight:bold}.meta{color:#536168}.box{white-space:pre-wrap}
 </style></head><body>
 @if($d['test_document'] ?? false)
 <h1>TEST DOCUMENT</h1><p><strong>NOT VALID FOR PAYMENT OR TAX PURPOSES</strong><br>Simulated {{ $documentType === 'receipt' ? 'payment receipt' : (($d['separate_receipt'] ?? false) ? 'invoice' : 'payment receipt / invoice') }}. No real funds were transferred.</p>
 @endif
-<img src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('brand/skybound-logo-transparent.png'))) }}" alt="SkyBound HQ" style="background:#0B1D26;width:240px;height:auto;display:block;margin-bottom:16px"><h2>{{ $documentType === 'receipt' ? 'Payment Receipt' : 'Invoice' }} {{ $documentType === 'receipt' ? $d['payment_reference'] : $invoice->number }}</h2>
+<img src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('brand/skybound-logo-transparent.png'))) }}" alt="SkyBound HQ" style="background:#111111;width:240px;height:auto;display:block;margin-bottom:16px"><h2>{{ $documentType === 'receipt' ? 'Payment Receipt' : 'Invoice' }} {{ $documentType === 'receipt' ? $d['payment_reference'] : $invoice->number }}</h2>
 @if($documentType === 'receipt')<p>Payment received for invoice {{ $invoice->number }}.</p>@endif
 @if(!empty($d['payment_method']))<p>Method: {{ $d['payment_method'] === 'dummy_card' ? 'Dummy Credit / Debit Card' : 'Dummy FPX Online Banking' }}@if(!empty($d['bank_name'])) · {{ $d['bank_name'] }}@endif<br>Verified: {{ $d['paid_at'] ?? 'See payment record' }}</p>@endif
 <p class="meta">Issued {{ $invoice->issued_at->format('d M Y') }} · Paid · MYR</p>

@@ -33,9 +33,6 @@ test('KPI styling is isolated from billing, profile, settings, security and admi
             .click();
         await page.goto('/dashboard');
         await expect(page.locator('[data-kpi-card]')).toHaveCount(4);
-        await expect(page.locator('.hq-banner')).not.toHaveAttribute(
-            'data-kpi-card',
-        );
         for (const [path, selector, radius] of [
             ['/billing', '.subscriber-billing-section', '16px'],
             ['/settings/profile', '.profile-information-card', '12px'],

@@ -20,7 +20,7 @@ const listeners = new Set<() => void>();
 const publicContext: ThemeContext = {
     scope: 'public',
     userId: null,
-    preference: 'dark',
+    preference: 'light',
 };
 const serverSnapshot = {
     appearance: 'dark',
@@ -49,7 +49,7 @@ function publish() {
     const mode =
         context.scope === 'authenticated' && context.userId !== null
             ? (preferences.get(context.userId) ?? context.preference)
-            : 'dark';
+            : 'light';
     document.documentElement.classList.toggle('dark', mode === 'dark');
     document.documentElement.dataset.appearance = mode;
     document.documentElement.dataset.theme = mode;

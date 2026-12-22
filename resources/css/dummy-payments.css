@@ -6,7 +6,7 @@
     background: color-mix(in srgb, var(--primary) 5%, var(--surface));
     border: 1px solid var(--border);
     border-radius: 12px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .dummy-test-banner svg {
     flex-shrink: 0;
@@ -38,7 +38,7 @@
     margin-bottom: 12px;
 }
 .dummy-methods legend span {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .subscription-form label.dummy-method {
     position: relative;
@@ -66,7 +66,7 @@
     accent-color: var(--primary);
 }
 .dummy-method > svg {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .dummy-method strong {
     font-size: 14px;
@@ -103,7 +103,7 @@
     background: var(--surface);
 }
 .dummy-card-fields h2 {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 12px;
     font-weight: 700;
     line-height: 1.7;

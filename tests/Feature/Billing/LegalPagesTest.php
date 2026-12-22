@@ -24,7 +24,7 @@ it('serves canonical approved documents with configured metadata and public them
         ->component('public/legal')->where('title', 'TEST Terms & Conditions')
         ->where('version', 'test-legal-v1')->where('lastUpdated', '2026-12-14')
         ->where('effectiveDate', '2026-12-15')->where('draft', false)
-        ->where('theme.scope', 'public')->where('theme.preference', 'dark'));
+        ->where('theme.scope', 'public')->where('theme.preference', 'light'));
     $this->get('/privacy')->assertOk()->assertInertia(fn ($page) => $page
         ->where('policy', 'privacy')->where('lastUpdated', null)->where('effectiveDate', null));
 });

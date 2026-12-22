@@ -322,7 +322,7 @@
 .platform-trend {
     width: 100%;
     height: 150px;
-    color: var(--primary);
+    color: var(--primary-text);
     overflow: visible;
 }
 .platform-trend .trend-guide {

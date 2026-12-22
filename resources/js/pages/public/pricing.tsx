@@ -1,311 +1,219 @@
-import { Head, Link, useRemember } from "@inertiajs/react";
-import {
-    ArrowRight,
-    Building2,
-    ChartNoAxesCombined,
-    ClipboardList,
-    Database,
-    Headset,
-    Info,
-    LayoutDashboard,
-    Package,
-    Phone,
-    Settings2,
-    UsersRound,
-    type LucideIcon,
-} from "lucide-react";
-import PublicNavbar from "@/components/public-navbar";
-import CheckoutLink, { usePlansCheckoutCycle } from "@/components/checkout-link";
-import { money } from "@/components/billing-ui";
-import type { Plan } from "@/pages/billing/types";
-import "../../../css/pricing.css";
+import { Head, Link, useRemember } from '@inertiajs/react';
+import { ArrowRight, Check, Info } from 'lucide-react';
+import PublicNavbar from '@/components/public-navbar';
+import CheckoutLink, { usePlansCheckoutCycle } from '@/components/checkout-link';
+import { money } from '@/components/billing-ui';
+import { CtaBand, Faq, Section } from '@/components/public/marketing';
+import type { Plan } from '@/pages/billing/types';
+import '../../../css/marketing.css';
 
 const features: Record<string, string> = {
-    dashboard: "Workspace dashboard",
-    customers: "Customer Database",
-    tasks: "Task Management",
-    agents: "Agent Management",
-    reports: "Reports & Analytics",
-    products: "Product Management",
-    "auto-dialing": "Calling workspace",
-    "system-settings": "Organization settings",
+    dashboard: 'Workspace dashboard',
+    customers: 'Customer database',
+    tasks: 'Task management',
+    agents: 'Agent management',
+    reports: 'Reports & analytics',
+    products: 'Product management',
+    'auto-dialing': 'Calling workspace',
+    'system-settings': 'Organization settings',
 };
 const limits: Record<string, string> = {
-    users: "Users",
-    agents: "Agents",
-    branches: "Branches",
+    users: 'Users',
+    agents: 'Agents',
+    branches: 'Branches',
 };
-const featureIcons: Record<string, LucideIcon> = {
-    dashboard: LayoutDashboard,
-    customers: Database,
-    tasks: ClipboardList,
-    agents: UsersRound,
-    reports: ChartNoAxesCombined,
-    products: Package,
-    "auto-dialing": Phone,
-    "system-settings": Building2,
-};
-const limitIcons: Record<string, LucideIcon> = {
-    users: UsersRound,
-    agents: Headset,
-    branches: Building2,
-};
-function PlanListIcon({ name, usage = false }: { name: string; usage?: boolean }) {
-    const Icon = (usage ? limitIcons : featureIcons)[name] ?? Settings2;
-    return <Icon className="plan-list-icon" strokeWidth={1.75} aria-hidden="true" />;
-}
+
 export default function Pricing({
     plans,
     signupAvailable,
     testMode = false,
-    selectedCycle = "monthly",
+    selectedCycle = 'monthly',
 }: {
     plans: Plan[];
     signupAvailable: boolean;
     testMode?: boolean;
-    selectedCycle?: "monthly" | "yearly";
+    selectedCycle?: 'monthly' | 'yearly';
 }) {
-    const [cycle, setCycle] = useRemember<"monthly" | "yearly">(
-        selectedCycle,
-        "plans.billing-cycle",
-    );
+    const [cycle, setCycle] = useRemember<'monthly' | 'yearly'>(selectedCycle, 'plans.billing-cycle');
     usePlansCheckoutCycle(cycle);
-    const cycleName = cycle === "monthly" ? "Monthly" : "Yearly";
+    const cycles = ['monthly', ...(plans.some((p) => !!p.yearly_amount) ? ['yearly' as const] : [])] as const;
+    const unit = cycle === 'monthly' ? 'month' : 'year';
     const purchasable = signupAvailable && plans.some((p) => !!p[`${cycle}_amount`]);
+    const faqs = [
+        {
+            q: 'Can I subscribe right now?',
+            a: purchasable
+                ? 'Yes. Choose a plan, complete payment, register your account and verify your email to activate your workspace.'
+                : 'Checkout opens once the subscription plans, billing details and legal policies have been approved. Plans that are not available cannot be purchased.',
+        },
+        {
+            q: 'How am I billed?',
+            a: 'The current plans are billed monthly in Malaysian Ringgit (MYR). Each plan shows the billing options and prices that are available.',
+        },
+        {
+            q: 'Can I use the dashboard before I pay?',
+            a: 'No. Dashboard access starts once your payment is verified, the subscription is active and your workspace is set up.',
+        },
+        {
+            q: 'Can I log in without an active subscription?',
+            a: 'Yes. You can log in to finish verification or sort out a subscription or payment issue. Workspace features stay locked until your subscription is active.',
+        },
+    ];
+
     return (
         <>
+            <Head title="Subscription Plans" />
             <PublicNavbar />
-            <div className="sky-pricing">
-                <Head title="Subscription Plans" />
+            <div className="mk">
                 <a className="skip-link" href="#subscription-main">
                     Skip to subscription plans
                 </a>
-                <div className="public-container container">
-                    <main id="subscription-main">
-                        <section className="hero" aria-labelledby="subscription-title">
-                            <div className="eyebrow">SkyBound HQ subscriptions</div>
-                            <h1 id="subscription-title">
-                                One command centre.
-                                <br />
-                                <span>A plan that grows with you.</span>
-                            </h1>
-                            <p className="intro">
-                                Bring your calling workflows, customer relationships, team tasks and
-                                reporting together.{" "}
+                <main id="subscription-main">
+                    <section className="mk-hero mk-hero-center" aria-labelledby="subscription-title">
+                        <div className="mk-wrap">
+                            <p className="mk-kicker">Plans</p>
+                            <h1 id="subscription-title">Simple pricing for your calling team</h1>
+                            <p className="mk-lead">
                                 {plans.length
-                                    ? "Choose a monthly package for 5, 10 or 15 users, including your Admin."
-                                    : "Explore the platform while we finalize our subscription offerings."}
+                                    ? 'Pick a package for 5, 10 or 15 users. Your Admin counts as one user.'
+                                    : 'Subscription plans will appear here once they are published.'}
                             </p>
                             {testMode && (
-                                <p className="billing-note">
-                                    DEVELOPMENT / TEST ONLY — displayed amounts are for simulated
-                                    payments. No real money will be charged.
+                                <p className="mk-test-note">
+                                    Test mode: prices are for simulated payments. No real money is charged.
                                 </p>
                             )}
-                            <div className="billing">
-                                <div className="switch" role="group" aria-label="Billing cycle">
-                                    {(
-                                        [
-                                            "monthly",
-                                            ...(plans.some((p) => !!p.yearly_amount)
-                                                ? ["yearly" as const]
-                                                : []),
-                                        ] as const
-                                    ).map((value) => (
-                                        <button
-                                            key={value}
-                                            type="button"
-                                            aria-pressed={cycle === value}
-                                            onClick={() => setCycle(value)}
-                                        >
-                                            {value === "monthly" ? "Monthly" : "Yearly"}
+                            {cycles.length > 1 && (
+                                <div className="mk-toggle" role="group" aria-label="Billing cycle">
+                                    {cycles.map((value) => (
+                                        <button key={value} type="button" aria-pressed={cycle === value} onClick={() => setCycle(value)}>
+                                            {value === 'monthly' ? 'Monthly' : 'Yearly'}
                                         </button>
                                     ))}
                                 </div>
-                                <span className="billing-note" aria-live="polite">
-                                    {cycleName} billing · MYR
-                                </span>
-                            </div>
-                        </section>
-                        <section id="plans" aria-label="Subscription plans">
-                            <div className="pricing-grid">
+                            )}
+                        </div>
+                    </section>
+
+                    <section id="plans" className="mk-section mk-plans-section" aria-label="Subscription plans">
+                        <div className="mk-wrap">
+                            <div className="mk-plans">
                                 {plans.map((plan, index) => {
                                     const amount = plan[`${cycle}_amount`];
                                     const enabled = signupAvailable && !!amount;
+                                    const users = plan.limits.users;
                                     return (
                                         <article
-                                            className={`plan animated-card${index === 1 ? " featured" : ""}`}
                                             key={plan.id}
+                                            className={`mk-plan${index === 1 ? ' featured' : ''}`}
                                             aria-labelledby={`plan-${plan.id}`}
                                         >
-                                            <div className="tier">
-                                                {testMode
-                                                    ? "TEST subscription package"
-                                                    : "SkyBound HQ plan"}
-                                            </div>
-                                            <h3 className="plan-name" id={`plan-${plan.id}`}>
-                                                {plan.name}
-                                            </h3>
-                                            <p className="description">
-                                                {plan.description ||
-                                                    "A configurable workspace for your organization."}
+                                            <h3 id={`plan-${plan.id}`}>{plan.name}</h3>
+                                            <p className="mk-plan-desc">
+                                                {plan.description || 'A configurable workspace for your organization.'}
                                             </p>
-
-                                            <div className="price">
-                                                <strong>
-                                                    {amount ? money(amount) : "Not offered"}
-                                                </strong>
-                                                <small>
-                                                    {amount
-                                                        ? `Per ${cycle === "monthly" ? "month" : "year"} · MYR`
-                                                        : `${cycleName} billing is not available for this plan`}
-                                                </small>
+                                            <div className="mk-price">
+                                                {amount ? (
+                                                    <>
+                                                        <strong>{money(amount)}</strong>
+                                                        <span>/ {unit}</span>
+                                                    </>
+                                                ) : (
+                                                    <strong className="na">Not offered</strong>
+                                                )}
                                             </div>
+                                            <p className="mk-price-note">
+                                                {amount && users
+                                                    ? `${money(Math.round(amount / users))} per user`
+                                                    : `${cycle === 'monthly' ? 'Monthly' : 'Yearly'} billing is not available for this plan`}
+                                            </p>
                                             {enabled ? (
-                                                <CheckoutLink
-                                                    planId={plan.id}
-                                                    cycle={cycle}
-                                                    className="button cyan"
-                                                >
-                                                    Subscribe Now
-                                                    <ArrowRight aria-hidden="true" />
+                                                <CheckoutLink planId={plan.id} cycle={cycle} className="mk-btn primary block">
+                                                    Choose this plan <ArrowRight aria-hidden="true" />
                                                 </CheckoutLink>
                                             ) : (
-                                                <button className="button disabled" disabled>
+                                                <button className="mk-btn block" disabled>
                                                     Not yet available
                                                 </button>
                                             )}
-                                            <ul
-                                                className="plan-features"
-                                                aria-label="Included features"
-                                            >
-                                                {Object.entries(plan.features)
-                                                    .filter(([, on]) => on)
-                                                    .map(([name]) => (
+                                            <div className="mk-plan-list">
+                                                <p>Limits</p>
+                                                <ul aria-label="Usage limits">
+                                                    {Object.entries(plan.limits).map(([name, value]) => (
                                                         <li key={name}>
-                                                            <PlanListIcon name={name} />
-                                                            {features[name] ??
-                                                                name.replaceAll("-", " ")}
+                                                            <b>{value}</b> {(limits[name] ?? name).toLowerCase()}
                                                         </li>
                                                     ))}
-                                            </ul>
-                                            <div className="plan-limits">
-                                                <p className="plan-section-label">Usage limits</p>
-                                                <ul aria-label="Usage limits">
-                                                    {Object.entries(plan.limits).map(
-                                                        ([name, value]) => (
-                                                            <li key={name}>
-                                                                <PlanListIcon name={name} usage />
-                                                                {value}{" "}
-                                                                {(
-                                                                    limits[name] ?? name
-                                                                ).toLowerCase()}
-                                                            </li>
-                                                        ),
-                                                    )}
                                                 </ul>
                                             </div>
-                                            {plan.terms && (
-                                                <p className="plan-note">{plan.terms}</p>
-                                            )}
-
-                                            <p className="plan-note">
+                                            <div className="mk-plan-list">
+                                                <p>Included</p>
+                                                <ul aria-label="Included features">
+                                                    {Object.entries(plan.features)
+                                                        .filter(([, on]) => on)
+                                                        .map(([name]) => (
+                                                            <li key={name}>
+                                                                <Check aria-hidden="true" />
+                                                                {features[name] ?? name.replaceAll('-', ' ')}
+                                                            </li>
+                                                        ))}
+                                                </ul>
+                                            </div>
+                                            {plan.terms && <p className="mk-plan-note">{plan.terms}</p>}
+                                            <p className="mk-plan-note">
                                                 {enabled
-                                                    ? "Taxes, if configured, are calculated at checkout."
-                                                    : "Checkout opens after the required configuration is approved."}
+                                                    ? 'Taxes, if any, are calculated at checkout.'
+                                                    : 'Checkout opens once the plan configuration is approved.'}
                                             </p>
                                         </article>
                                     );
                                 })}
                                 {plans.length === 0 && (
-                                    <article className="plan animated-card">
-                                        <h3 className="plan-name">SkyBound HQ subscription</h3>
-                                        <p className="description">
-                                            Monthly packages for 5, 10 or 15 users. Pricing and
-                                            checkout will appear after the Super Admin configures
-                                            and approves the offer.
+                                    <article className="mk-plan">
+                                        <h3>SkyBound HQ subscription</h3>
+                                        <p className="mk-plan-desc">
+                                            Monthly packages for 5, 10 or 15 users. Prices and checkout appear here once the plans are
+                                            published.
                                         </p>
-                                        <button className="button disabled" disabled>
+                                        <button className="mk-btn block" disabled>
                                             Not yet available
                                         </button>
                                     </article>
                                 )}
                             </div>
                             {!purchasable && (
-                                <div className="notice" role="status">
-                                    <Info className="notice-icon" aria-hidden="true" />
-                                    <span>
+                                <div className="mk-notice" role="status">
+                                    <Info aria-hidden="true" />
+                                    <p>
                                         <strong>
                                             {plans.length
-                                                ? "Checkout is not available for this billing cycle yet."
-                                                : "Subscriptions are not available for purchase yet."}
-                                        </strong>{" "}
-                                        Approved plans, prices, billing configuration and published
-                                        policies are required before checkout can open.{" "}
-                                        {plans.length === 0
-                                            ? "The cards above describe platform capabilities, not subscription tiers."
-                                            : "Select another available cycle or check back after configuration is complete."}
-                                    </span>
+                                                ? 'Checkout is not open for this billing cycle yet.'
+                                                : 'Subscriptions cannot be purchased yet.'}
+                                        </strong>{' '}
+                                        It opens once the plans, prices, billing details and policies are approved.
+                                        {plans.length > 0 && ' Please check back soon.'}
+                                    </p>
                                 </div>
                             )}
-                        </section>
-                        <section className="section" id="faq" aria-labelledby="faq-title">
-                            <h2 className="section-title" id="faq-title">
-                                Frequently asked questions
-                            </h2>
-                            <p className="section-sub">
-                                A few things to know before getting started.
-                            </p>
-                            <div className="faq">
-                                <details>
-                                    <summary>Can I subscribe right now?</summary>
-                                    <p>
-                                        {purchasable
-                                            ? "Yes. Choose a billing interval, complete test payment, register your account, and verify your email to activate your workspace."
-                                            : "Checkout opens only after approved subscription plans, billing details and legal policies are configured. Unavailable offers cannot be purchased."}
-                                    </p>
-                                </details>
-                                <details>
-                                    <summary>How are the subscription packages billed?</summary>
-                                    <p>
-                                        The current packages are billed monthly. Each published plan
-                                        shows the cycles and prices configured by the platform
-                                        administrator.
-                                    </p>
-                                </details>
-                                <details>
-                                    <summary>Can I access the dashboard before payment?</summary>
-                                    <p>
-                                        Under the pay-first model, paid dashboard access begins once
-                                        payment has been verified, the subscription is activated,
-                                        and workspace setup is complete.
-                                    </p>
-                                </details>
-                                <details>
-                                    <summary>Can I log in without an active subscription?</summary>
-                                    <p>
-                                        Yes. Registered customers can log in to resolve
-                                        verification, subscription or payment issues. Paid workspace
-                                        features remain restricted until access is activated.
-                                    </p>
-                                </details>
-                            </div>
-                        </section>
-                        <section className="cta">
-                            <div>
-                                <h2>Already have an account?</h2>
-                                <p>
-                                    Sign in to review your subscription status or continue your
-                                    SkyBound HQ setup.
-                                </p>
-                            </div>
-                            <Link className="button cyan" href="/login">
-                                Go to Subscriber Login
-                                <ArrowRight aria-hidden="true" />
+                        </div>
+                    </section>
+
+                    <Section alt labelledBy="faq-title">
+                        <Faq items={faqs} intro="A few things to know before you subscribe." />
+                    </Section>
+
+                    <CtaBand
+                        title="Already have an account?"
+                        text="Sign in to check your subscription or continue setting up your workspace."
+                        showPlans={false}
+                        showLogins={false}
+                        action={
+                            <Link className="mk-btn primary" href="/login">
+                                Subscriber login <ArrowRight aria-hidden="true" />
                             </Link>
-                        </section>
-                    </main>
-                </div>
+                        }
+                    />
+                </main>
             </div>
         </>
     );

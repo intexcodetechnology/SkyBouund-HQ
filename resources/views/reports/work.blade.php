@@ -5,21 +5,21 @@
     <title>My work report</title>
     <style>
         @page { margin: 28px 32px 40px; }
-        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9px; color: #193c45; }
-        .band { background: #0b3a46; color: #ffffff; padding: 16px 20px; border-radius: 8px; }
-        .band .brand { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #8fe3ee; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9px; color: #1a1714; }
+        .band { background: #111111; color: #ffffff; padding: 16px 20px; border-radius: 8px; }
+        .band .brand { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #f5b800; }
         .band h1 { font-size: 18px; margin: 4px 0 0; }
         .meta { width: 100%; margin: 14px 0 6px; border-collapse: collapse; }
         .meta td { padding: 3px 0; vertical-align: top; }
-        .meta .k { width: 80px; color: #5b6b73; }
-        h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #0b3a46; margin: 18px 0 8px; }
+        .meta .k { width: 80px; color: #5c5446; }
+        h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #111111; margin: 18px 0 8px; }
         table.rows { width: 100%; border-collapse: collapse; }
-        table.rows th { background: #0b3a46; color: #ffffff; text-align: left; padding: 6px; font-size: 8px; }
-        table.rows td { border-bottom: 1px solid #dfe8ec; padding: 6px; vertical-align: top; }
+        table.rows th { background: #111111; color: #ffffff; text-align: left; padding: 6px; font-size: 8px; }
+        table.rows td { border-bottom: 1px solid #ece6d8; padding: 6px; vertical-align: top; }
         table.rows tr { page-break-inside: avoid; }
         table.rows .num { text-align: right; }
-        table.rows .total td { font-weight: bold; background: #f4f8fa; }
-        .note, .foot { font-size: 8px; color: #5b6b73; }
+        table.rows .total td { font-weight: bold; background: #faf7ef; }
+        .note, .foot { font-size: 8px; color: #5c5446; }
         .foot { margin-top: 16px; }
     </style>
 </head>

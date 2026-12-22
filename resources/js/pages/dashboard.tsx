@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from "@inertiajs/react";
-import { Headset, Bell, ArrowRight, ContactRound } from "lucide-react";
+import { Bell, ContactRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel, Empty } from "@/components/workspace";
 import { KpiCardGrid } from "@/components/kpi-card";
@@ -70,40 +70,16 @@ export default function Dashboard({
                     description,
                 }))}
             />
-            <div className="hq-dashboard-middle">
-                <Panel className="hq-banner interactive-card">
-                    <div className="hq-banner-signal" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                        <Headset />
-                    </div>
-                    <span className="hq-badge">SMART CALLING & CRM</span>
-                    <h2>Make every customer conversation count.</h2>
-                    <p>
-                        Open customer profiles, review their latest outcome and prepare your next
-                        action from one connected workspace.
-                    </p>
-                    <Button asChild className="hq-gold-button">
-                        <Link href="/auto-dialing">
-                            <Headset size={18} />
-                            Open Calling Workspace
-                            <ArrowRight size={15} />
-                        </Link>
-                    </Button>
-                    <p>Telephony connection pending. Calls cannot be placed yet.</p>
-                </Panel>
-                <Panel title="Lead Status Summary">
-                    <div className="hq-summary">
-                        {Object.entries(outcomeLabels).map(([key, label]) => (
-                            <div key={key}>
-                                <span>{label}</span>
-                                <b>{outcomes[key] ?? 0}</b>
-                            </div>
-                        ))}
-                    </div>
-                </Panel>
-            </div>
+            <Panel title="Lead Status Summary">
+                <div className="hq-summary">
+                    {Object.entries(outcomeLabels).map(([key, label]) => (
+                        <div key={key}>
+                            <span>{label}</span>
+                            <b>{outcomes[key] ?? 0}</b>
+                        </div>
+                    ))}
+                </div>
+            </Panel>
             <div className="hq-dashboard-pipeline">
                 <Panel title="Lead pipeline">
                     <div

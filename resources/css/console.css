@@ -215,60 +215,6 @@
 }
 
 /* ---------- Dashboard. */
-.hq-banner.hq-panel {
-    position: relative;
-    overflow: hidden;
-    background-image: var(--banner-gradient);
-}
-.hq-banner h2 {
-    font-size: clamp(24px, 2.4vw, 32px);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.12;
-    max-width: 560px;
-}
-.hq-banner-signal {
-    position: absolute;
-    right: clamp(-40px, -2vw, 0px);
-    top: 50%;
-    width: 260px;
-    height: 260px;
-    translate: 0 -50%;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-    z-index: 0;
-}
-.hq-banner > :not(.hq-banner-signal) {
-    position: relative;
-    z-index: 2;
-}
-.hq-banner-signal i {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    transition:
-        transform 480ms var(--console-ease),
-        border-color 220ms ease;
-}
-.hq-banner-signal i:nth-child(2) {
-    inset: 40px;
-}
-.hq-banner-signal i:nth-child(3) {
-    inset: 80px;
-    border-color: var(--border-strong);
-}
-.hq-banner-signal svg {
-    width: 52px;
-    height: 52px;
-    padding: 20px;
-    box-sizing: content-box;
-    border-radius: 50%;
-    color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 12%, var(--card));
-    border: 1px solid var(--border-strong);
-}
 .hq-summary > div {
     align-items: center;
     border: 1px solid transparent;
@@ -637,26 +583,6 @@
     transform-origin: center;
 }
 
-/* Banner hover: the signal rings spread out and the call-to-action arrow leans forward. */
-.hq-banner .hq-gold-button svg:last-child {
-    transition: transform 220ms var(--console-ease);
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .hq-banner:hover .hq-banner-signal i:nth-child(1) {
-        transform: scale(1.08);
-    }
-    .hq-banner:hover .hq-banner-signal i:nth-child(2) {
-        transform: scale(1.12);
-    }
-    .hq-banner:hover .hq-banner-signal i:nth-child(3) {
-        transform: scale(1.18);
-        border-color: var(--primary);
-    }
-    .hq-banner:hover .hq-gold-button svg:last-child {
-        transform: translateX(3px);
-    }
-}
-
 /* ---------- Motion (only when the user allows it). */
 @media (prefers-reduced-motion: no-preference) {
     .hq-content > * {
@@ -725,20 +651,7 @@
 }
 
 /* ---------- Responsive. */
-@media (min-width: 1001px) {
-    .hq-banner.hq-panel {
-        padding-right: 210px;
-    }
-}
-@media (max-width: 1000px) {
-    .hq-banner-signal {
-        opacity: 0.45;
-    }
-}
 @media (max-width: 640px) {
-    .hq-banner-signal {
-        display: none;
-    }
     .hq-stat-value {
         font-size: 30px;
     }

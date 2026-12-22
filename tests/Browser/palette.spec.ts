@@ -34,32 +34,32 @@ test('new sessions default to the requested dark palette and share it across mod
         );
     });
     expect(tokens).toEqual({
-        background: '#0b1d26',
-        surface: '#10232d',
-        header: '#0b1d26',
-        sidebar: '#0d2630',
-        'sidebar-active': '#19424e',
-        primary: '#55d8e7',
-        border: '#294956',
-        'text-primary': '#f3f7fa',
-        'text-secondary': '#9eb8c8',
-        disabled: '#29414b',
+        background: '#0c0c0c',
+        surface: '#161616',
+        header: '#111111',
+        sidebar: '#0f0f0f',
+        'sidebar-active': '#2a2312',
+        primary: '#f5b800',
+        border: '#2a2a2a',
+        'text-primary': '#f5f5f4',
+        'text-secondary': '#a8a29e',
+        disabled: '#2e2e2e',
     });
     await expect(page.locator('.hq-header')).toHaveCSS(
         'background-color',
-        'rgb(11, 29, 38)',
+        'rgb(17, 17, 17)',
     );
     await expect(page.locator('.hq-sidebar')).toHaveCSS(
         'background-color',
-        'rgb(13, 38, 48)',
+        'rgb(11, 11, 11)',
     );
     await page.goto('/customers');
     await expect(page.locator('.hq-panel').first()).toHaveCSS(
         'background-color',
-        'rgb(16, 35, 45)',
+        'rgb(22, 22, 22)',
     );
     await page.screenshot({
-        path: 'design/previews/green-teal-dark.png',
+        path: 'design/previews/black-gold-dark.png',
         fullPage: true,
     });
     await page.goto('/settings/profile');
