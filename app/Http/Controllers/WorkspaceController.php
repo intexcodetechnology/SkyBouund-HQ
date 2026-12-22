@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AgentReminder;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\ProductModel;
@@ -43,6 +44,9 @@ class WorkspaceController extends Controller
             'outcomes' => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
             'reminders' => $taskQuery->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
             'outcomeLabels' => config('crm.outcomes'),
+            // Notes from the agent's Admin about missed work; Admins have none of their own.
+            'managerReminders' => AgentReminder::where('agent_user_id', $request->user()->id)->where('status', 'open')->with('sender:id,name')->orderByRaw('due_on IS NULL')->orderBy('due_on')->limit(10)->get()
+                ->map(fn ($n) => ['id' => $n->id, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic, 'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'sender' => $n->sender?->name]),
             // Customers that can be called now: not Do Not Call, latest outcome still open.
             // No call attempts are recorded until telephony is connected, so "tried" is not reported.
             'callQueue' => [

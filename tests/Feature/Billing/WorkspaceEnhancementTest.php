@@ -185,3 +185,72 @@ it('invalidates unpaid renewal quotes after verified additional capacity and blo
     $future = Subscription::create(['buyer_id' => $this->owner->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'period_start' => $this->sub->period_end, 'period_end' => $this->sub->period_end->addMonth(), 'snapshot' => $this->sub->snapshot, 'billing_details' => $this->sub->billing_details]);
     expect(fn () => app(AgentCapacity::class)->quote($this->sub->fresh(), 1))->toThrow(HttpException::class);
 });
+
+it('limits each admin to the agents who report to them', function () {
+    $this->sub->update(['snapshot' => [...$this->sub->snapshot, 'limits' => ['users' => 10, 'agents' => 10, 'branches' => 1]]]);
+    $second = User::factory()->create();
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $second->id, 'active' => true]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $second->id, 'active' => true, 'is_admin' => true]);
+    $agent = fn (string $code, ?int $manager) => tap(User::factory()->create(['agent_code' => $code, 'user_code' => $code]), function ($user) use ($manager) {
+        DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $user->id, 'active' => true, 'manager_user_id' => $manager]);
+        DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $user->id, 'is_admin' => false, 'active' => true]);
+        setPermissionsTeamId($this->org);
+        $user->assignRole('agent');
+        setPermissionsTeamId(null);
+    });
+    setPermissionsTeamId($this->org);
+    $second->assignRole('organization_admin');
+    setPermissionsTeamId(null);
+    $mine = $agent('AG-MINE', $this->owner->id);
+    $nested = $agent('AG-NESTED', $mine->id);
+    $theirs = $agent('AG-THEIRS', $second->id);
+    $loose = $agent('AG-LOOSE', null);
+
+    $this->actingAs($this->owner)->get('/agents')->assertInertia(fn ($p) => $p->has('agents', 3)
+        ->where('agents', fn ($rows) => collect($rows)->pluck('agent_code')->sort()->values()->all() === ['AG-LOOSE', 'AG-MINE', 'AG-NESTED'])
+        ->where('agents', fn ($rows) => collect($rows)->firstWhere('agent_code', 'AG-NESTED')['manager_code'] === 'AG-MINE'));
+    $this->get('/agents/'.$theirs->id.'/customers')->assertNotFound();
+    $this->post('/agents/'.$theirs->id.'/status', ['status' => 'suspended'])->assertNotFound();
+    $this->post('/agents/'.$theirs->id.'/password-reset')->assertNotFound();
+    $this->get('/customers?agent='.$theirs->id)->assertForbidden();
+    $this->getJson('/agents/'.$nested->id.'/customers')->assertOk();
+    $this->patch('/agents/'.$nested->id, ['name' => 'TEST Nested', 'manager_user_id' => $theirs->id])->assertSessionHasErrors('manager_user_id');
+    $this->patch('/agents/'.$mine->id, ['name' => 'TEST Mine', 'manager_user_id' => $nested->id])->assertSessionHasErrors('manager_user_id');
+    $this->patch('/agents/'.$loose->id, ['name' => 'TEST Loose', 'manager_user_id' => $this->owner->id])->assertSessionHasNoErrors();
+
+    $this->actingAs($second)->get('/agents')->assertInertia(fn ($p) => $p->has('agents', 1)->where('agents.0.agent_code', 'AG-THEIRS'));
+    $this->get('/agents/'.$mine->id.'/customers')->assertNotFound();
+});
+
+it('shows an admin their agent\'s work and lets the agent clear reminders', function () {
+    $this->sub->update(['snapshot' => [...$this->sub->snapshot, 'limits' => ['users' => 10, 'agents' => 10, 'branches' => 1]]]);
+    $agent = User::factory()->create(['agent_code' => 'AG-WORK', 'user_code' => 'AG-WORK', 'email_verified_at' => now()]);
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $agent->id, 'active' => true, 'manager_user_id' => $this->owner->id]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $agent->id, 'is_admin' => false, 'active' => true]);
+    setPermissionsTeamId($this->org);
+    $agent->assignRole('agent');
+    setPermissionsTeamId(null);
+    $customer = (string) Str::uuid();
+    $lead = (string) Str::uuid();
+    DB::table('customers')->insert(['id' => $customer, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'display_name' => 'TEST Caller', 'phone' => '+60111111111', 'lifecycle_status' => 'pending', 'version' => 1, 'assigned_user_id' => $agent->id, 'created_at' => now()->subDays(6), 'updated_at' => now()->subDays(6)]);
+    DB::table('leads')->insert(['id' => $lead, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'customer_id' => $customer, 'action_status' => 'no_answer', 'version' => 1, 'created_at' => now()->subDays(5), 'updated_at' => now()->subDays(5)]);
+    DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'lead_id' => $lead, 'assigned_user_id' => $agent->id, 'title' => 'TEST call back', 'due_on' => now()->subDays(2)->toDateString(), 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('agents/show')
+        ->where('agent.agent_code', 'AG-WORK')
+        ->where('stats.customers', 1)->where('stats.calling', 1)->where('stats.overdue', 1)
+        ->where('calling.0.waiting_days', 5)
+        ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
+    $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
+    $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
+
+    $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertNotFound();
+    $this->actingAs($agent)->get('/agents/'.$agent->id)->assertForbidden();
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'x'])->assertForbidden();
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
+    $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
+    expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));
+});

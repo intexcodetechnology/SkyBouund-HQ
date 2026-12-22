@@ -1,5 +1,5 @@
-import { Head, Link, usePage } from "@inertiajs/react";
-import { Bell, ContactRound } from "lucide-react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { Bell, BellRing, Check, ContactRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel, Empty } from "@/components/workspace";
 import { KpiCardGrid } from "@/components/kpi-card";
@@ -10,6 +10,7 @@ export default function Dashboard({
     reminders,
     outcomeLabels,
     callQueue,
+    managerReminders = [],
 }: {
     metrics: {
         customers: number;
@@ -25,6 +26,13 @@ export default function Dashboard({
     reminders: TaskRecord[];
     outcomeLabels: Record<string, string>;
     callQueue: { ready: number; connected: boolean };
+    managerReminders?: {
+        id: string;
+        topic: string;
+        message: string;
+        due_on: string | null;
+        sender: string | null;
+    }[];
 }) {
     const pipeline = Object.entries(outcomeLabels).map(([key, label]) => ({
         key,
@@ -32,22 +40,35 @@ export default function Dashboard({
         total: outcomes[key] ?? 0,
     }));
     const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
-    const role = usePage<{ auth: { portalRole?: string } }>().props.auth.portalRole;
+    const role = usePage<{ auth: { portalRole?: string } }>().props.auth
+        .portalRole;
     const stats: [string, number | string, string][] = [
-        ["Total Customers", metrics.customers, "Company records in this branch"],
+        [
+            "Total Customers",
+            metrics.customers,
+            "Company records in this branch",
+        ],
         ["Closed Leads", metrics.closed, "Current lead outcome"],
         ["Branch Members", metrics.agents, "Active branch memberships"],
         ["Follow-up Tasks", metrics.follow_up, "Open or in progress"],
     ];
     stats.push(
-        ["Total Calls", "Not connected", "Telephony provider is not configured"],
+        [
+            "Total Calls",
+            "Not connected",
+            "Telephony provider is not configured",
+        ],
         ["Successful Calls", "Not connected", "No simulated call counts"],
     );
     if (role === "admin")
         stats.push(
             ["Total Agents", metrics.total_agents, "Agents in this branch"],
             ["Active Agents", metrics.active_agents, "Active agent accounts"],
-            ["Available Slots", metrics.available_slots, "Purchased user capacity remaining"],
+            [
+                "Available Slots",
+                metrics.available_slots,
+                "Purchased user capacity remaining",
+            ],
             [
                 "Conversion Rate",
                 `${metrics.customers ? ((metrics.closed / metrics.customers) * 100).toFixed(1) : "0"}%`,
@@ -122,12 +143,74 @@ export default function Dashboard({
                     <div className="hq-pipeline-bar" aria-hidden="true" />
                     <p className="hq-queue-note">
                         <b>{callQueue.ready}</b>{" "}
-                        {callQueue.ready === 1 ? "customer is" : "customers are"} ready to call
-                        (New, No Answer, Call Back or Follow Up, excluding Do Not Call). Call
-                        progress appears here once the dialer is connected.
+                        {callQueue.ready === 1
+                            ? "customer is"
+                            : "customers are"}{" "}
+                        ready to call (New, No Answer, Call Back or Follow Up,
+                        excluding Do Not Call). Call progress appears here once
+                        the dialer is connected.
                     </p>
                 </Panel>
             </div>
+            {managerReminders.length > 0 && (
+                <Panel
+                    title="Reminders from your manager"
+                    action={<BellRing size={17} className="hq-brand-text" />}
+                >
+                    <ul className="grid gap-2">
+                        {managerReminders.map((n) => {
+                            const late =
+                                !!n.due_on &&
+                                n.due_on <
+                                    new Date().toISOString().slice(0, 10);
+                            return (
+                                <li key={n.id} className="hq-customer-card">
+                                    <div>
+                                        <span className="hq-badge">
+                                            {n.topic}
+                                        </span>
+                                        <p className="mt-2 text-sm text-foreground">
+                                            {n.message}
+                                        </p>
+                                        <p className="mt-1">
+                                            {n.sender && <>From {n.sender}</>}
+                                            {n.due_on && (
+                                                <span
+                                                    className={
+                                                        late
+                                                            ? "text-[var(--error-text)]"
+                                                            : ""
+                                                    }
+                                                >
+                                                    {" "}
+                                                    ·{" "}
+                                                    {late
+                                                        ? "Overdue since"
+                                                        : "Due"}{" "}
+                                                    {n.due_on}
+                                                </span>
+                                            )}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            router.post(
+                                                `/dashboard/reminders/${n.id}/done`,
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        <Check size={14} /> Mark done
+                                    </Button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </Panel>
+            )}
             <Panel
                 title="Customer Activity Reminders"
                 action={<Bell size={17} className="hq-brand-text" />}
@@ -147,17 +230,24 @@ export default function Dashboard({
                             {reminders.map((task) => (
                                 <tr key={task.id}>
                                     <td className="font-semibold">
-                                        {task.lead.customer?.display_name ?? "Archived customer"}
+                                        {task.lead.customer?.display_name ??
+                                            "Archived customer"}
                                     </td>
                                     <td>{task.title}</td>
                                     <td>{task.due_on}</td>
                                     <td>
                                         <span className="hq-badge">
-                                            {task.status === "in_progress" ? "In Progress" : "Open"}
+                                            {task.status === "in_progress"
+                                                ? "In Progress"
+                                                : "Open"}
                                         </span>
                                     </td>
                                     <td>
-                                        <Button asChild size="sm" variant="outline">
+                                        <Button
+                                            asChild
+                                            size="sm"
+                                            variant="outline"
+                                        >
                                             <Link
                                                 href={
                                                     task.lead.customer

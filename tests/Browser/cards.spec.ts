@@ -111,9 +111,7 @@ test('subscriber metric, report, agent and subscription cards have role-specific
             )
             .toBe('28px');
         await page.goto('/agents');
-        const agent = page.locator('.hq-agent').first();
-        await agent.hover();
-        await highlight(agent);
+        await expect(page.locator('.agent-row').first()).toBeVisible();
         await expect(page.locator('.hq-panel').first()).toHaveCSS(
             'transform',
             'none',

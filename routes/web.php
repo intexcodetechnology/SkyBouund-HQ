@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgentManagementController;
+use App\Http\Controllers\AgentWorkController;
 use App\Http\Controllers\Billing\PublicController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerImportController;
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('products/{product}/image', [ProductImageController::class, 'store'])->whereUuid('product')->middleware('throttle:10,1');
         Route::patch('products/{product}', [ProductController::class, 'update'])->whereUuid('product')->name('products.update');
         Route::delete('products/{product}', [ProductController::class, 'destroy'])->whereUuid('product')->name('products.destroy');
+        Route::post('dashboard/reminders/{reminder}/done', [AgentWorkController::class, 'complete'])->whereUuid('reminder');
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('reports/work.csv', [ReportController::class, 'workCsv'])->middleware('throttle:30,1')->name('reports.work-csv');
         Route::get('reports/work.xlsx', [ReportController::class, 'workExcel'])->middleware('throttle:10,1');
@@ -72,6 +74,8 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('agents/{agent}/password-reset', [AgentManagementController::class, 'resetPassword'])->whereNumber('agent')->middleware('throttle:5,1');
         Route::post('agents/{agent}/reminder', [AgentManagementController::class, 'remind'])->whereNumber('agent')->middleware('throttle:20,1');
         Route::get('agents/{agent}/customers', [AgentManagementController::class, 'customers'])->whereNumber('agent');
+        Route::get('agents/{agent}', [AgentWorkController::class, 'show'])->whereNumber('agent')->name('agents.show');
+        Route::post('agents/{agent}/nudge', [AgentWorkController::class, 'nudge'])->whereNumber('agent')->middleware('throttle:30,1');
         Route::post('agents/groups', [AgentManagementController::class, 'group']);
         Route::post('agents/extra-capacity', [AgentManagementController::class, 'purchase'])->middleware('throttle:10,1');
         Route::get('system-settings/logo', [WorkspaceSettingsController::class, 'logo']);

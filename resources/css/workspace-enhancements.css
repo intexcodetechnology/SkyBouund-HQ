@@ -39,3 +39,171 @@
 .workspace-agent-tools table {
     min-width: 700px;
 }
+
+/* Agent Management: extra-agent offer. */
+.agent-promo {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px 24px;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    background: linear-gradient(115deg, color-mix(in srgb, var(--primary) 14%, var(--card)), var(--card) 70%);
+}
+.agent-promo-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--primary);
+    color: var(--primary-foreground, #111);
+}
+.agent-promo-copy {
+    flex: 1;
+    min-width: 0;
+}
+.agent-promo-copy h2 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--foreground);
+}
+.agent-promo-copy p {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+}
+.agent-promo-copy strong {
+    color: var(--foreground);
+}
+
+/* Agent Management: one row per agent. */
+.agent-list {
+    display: grid;
+}
+.agent-row {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.4fr) minmax(170px, 1fr) minmax(170px, 1fr) auto auto;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--border);
+}
+.agent-row:last-child {
+    border-bottom: 0;
+}
+.agent-row-who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.agent-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--brand-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+.agent-row-name {
+    display: block;
+    font-weight: 650;
+    color: var(--foreground);
+}
+.agent-row-name:hover {
+    text-decoration: underline;
+}
+.agent-row-sub {
+    display: block;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.agent-row-ids {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--foreground);
+}
+.agent-row-ids small {
+    display: inline-block;
+    min-width: 76px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+}
+.agent-row-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.agent-row-stats b {
+    color: var(--foreground);
+}
+.agent-row-warn,
+.agent-row-warn b {
+    color: var(--error-text);
+}
+.agent-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--foreground);
+    white-space: nowrap;
+}
+.agent-status::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #22c55e;
+}
+.agent-status.is-off::before {
+    background: var(--error-text);
+}
+.agent-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: end;
+}
+@media (max-width: 1100px) {
+    .agent-row {
+        grid-template-columns: 1fr auto;
+        gap: 10px 16px;
+    }
+    .agent-row-ids,
+    .agent-row-stats {
+        grid-column: 1 / -1;
+    }
+    .agent-row-ids {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+    }
+    .agent-status {
+        grid-row: 1;
+        grid-column: 2;
+    }
+    .agent-row-actions {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+@media (max-width: 640px) {
+    .agent-promo {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
