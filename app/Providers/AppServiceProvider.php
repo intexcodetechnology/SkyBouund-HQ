@@ -22,12 +22,16 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\VerifyEmailResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /** How long an agent's invitation verification link works: 3 days. */
+    private const AGENT_VERIFY_MINUTES = 4320;
+
     /**
      * Register any application services.
      */
@@ -63,7 +67,15 @@ class AppServiceProvider extends ServiceProvider
                 app(PayFirstService::class)->activate($order);
             }
         });
-        VerifyEmail::toMailUsing(fn ($user, $url) => (new MailMessage)->subject('Verify your SkyBound HQ email')->view('billing.email', ['heading' => 'Verify your email address', 'details' => ['message' => 'Welcome to SkyBound HQ. Verify your email using this expiring secure link before continuing to checkout.', 'action_url' => $url, 'action_label' => 'Verify email']]));
+        // Agents are invited by their Admin and may not open the email straight away, so their link lasts longer.
+        VerifyEmail::createUrlUsing(fn ($user) => URL::temporarySignedRoute('verification.verify', now()->addMinutes($user->agent_code ? self::AGENT_VERIFY_MINUTES : (int) config('auth.verification.expire', 60)), [
+            'id' => $user->getKey(), 'hash' => sha1($user->getEmailForVerification()),
+        ]));
+        VerifyEmail::toMailUsing(fn ($user, $url) => $user->agent_code
+            ? (new MailMessage)->subject('Verify your SkyBound HQ agent account')->view('billing.email', ['heading' => 'Welcome to SkyBound HQ', 'details' => [
+                'message' => "Hi {$user->name}, your workspace Admin created an agent account for you (Agent ID {$user->agent_code}). Verify your email with the button below, then sign in with this email and the temporary password your Admin gave you. You will be asked to choose a new password. This link expires in ".(self::AGENT_VERIFY_MINUTES / 1440).' days.',
+                'action_url' => $url, 'action_label' => 'Verify email']])
+            : (new MailMessage)->subject('Verify your SkyBound HQ email')->view('billing.email', ['heading' => 'Verify your email address', 'details' => ['message' => 'Welcome to SkyBound HQ. Verify your email using this expiring secure link before continuing to checkout.', 'action_url' => $url, 'action_label' => 'Verify email']]));
         ResetPassword::toMailUsing(fn ($user, $token) => (new MailMessage)->subject('Reset your SkyBound HQ password')->view('billing.email', ['heading' => 'Reset your password', 'details' => ['message' => 'Use this expiring secure link to reset your password. If you did not request this, no action is needed.', 'action_url' => url(route('password.reset', ['token' => $token, 'email' => $user->email, 'portal' => $user->isSuperAdmin() ? 'super_admin' : 'subscriber'], false)), 'action_label' => 'Reset password']]));
     }
 

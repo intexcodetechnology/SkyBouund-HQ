@@ -3,6 +3,7 @@ import {
     BellPlus,
     FolderPlus,
     KeyRound,
+    MailCheck,
     MoreHorizontal,
     Pencil,
     Plus,
@@ -38,6 +39,7 @@ type Agent = {
     agent_code: string;
     name: string;
     email: string;
+    email_verified_at: string | null;
     account_status: string;
     group_id: string | null;
     group_name: string | null;
@@ -106,7 +108,7 @@ export default function Agents({
                             onClick={() => setCreating(true)}
                             disabled={!seats}
                         >
-                            <UserPlus size={16} /> Create Agent
+                            <UserPlus size={16} /> Invite Agent
                         </Button>
                     }
                 />
@@ -266,7 +268,20 @@ function AgentRow({
                     <Link href={`/agents/${a.id}`} className="agent-row-name">
                         {a.name}
                     </Link>
-                    <span className="agent-row-sub">{a.email}</span>
+                    <span className="agent-row-sub">
+                        {a.email}
+                        <span
+                            className="agent-verify"
+                            data-verified={Boolean(a.email_verified_at)}
+                            title={
+                                a.email_verified_at
+                                    ? "Account set up and email verified"
+                                    : "Invitation sent; waiting for the agent to set up their account"
+                            }
+                        >
+                            {a.email_verified_at ? "Verified" : "Invite pending"}
+                        </span>
+                    </span>
                 </div>
             </div>
             <div className="agent-row-ids">
@@ -334,6 +349,19 @@ function AgentRow({
                         >
                             <KeyRound size={14} /> Send password reset
                         </DropdownMenuItem>
+                        {!a.email_verified_at && (
+                            <DropdownMenuItem
+                                onSelect={() =>
+                                    router.post(
+                                        `/agents/${a.id}/verification`,
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <MailCheck size={14} /> Resend invitation email
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant={active ? "destructive" : "default"}
@@ -417,10 +445,7 @@ function CreateAgent({
     me: Person;
 }) {
     const form = useForm({
-        name: "",
         email: "",
-        password: "",
-        password_confirmation: "",
         group_id: "",
         manager_user_id: "",
     });
@@ -433,26 +458,16 @@ function CreateAgent({
         e.preventDefault();
         form.post("/agents", { preserveScroll: true, onSuccess: close });
     };
-    const fields = [
-        ["name", "Full name", "text", "name"],
-        ["email", "Email (used to sign in)", "email", "email"],
-        ["password", "Temporary password", "password", "new-password"],
-        [
-            "password_confirmation",
-            "Confirm temporary password",
-            "password",
-            "new-password",
-        ],
-    ] as const;
+    const fields = [["email", "Agent's email", "email", "email"]] as const;
     return (
         <Dialog open={open} onOpenChange={(o) => !o && close()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Create agent account</DialogTitle>
+                    <DialogTitle>Invite an agent</DialogTitle>
                     <DialogDescription>
-                        The agent signs in with this email and temporary
-                        password, then must verify their email and choose a new
-                        password.
+                        Enter the agent's email. They get an invitation to
+                        verify it, then set their own name and password and
+                        sign in. You never need to share a password.
                     </DialogDescription>
                 </DialogHeader>
                 <form className="grid gap-4" onSubmit={submit}>
@@ -470,9 +485,7 @@ function CreateAgent({
                                 type={type}
                                 required
                                 autoComplete={auto}
-                                minLength={
-                                    key.startsWith("password") ? 12 : undefined
-                                }
+                                placeholder="agent@company.com"
                                 value={form.data[key]}
                                 onChange={(e) =>
                                     form.setData(key, e.target.value)
@@ -480,10 +493,6 @@ function CreateAgent({
                             />
                         </Field>
                     ))}
-                    <p className="hq-muted text-xs">
-                        At least 12 characters with upper and lower case
-                        letters, a number and a symbol.
-                    </p>
                     <Field
                         name="manager_user_id"
                         label="Reports to (Manager ID)"
@@ -511,7 +520,7 @@ function CreateAgent({
                         <Button type="button" variant="outline" onClick={close}>
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Create Agent</Button>
+                        <Button disabled={form.processing}>Send invitation</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

@@ -21,6 +21,7 @@ void createInertiaApp({
             case name === "welcome":
             case name === "auth/login":
             case name === "auth/temporary-password":
+            case name === "auth/agent-setup":
                 return AppearanceLayout;
             case name.startsWith("auth/"):
                 if (

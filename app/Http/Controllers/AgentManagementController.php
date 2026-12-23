@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Task;
 use App\Models\User;
+use App\Notifications\AgentInvitation;
 use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\Billing\AgentCapacity;
@@ -16,9 +17,7 @@ use App\Services\UserCodeGenerator;
 use App\Services\WorkspaceAuthority;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -48,7 +47,7 @@ final class AgentManagementController extends Controller
             ->leftJoin('users as mg', 'mg.id', '=', 'm.manager_user_id')
             ->leftJoin('workspace_groups as g', 'g.id', '=', 'm.group_id')
             ->where('m.organisation_id', $org)->where('m.branch_id', $scope['branch_id'])->whereIn('u.id', $team)
-            ->select('u.id', 'u.name', 'u.email', 'u.last_login_at', 'm.group_id', 'g.name as group_name', 'm.manager_user_id', 'mg.name as manager_name')
+            ->select('u.id', 'u.name', 'u.email', 'u.email_verified_at', 'u.last_login_at', 'm.group_id', 'g.name as group_name', 'm.manager_user_id', 'mg.name as manager_name')
             ->selectRaw('COALESCE(u.user_code, u.agent_code) AS agent_code')
             ->selectRaw('COALESCE(mg.user_code, mg.agent_code) AS manager_code')
             ->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS account_status")
@@ -75,8 +74,9 @@ final class AgentManagementController extends Controller
     public function store(Request $r)
     {
         $scope = $this->scope($r);
-        $data = $r->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255|unique:users,email', 'password' => ['required', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()], 'group_id' => 'nullable|uuid', 'manager_user_id' => 'nullable|integer']);
-        DB::connection('billing')->transaction(function () use ($r, $scope, $data) {
+        // The Admin only gives the email; the agent chooses their own name and password from the invitation.
+        $data = $r->validate(['email' => 'required|email|max:255|unique:users,email', 'group_id' => 'nullable|uuid', 'manager_user_id' => 'nullable|integer']);
+        $agent = DB::connection('billing')->transaction(function () use ($r, $scope, $data) {
             $db = DB::connection('billing');
             $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
             $current = app(BillingAccess::class)->current($scope['organisation_id']);
@@ -88,9 +88,11 @@ final class AgentManagementController extends Controller
             // The agent takes a shared seat, or an extra seat of the Admin they will report to.
             $usage = app(AgentCapacity::class)->usage($current, (int) ($data['manager_user_id'] ?? $r->user()->id));
             abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot, or ask the Super Admin for extra seats, before creating an agent.');
-            $agent = User::on('billing')->make(['name' => $data['name'], 'email' => mb_strtolower($data['email']), 'password' => $data['password']]);
+            $email = mb_strtolower($data['email']);
+            // Until the agent finishes setup: a placeholder name and a random password nobody knows.
+            $agent = User::on('billing')->make(['name' => Str::before($email, '@'), 'email' => $email, 'password' => Str::random(64)]);
             $code = app(UserCodeGenerator::class)->next('agent', 'billing');
-            $agent->forceFill(['user_code' => $code, 'agent_code' => $code, 'password_change_required' => true, 'account_status' => 'active'])->save();
+            $agent->forceFill(['user_code' => $code, 'agent_code' => $code, 'password_change_required' => false, 'account_status' => 'active'])->save();
             $db->table('branch_memberships')->insert([...$scope, 'user_id' => $agent->id, 'active' => true, 'group_id' => $data['group_id'] ?? null, 'manager_user_id' => $data['manager_user_id'] ?? $r->user()->id, 'created_at' => now(), 'updated_at' => now()]);
             $db->table('organisation_members')->insert(['organisation_id' => $scope['organisation_id'], 'user_id' => $agent->id, 'is_admin' => false, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $role = $db->table('roles')->where('organisation_id', $scope['organisation_id'])->where('name', 'agent')->first();
@@ -101,11 +103,47 @@ final class AgentManagementController extends Controller
             }
             $db->table('model_has_roles')->insert(['organisation_id' => $scope['organisation_id'], 'role_id' => $roleId, 'model_type' => $agent->getMorphClass(), 'model_id' => $agent->id]);
             app(BillingAccess::class)->audit($r->user()->id, 'agent.created', (string) $agent->id, $scope['organisation_id']);
-            $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), ['id' => $agent->id, 'hash' => sha1($agent->email)]);
-            app(BillingService::class)->email('agent.verification:'.$agent->id, $agent->email, 'Verify your SkyBound HQ email', ['message' => 'Verify your email and change your temporary password before accessing your workspace.', 'action_url' => $url, 'action_label' => 'Verify email']);
+
+            return $agent;
         }, 3);
 
-        return back()->with('success', 'Agent created. The agent must change the temporary password and verify their email.');
+        // Sent once the account is saved, so the link in the email always works.
+        if (! $this->sendVerification($agent)) {
+            return back()->with('error', "Agent added, but the invitation email to {$agent->email} could not be sent. Check the mail settings, then use Resend invitation email.");
+        }
+
+        return back()->with('success', "Invitation sent to {$agent->email}. The agent verifies their email, then sets their own name and password.");
+    }
+
+    /** The Admin sends a fresh invitation link to an agent who has not set up their account yet. */
+    public function resendVerification(Request $r, int $agent)
+    {
+        $scope = $this->scope($r);
+        $this->member($r, $agent);
+        $target = User::on('billing')->whereKey($agent)->firstOrFail();
+        abort_unless($target->agent_code && ! $target->isSuperAdmin(), 403);
+        if ($target->hasVerifiedEmail()) {
+            return back()->with('success', "{$target->name} has already set up their account.");
+        }
+        if (! $this->sendVerification($target)) {
+            return back()->with('error', "The invitation email to {$target->email} could not be sent. Check the mail settings and try again.");
+        }
+        app(BillingAccess::class)->audit($r->user()->id, 'agent.verification_resent', (string) $agent, $scope['organisation_id']);
+
+        return back()->with('success', "A new invitation email was sent to {$target->email}.");
+    }
+
+    private function sendVerification(User $agent): bool
+    {
+        try {
+            $agent->notify(new AgentInvitation);
+
+            return true;
+        } catch (\Throwable $error) {
+            report($error);
+
+            return false;
+        }
     }
 
     public function status(Request $r, int $agent)

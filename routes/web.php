@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgentManagementController;
+use App\Http\Controllers\AgentSetupController;
 use App\Http\Controllers\AgentWorkController;
 use App\Http\Controllers\Billing\PublicController;
 use App\Http\Controllers\CustomerController;
@@ -27,6 +28,9 @@ Route::get('/super-admin/login', fn () => Inertia::render('auth/login', [
     'status' => session('status'),
 ]))->middleware('guest')->name('super-admin.login');
 require __DIR__.'/billing.php';
+// Invited agents verify their email and choose their own name and password here.
+Route::get('agent-setup/{id}/{hash}', [AgentSetupController::class, 'show'])->whereNumber('id')->middleware(['signed', 'throttle:30,1'])->name('agent.setup');
+Route::post('agent-setup/{id}/{hash}', [AgentSetupController::class, 'store'])->whereNumber('id')->middleware(['signed', 'throttle:10,1']);
 Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(function () {
     Route::post('workspace/branch', [WorkspaceController::class, 'switchBranch'])->middleware(RequireSubscriberAccount::class)->name('workspace.branch');
     Route::middleware(UseTenantWorkspace::class)->group(function () {
@@ -73,6 +77,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('agents', [AgentManagementController::class, 'store'])->middleware('throttle:10,1');
         Route::post('agents/{agent}/status', [AgentManagementController::class, 'status'])->whereNumber('agent');
         Route::patch('agents/{agent}', [AgentManagementController::class, 'update'])->whereNumber('agent');
+        Route::post('agents/{agent}/verification', [AgentManagementController::class, 'resendVerification'])->whereNumber('agent')->middleware('throttle:5,1');
         Route::post('agents/{agent}/password-reset', [AgentManagementController::class, 'resetPassword'])->whereNumber('agent')->middleware('throttle:5,1');
         Route::post('agents/{agent}/reminder', [AgentManagementController::class, 'remind'])->whereNumber('agent')->middleware('throttle:20,1');
         Route::get('agents/{agent}/customers', [AgentManagementController::class, 'customers'])->whereNumber('agent');

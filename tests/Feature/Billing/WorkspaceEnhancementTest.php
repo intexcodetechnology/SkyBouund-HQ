@@ -6,6 +6,7 @@ use App\Models\Billing\Subscription;
 use App\Models\ProductCategory;
 use App\Models\ProductModel;
 use App\Models\User;
+use App\Notifications\AgentInvitation;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\PayFirstService;
@@ -53,19 +54,34 @@ it('configures three database-priced packages without changing agreed snapshots'
     }
 });
 it('counts the admin slot and blocks agent creation beyond purchased capacity', function () {
-    $data = ['name' => 'TEST Agent', 'email' => 'test-agent@example.test', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    // The Admin only gives an email; the agent is invited and sets their own name and password.
+    $data = ['email' => 'test-agent@example.test'];
     $this->actingAs($this->owner)->post('/agents', $data)->assertRedirect()->assertSessionHasNoErrors();
     $agent = User::where('email', $data['email'])->firstOrFail();
-    expect($agent->password_change_required)->toBeTruthy();
+    expect($agent->password_change_required)->toBeFalsy();
     expect($agent->user_code)->toBe('AG-'.now('Asia/Kuala_Lumpur')->format('y').'-0001');
     expect($agent->agent_code)->toBe($agent->user_code);
-    $this->post('/agents', [...$data, 'email' => 'overflow@example.test'])->assertStatus(422);
+    Notification::assertSentTo($agent, AgentInvitation::class, 1);
+    expect($agent->hasVerifiedEmail())->toBeFalse();
+    $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.email_verified_at', null));
+    $this->post('/agents/'.$agent->id.'/verification')->assertRedirect()->assertSessionHas('success');
+    Notification::assertSentTo($agent, AgentInvitation::class, 2);
+    $this->post('/agents', ['email' => 'overflow@example.test'])->assertStatus(422);
     expect(User::where('email', 'overflow@example.test')->exists())->toBeFalse();
-    $this->actingAs($agent)->get('/dashboard')->assertRedirect('/settings/temporary-password');
-    $this->post('/settings/temporary-password', ['current_password' => $data['password'], 'password' => 'New-Strong!Password123', 'password_confirmation' => 'New-Strong!Password123'])->assertRedirect('/dashboard');
-    expect($agent->fresh()->password_change_required)->toBeFalsy();
-    $agent->forceFill(['email_verified_at' => now()])->save();
-    $this->actingAs($agent->fresh())->get('/billing')->assertForbidden();
+
+    // The invitation link verifies the email and lets the agent choose a name and password, then sends them to sign in.
+    auth()->logout();
+    $link = AgentInvitation::url($agent);
+    $this->get($link)->assertOk()->assertInertia(fn ($p) => $p->component('auth/agent-setup')->where('email', $data['email']));
+    $this->get(str_replace('signature=', 'signature=x', $link))->assertForbidden();
+    $this->post($link, ['name' => 'TEST Agent', 'password' => 'weak', 'password_confirmation' => 'weak'])->assertSessionHasErrors('password');
+    $this->post($link, ['name' => 'TEST Agent', 'password' => 'New-Strong!Password123', 'password_confirmation' => 'New-Strong!Password123'])->assertRedirect('/login');
+    $agent->refresh();
+    expect($agent->hasVerifiedEmail())->toBeTrue()->and($agent->name)->toBe('TEST Agent');
+    $this->get($link)->assertRedirect('/login');
+    $this->post('/login', ['email' => $data['email'], 'password' => 'New-Strong!Password123']);
+    $this->assertAuthenticatedAs($agent);
+    $this->get('/billing')->assertForbidden();
 });
 it('lets only the admin holding extra seats create agents beyond the plan', function () {
     $second = User::factory()->create();
@@ -75,7 +91,7 @@ it('lets only the admin holding extra seats create agents beyond the plan', func
     setPermissionsTeamId($this->org);
     $second->assignRole('organization_admin');
     setPermissionsTeamId(null);
-    $data = ['name' => 'TEST Agent', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    $data = []; // Only an email is needed; the agent sets their own name and password.
     $this->actingAs($this->owner)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 0)->where('usage.own_extra', 0));
     $this->post('/agents', [...$data, 'email' => 'first@example.test'])->assertStatus(422);
     $this->actingAs($second)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 1)->where('usage.own_extra', 1));
@@ -83,7 +99,7 @@ it('lets only the admin holding extra seats create agents beyond the plan', func
     $this->post('/agents', [...$data, 'email' => 'third@example.test'])->assertStatus(422);
     $agent = User::where('email', 'second@example.test')->firstOrFail();
     $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $this->owner->id])->assertSessionHasErrors('manager_user_id');
-    expect($agent->fresh()->name)->toBe('TEST Agent');
+    expect($agent->fresh()->name)->toBe('second');
     $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $second->id])->assertSessionHasNoErrors();
     $this->get('/agents')->assertOk();
 });

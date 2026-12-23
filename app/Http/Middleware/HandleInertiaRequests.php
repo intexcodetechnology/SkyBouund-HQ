@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -40,14 +41,16 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'theme' => fn () => $request->attributes->get('theme'),
             'workspace' => fn () => $request->attributes->get('workspace'),
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'notice' => fn () => $request->session()->get('notice'),
-                'error' => fn () => $request->session()->get('error'),
+            // Always sent, also on partial reloads such as live polling. Otherwise the browser keeps
+            // the last message and shows its popup again after every background refresh.
+            'flash' => Inertia::always(fn () => [
+                'success' => $request->session()->get('success'),
+                'notice' => $request->session()->get('notice'),
+                'error' => $request->session()->get('error'),
                 // Optional popup heading and follow-up link, e.g. ['label' => 'View in Catalog', 'url' => '/products'].
-                'title' => fn () => $request->session()->get('flash_title'),
-                'action' => fn () => $request->session()->get('flash_action'),
-            ],
+                'title' => $request->session()->get('flash_title'),
+                'action' => $request->session()->get('flash_action'),
+            ]),
             'auth' => [
                 'user' => $request->user(),
                 'platformAdmin' => (bool) $request->user()?->isSuperAdmin(),
