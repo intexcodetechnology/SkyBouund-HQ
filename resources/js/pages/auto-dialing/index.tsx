@@ -67,6 +67,34 @@ function money(product: Product) {
     return `${currency} ${product.monthly_price} / month`;
 }
 
+/**
+ * Tells the server how a dialled call ended, so the agent's Admin sees who was
+ * already tried. Sent in the background; a failure never interrupts calling.
+ */
+function logAttempt(customerId: string, result: "answered" | "no_answer" | "skipped") {
+    const token = document.cookie
+        .split("; ")
+        .find((c) => c.startsWith("XSRF-TOKEN="))
+        ?.slice("XSRF-TOKEN=".length);
+    void fetch("/auto-dialing/attempts", {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+            ...(token ? { "X-XSRF-TOKEN": decodeURIComponent(token) } : {}),
+        },
+        body: JSON.stringify({ customer_id: customerId, result }),
+    }).catch(() => undefined);
+}
+
+/** Seconds left on the live call, as "0:23". */
+function clock(total: number) {
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 // Fixed, decorative bar heights for the idle call-history waveform.
 const WAVE = [
     0.9, 1.4, 2.2, 1.6, 2.8, 3.4, 2.4, 1.8, 2.9, 3.8, 3.1, 2.2, 1.5, 2.4, 3.2, 2.6, 1.7, 2.8, 3.6,
@@ -163,7 +191,10 @@ export default function AutoDialing({
     }
     function leaveCurrent(outcome: CallState) {
         const customer = customers[current];
-        if (customer) setCalls((c) => ({ ...c, [customer.id]: outcome }));
+        if (!customer) return;
+        setCalls((c) => ({ ...c, [customer.id]: outcome }));
+        if (outcome === "missed") logAttempt(customer.id, "no_answer");
+        if (outcome === "skipped") logAttempt(customer.id, "skipped");
     }
     function start() {
         if (dialer === "paused" && current !== -1) {
@@ -209,7 +240,11 @@ export default function AutoDialing({
         const at = customers.findIndex((c) => c.id === selected?.id);
         const from = Math.max(current, at);
         const customer = customers[from];
-        if (customer) setCalls((c) => ({ ...c, [customer.id]: "done" }));
+        if (customer) {
+            setCalls((c) => ({ ...c, [customer.id]: "done" }));
+            // Only a customer the dialer actually rang counts as a call answered.
+            if (from === current && !customer.do_not_call) logAttempt(customer.id, "answered");
+        }
         const next = nextDialable(from + 1);
         if (next !== -1) setDialer("running");
         dial(next);
@@ -336,6 +371,16 @@ export default function AutoDialing({
                                         >
                                             <span className="hq-dial-num">{index + 1}</span>
                                             <span className="hq-dial-who">
+                                                {customer.id === liveId && (
+                                                    <span
+                                                        className="hq-dial-clock"
+                                                        data-state={dialer}
+                                                        role="timer"
+                                                        aria-label={`${seconds} seconds left on this call`}
+                                                    >
+                                                        {clock(seconds)}
+                                                    </span>
+                                                )}
                                                 <strong>{customer.display_name}</strong>
                                                 <small className="hq-mono">{customer.phone}</small>
                                             </span>
@@ -395,7 +440,6 @@ export default function AutoDialing({
                                         </option>
                                     ))}
                                 </select>
-                                <b className="hq-mono">{seconds}s</b>
                             </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">

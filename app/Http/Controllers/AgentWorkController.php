@@ -27,8 +27,11 @@ final class AgentWorkController extends Controller
     /** A customer waiting longer than this on the calling list needs attention. */
     private const STALE_DAYS = 3;
 
-    /** Audit actions that are reads, not work. */
-    private const NOT_WORK = ['dashboard.viewed', 'customer.viewed', 'customer.list_viewed', 'directory.viewed'];
+    /** Audit actions that are reads, not work. Call attempts have their own column on the calling list. */
+    private const NOT_WORK = ['dashboard.viewed', 'customer.viewed', 'customer.list_viewed', 'directory.viewed', 'customer.call_attempt'];
+
+    /** What happened when the agent's auto-dialer reached a customer. */
+    public const CALL_RESULTS = ['answered', 'no_answer', 'skipped'];
 
     private function member(Request $r, int $agent): array
     {
@@ -59,19 +62,41 @@ final class AgentWorkController extends Controller
             'outcome' => $c->leads->first()?->action_status, 'do_not_call' => $c->do_not_call,
             'updated_at' => $c->updated_at?->toIso8601String(), 'can_remind' => $c->leads->isNotEmpty(),
         ]);
+        // The agent's auto-dialer attempts per customer: how many, and how the last one ended.
+        $attempts = DB::table('audit_events')->where($scope)->where('actor_user_id', $agent)->where('action', 'customer.call_attempt')
+            ->whereIn('entity_id', $customers->pluck('id'))->orderBy('created_at')->get(['entity_id', 'metadata', 'created_at'])
+            ->groupBy('entity_id')->map(function ($rows) {
+                $results = $rows->map(fn ($e) => json_decode($e->metadata ?? '{}', true)['result'] ?? null);
+
+                return ['count' => $rows->count(), 'no_answer' => $results->filter(fn ($r) => $r !== 'answered')->count(),
+                    'last_result' => $results->last(), 'last_at' => Carbon::parse($rows->last()->created_at)->toIso8601String()];
+            });
         $calling = $customers->filter(fn ($c) => ! $c->do_not_call && in_array($c->leads->first()?->action_status, self::CALLABLE, true))
-            ->map(function ($c) use ($today) {
+            ->map(function ($c) use ($today, $attempts) {
                 $touched = $c->leads->first()->updated_at ?? $c->updated_at;
 
                 return ['id' => $c->id, 'display_name' => $c->display_name, 'phone' => $c->phone, 'outcome' => $c->leads->first()->action_status,
-                    'last_touched' => $touched?->toIso8601String(), 'waiting_days' => $touched ? (int) $touched->copy()->startOfDay()->diffInDays($today) : null];
+                    'last_touched' => $touched?->toIso8601String(), 'waiting_days' => $touched ? (int) $touched->copy()->startOfDay()->diffInDays($today) : null,
+                    'attempts' => $attempts->get($c->id)];
             })->sortByDesc('waiting_days')->values();
 
         $followUps = Task::where('assigned_user_id', $agent)->with('lead.customer')->orderByRaw("CASE WHEN status IN ('open','in_progress') THEN 0 ELSE 1 END")->orderBy('due_on')->limit(200)->get()
             ->map(fn ($t) => ['id' => $t->id, 'title' => $t->title, 'due_on' => $t->due_on?->format('Y-m-d'), 'status' => $t->status,
                 'customer' => $t->lead?->customer?->display_name, 'overdue' => in_array($t->status, ['open', 'in_progress'], true) && $t->due_on && $t->due_on->lt($today)]);
 
-        $events = DB::table('audit_events')->where($scope)->where('actor_user_id', $agent)->whereNotIn('action', self::NOT_WORK)->orderByDesc('created_at')->limit(300)->get();
+        $events = DB::table('audit_events as e')->where($scope)->where('e.actor_user_id', $agent)->whereNotIn('e.action', self::NOT_WORK)
+            // A spreadsheet upload is one piece of work: its "Imported customers" row stands for
+            // every customer it added, so the per-row records are left out, as in WorkReport.
+            ->whereRaw("COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.source')), '') <> 'import'")
+            // Uploads before 18 December 2026 have no source; they were written moments before their import's completion record.
+            ->whereNot(fn ($legacy) => $legacy
+                ->whereIn('e.action', ['customer.created', 'customer.updated'])
+                ->whereRaw("JSON_EXTRACT(e.metadata, '$.source') IS NULL")
+                ->whereExists(fn ($import) => $import->from('audit_events as i')->where($scope)
+                    ->where('i.action', 'customer_import.completed')->whereColumn('i.actor_user_id', 'e.actor_user_id')
+                    ->whereColumn('i.created_at', '>=', 'e.created_at')
+                    ->whereRaw('i.created_at <= e.created_at + INTERVAL 60 SECOND')))
+            ->orderByDesc('e.created_at')->orderByDesc('e.id')->select('e.*')->limit(300)->get();
         $products = $this->products($events);
         $template = WhatsAppTemplate::query()->first();
         $templateEdit = $events->firstWhere('action', 'whatsapp_template.edited');
@@ -145,7 +170,32 @@ final class AgentWorkController extends Controller
         $reminder = AgentReminder::create([...$data, 'agent_user_id' => $agent, 'created_by' => $r->user()->id, 'status' => 'open']);
         app(AuditLog::class)->record($r->user()->id, 'agent_reminder.sent', 'agent_reminder', $reminder->id, ['topic' => $data['topic'], 'agent' => $agent]);
 
-        return back()->with('success', 'Reminder sent. The agent will see it on their dashboard.');
+        return back()->with('success', 'Reminder sent. The agent is notified straight away.');
+    }
+
+    /** The signed-in agent's open reminders, polled by their browser so new ones pop up live. */
+    public function live(Request $r)
+    {
+        return response()->json([
+            'reminders' => AgentReminder::where('agent_user_id', $r->user()->id)->where('status', 'open')->with('sender:id,name')->latest()->limit(20)->get()
+                ->map(fn ($n) => ['id' => $n->id, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic, 'message' => $n->message,
+                    'due_on' => $n->due_on?->format('Y-m-d'), 'sender' => $n->sender?->name, 'created_at' => $n->created_at?->toIso8601String()])->values(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /** The agent's auto-dialer finished with a customer: record the attempt so their Admin can see it. */
+    public function attempt(Request $r)
+    {
+        abort_unless($r->user()->can('customers.view'), 403);
+        $data = $r->validate([
+            'customer_id' => ['required', 'uuid'],
+            'result' => ['required', Rule::in(self::CALL_RESULTS)],
+        ]);
+        $customer = Customer::findOrFail($data['customer_id']);
+        abort_if($customer->do_not_call, 422, 'This customer is marked Do Not Call.');
+        app(AuditLog::class)->record($r->user()->id, 'customer.call_attempt', 'customer', $customer->id, ['result' => $data['result']]);
+
+        return response()->noContent();
     }
 
     /** The agent marks a reminder from their Admin as done. */

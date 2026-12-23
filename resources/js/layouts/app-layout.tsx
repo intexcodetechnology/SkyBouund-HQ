@@ -3,6 +3,7 @@ import { Link, usePage } from "@inertiajs/react";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import AppSidebar from "@/components/app-sidebar";
+import LiveReminders from "@/components/live-reminders";
 import { navigationForRole, navigationMatches } from "@/lib/app-navigation";
 import { useSidebarCollapse } from "@/hooks/use-sidebar-collapse";
 import { AppNavigationContext } from "@/hooks/use-app-navigation";
@@ -113,6 +114,9 @@ export default function AppLayout({
                             </Button>
                             <h1 title={currentPageTitle}>{currentPageTitle}</h1>
                         </div>
+                        {!isPlatform && workspace && page.props.auth.portalRole === "agent" && (
+                            <LiveReminders userId={user.id} />
+                        )}
                         {!accountSettings && (
                             <Link
                                 href="/settings/profile"

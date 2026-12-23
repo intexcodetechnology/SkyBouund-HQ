@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePoll } from "@inertiajs/react";
 import {
     BellPlus,
     FolderPlus,
@@ -88,6 +88,8 @@ export default function Agents({
     groups: Group[];
     extraAgentMonthlyAmount: number | null;
 }) {
+    // Keep each agent's live counts (calling list, overdue work) current without a reload.
+    usePoll(15_000, { only: ["agents", "usage"] });
     const [creating, setCreating] = useState(false);
     const [buying, setBuying] = useState(false);
     const [open, setOpen] = useState<OpenPanel>(null);

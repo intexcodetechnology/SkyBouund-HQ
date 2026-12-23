@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import CheckoutLink from '@/components/checkout-link';
 import PublicNavbar from '@/components/public-navbar';
+import ConsoleDemo from '@/components/public/console-demo';
 import { CallMock, CtaBand, Faq, Section, SectionHead } from '@/components/public/marketing';
 import '../../../css/marketing.css';
 
@@ -117,6 +118,18 @@ export default function Landing() {
                             </ul>
                         </div>
                     </div>
+
+                    <section className="mk-section" id="demo" aria-labelledby="demo-title">
+                        <div className="mk-wrap">
+                            <SectionHead id="demo-title" title="See the system in action">
+                                This is the calling screen your agents work in. Try it: tick customers, press Start Auto Call, pick a
+                                product and watch the WhatsApp message fill in. Everything here is sample data.
+                            </SectionHead>
+                        </div>
+                        <div className="mk-wrap mk-demo-wrap">
+                            <ConsoleDemo />
+                        </div>
+                    </section>
 
                     <Section alt labelledBy="steps-title">
                         <SectionHead id="steps-title" title="How it works">

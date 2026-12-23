@@ -1,5 +1,6 @@
-import { Head, Link, router, usePage } from "@inertiajs/react";
+import { Head, Link, router, usePage, usePoll } from "@inertiajs/react";
 import { Bell, BellRing, Check, ContactRound } from "lucide-react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, Empty } from "@/components/workspace";
 import { KpiCardGrid } from "@/components/kpi-card";
@@ -11,6 +12,7 @@ export default function Dashboard({
     outcomeLabels,
     callQueue,
     managerReminders = [],
+    sentReminders = null,
 }: {
     metrics: {
         customers: number;
@@ -33,6 +35,7 @@ export default function Dashboard({
         due_on: string | null;
         sender: string | null;
     }[];
+    sentReminders?: SentReminder[] | null;
 }) {
     const pipeline = Object.entries(outcomeLabels).map(([key, label]) => ({
         key,
@@ -42,6 +45,18 @@ export default function Dashboard({
     const pipelineTotal = pipeline.reduce((sum, item) => sum + item.total, 0);
     const role = usePage<{ auth: { portalRole?: string } }>().props.auth
         .portalRole;
+    // Admins watch their agents' work arrive live: figures, lead statuses and reminder follow-up.
+    const { start, stop } = usePoll(
+        15_000,
+        { only: ["metrics", "outcomes", "reminders", "sentReminders"] },
+        { autoStart: false },
+    );
+    useEffect(() => {
+        if (sentReminders) start();
+        else stop();
+        return stop;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [Boolean(sentReminders)]);
     const stats: [string, number | string, string][] = [
         [
             "Total Customers",
@@ -91,16 +106,23 @@ export default function Dashboard({
                     description,
                 }))}
             />
-            <Panel title="Lead Status Summary">
-                <div className="hq-summary">
-                    {Object.entries(outcomeLabels).map(([key, label]) => (
-                        <div key={key}>
-                            <span>{label}</span>
-                            <b>{outcomes[key] ?? 0}</b>
-                        </div>
-                    ))}
-                </div>
-            </Panel>
+            <div className="hq-dashboard-pipeline hq-dashboard-status">
+                <Panel title="Lead Status Summary">
+                    <div className="hq-summary">
+                        {Object.entries(outcomeLabels).map(([key, label]) => (
+                            <div key={key}>
+                                <span>{label}</span>
+                                <b>{outcomes[key] ?? 0}</b>
+                            </div>
+                        ))}
+                    </div>
+                </Panel>
+                {sentReminders ? (
+                    <SentReminders reminders={sentReminders} />
+                ) : (
+                    <AgentReminders reminders={managerReminders} />
+                )}
+            </div>
             <div className="hq-dashboard-pipeline">
                 <Panel title="Lead pipeline">
                     <div
@@ -152,65 +174,6 @@ export default function Dashboard({
                     </p>
                 </Panel>
             </div>
-            {managerReminders.length > 0 && (
-                <Panel
-                    title="Reminders from your manager"
-                    action={<BellRing size={17} className="hq-brand-text" />}
-                >
-                    <ul className="grid gap-2">
-                        {managerReminders.map((n) => {
-                            const late =
-                                !!n.due_on &&
-                                n.due_on <
-                                    new Date().toISOString().slice(0, 10);
-                            return (
-                                <li key={n.id} className="hq-customer-card">
-                                    <div>
-                                        <span className="hq-badge">
-                                            {n.topic}
-                                        </span>
-                                        <p className="mt-2 text-sm text-foreground">
-                                            {n.message}
-                                        </p>
-                                        <p className="mt-1">
-                                            {n.sender && <>From {n.sender}</>}
-                                            {n.due_on && (
-                                                <span
-                                                    className={
-                                                        late
-                                                            ? "text-[var(--error-text)]"
-                                                            : ""
-                                                    }
-                                                >
-                                                    {" "}
-                                                    ·{" "}
-                                                    {late
-                                                        ? "Overdue since"
-                                                        : "Due"}{" "}
-                                                    {n.due_on}
-                                                </span>
-                                            )}
-                                        </p>
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() =>
-                                            router.post(
-                                                `/dashboard/reminders/${n.id}/done`,
-                                                {},
-                                                { preserveScroll: true },
-                                            )
-                                        }
-                                    >
-                                        <Check size={14} /> Mark done
-                                    </Button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </Panel>
-            )}
             <Panel
                 title="Customer Activity Reminders"
                 action={<Bell size={17} className="hq-brand-text" />}
@@ -272,5 +235,168 @@ export default function Dashboard({
                 )}
             </Panel>
         </>
+    );
+}
+
+type SentReminder = {
+    id: string;
+    agent_id: number;
+    agent: string | null;
+    topic: string;
+    message: string;
+    due_on: string | null;
+    status: string;
+    sender: string | null;
+    completed_at: string | null;
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Admin: reminders sent to their agents, so they can follow up on the ones still open. */
+function SentReminders({ reminders }: { reminders: SentReminder[] }) {
+    const open = reminders.filter((n) => n.status === "open");
+    const overdue = open.filter((n) => n.due_on && n.due_on < today()).length;
+    return (
+        <Panel
+            title="Reminder Follow-up"
+            action={
+                <span className="hq-reminder-tally">
+                    <b>{open.length}</b> open
+                    {overdue > 0 && (
+                        <span className="text-[var(--error-text)]">
+                            {" "}
+                            · <b>{overdue}</b> overdue
+                        </span>
+                    )}
+                </span>
+            }
+        >
+            {reminders.length === 0 ? (
+                <Empty>
+                    No reminders sent yet. Send one from an agent's page in
+                    Agent Management.
+                </Empty>
+            ) : (
+                <ul className="hq-reminder-list">
+                    {reminders.map((n) => {
+                        const late =
+                            n.status === "open" && !!n.due_on && n.due_on < today();
+                        return (
+                            <li key={n.id} data-done={n.status !== "open"}>
+                                <div className="min-w-0">
+                                    <p className="hq-reminder-who">
+                                        <strong>{n.agent ?? "Removed agent"}</strong>
+                                        <span className="hq-badge">{n.topic}</span>
+                                    </p>
+                                    <p className="hq-reminder-msg" title={n.message}>
+                                        {n.message}
+                                    </p>
+                                    <p className="hq-reminder-meta">
+                                        {n.sender && <>From {n.sender}</>}
+                                        {n.status === "open" ? (
+                                            n.due_on && (
+                                                <span
+                                                    className={
+                                                        late ? "text-[var(--error-text)]" : ""
+                                                    }
+                                                >
+                                                    {" "}
+                                                    · {late ? "Overdue since" : "Due"} {n.due_on}
+                                                </span>
+                                            )
+                                        ) : (
+                                            n.completed_at && (
+                                                <>
+                                                    {" "}
+                                                    · Done{" "}
+                                                    {new Date(n.completed_at).toLocaleDateString()}
+                                                </>
+                                            )
+                                        )}
+                                    </p>
+                                </div>
+                                <span
+                                    className="hq-reminder-state"
+                                    data-state={
+                                        n.status !== "open" ? "done" : late ? "late" : "open"
+                                    }
+                                >
+                                    {n.status !== "open" ? "Done" : late ? "Overdue" : "Open"}
+                                </span>
+                                <Button asChild size="sm" variant="outline">
+                                    <Link href={`/agents/${n.agent_id}`}>Follow up</Link>
+                                </Button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </Panel>
+    );
+}
+
+/** Agent: reminders from their Admin, to mark done once handled. */
+function AgentReminders({
+    reminders,
+}: {
+    reminders: {
+        id: string;
+        topic: string;
+        message: string;
+        due_on: string | null;
+        sender: string | null;
+    }[];
+}) {
+    return (
+        <Panel
+            title="Reminders from your Admin"
+            action={<BellRing size={17} className="hq-brand-text" />}
+        >
+            {reminders.length === 0 ? (
+                <Empty>No reminders right now. You're all caught up.</Empty>
+            ) : (
+                <ul className="hq-reminder-list">
+                    {reminders.map((n) => {
+                        const late = !!n.due_on && n.due_on < today();
+                        return (
+                            <li key={n.id}>
+                                <div className="min-w-0">
+                                    <p className="hq-reminder-who">
+                                        <span className="hq-badge">{n.topic}</span>
+                                    </p>
+                                    <p className="hq-reminder-msg">{n.message}</p>
+                                    <p className="hq-reminder-meta">
+                                        {n.sender && <>From {n.sender}</>}
+                                        {n.due_on && (
+                                            <span
+                                                className={
+                                                    late ? "text-[var(--error-text)]" : ""
+                                                }
+                                            >
+                                                {" "}
+                                                · {late ? "Overdue since" : "Due"} {n.due_on}
+                                            </span>
+                                        )}
+                                    </p>
+                                </div>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        router.post(
+                                            `/dashboard/reminders/${n.id}/done`,
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <Check size={14} /> Mark done
+                                </Button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </Panel>
     );
 }

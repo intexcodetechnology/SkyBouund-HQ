@@ -253,4 +253,14 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
     expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
     $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));
+    $this->getJson('/dashboard/reminders/live')->assertOk()->assertJsonCount(0, 'reminders');
+
+    // Auto-dialer attempts reach the Admin's calling list, and stay out of Recent work.
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->where('calling.0.attempts', null));
+    $this->actingAs($agent)->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'no_answer'])->assertNoContent();
+    $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'skipped'])->assertNoContent();
+    $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'nonsense'])->assertUnprocessable();
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p
+        ->where('calling.0.attempts.count', 2)->where('calling.0.attempts.no_answer', 2)->where('calling.0.attempts.last_result', 'skipped')
+        ->where('activity', fn ($items) => ! collect($items)->pluck('action')->contains('customer.call_attempt')));
 });

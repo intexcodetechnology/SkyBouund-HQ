@@ -32,6 +32,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
     Route::middleware(UseTenantWorkspace::class)->group(function () {
         Route::get('dashboard', [WorkspaceController::class, 'dashboard'])->name('dashboard');
         Route::get('auto-dialing', [WorkspaceController::class, 'dialer'])->name('autodial');
+        Route::post('auto-dialing/attempts', [AgentWorkController::class, 'attempt'])->middleware('throttle:120,1');
         Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
         Route::get('customers/import-template', [CustomerImportController::class, 'template'])->name('customers.import-template');
@@ -59,6 +60,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('products/{product}/image', [ProductImageController::class, 'store'])->whereUuid('product')->middleware('throttle:10,1');
         Route::patch('products/{product}', [ProductController::class, 'update'])->whereUuid('product')->name('products.update');
         Route::delete('products/{product}', [ProductController::class, 'destroy'])->whereUuid('product')->name('products.destroy');
+        Route::get('dashboard/reminders/live', [AgentWorkController::class, 'live'])->middleware('throttle:120,1');
         Route::post('dashboard/reminders/{reminder}/done', [AgentWorkController::class, 'complete'])->whereUuid('reminder');
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('reports/work.csv', [ReportController::class, 'workCsv'])->middleware('throttle:30,1')->name('reports.work-csv');

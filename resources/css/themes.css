@@ -240,7 +240,7 @@ select:disabled {
 }
 /* Approved logo colors are preserved in both themes. On light backgrounds the white
    wordmark text uses its dark-text variant; the always-black sidebar keeps the original. */
-:root:not(.dark)[data-appearance] .skybound-wordmark:not(.hq-sidebar *) {
+:root:not(.dark)[data-appearance] .skybound-wordmark:not(.hq-sidebar *):not(.public-navbar *) {
     content: url('/brand/skybound-logo-transparent-light.png?v=sb-6');
 }
 

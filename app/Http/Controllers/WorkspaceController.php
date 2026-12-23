@@ -8,10 +8,12 @@ use App\Models\Lead;
 use App\Models\ProductModel;
 use App\Models\Task;
 use App\Models\WhatsAppTemplate;
+use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use App\Services\WorkspacePreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +30,10 @@ class WorkspaceController extends Controller
         $scope = app(TenantContext::class)->current();
         $subscription = app(BillingAccess::class)->current($scope['organisation_id']);
 
-        app(AuditLog::class)->record($request->user()->id, 'dashboard.viewed', 'dashboard');
+        // A live refresh of the open dashboard is not another visit.
+        if (! $request->header('X-Inertia-Partial-Data')) {
+            app(AuditLog::class)->record($request->user()->id, 'dashboard.viewed', 'dashboard');
+        }
 
         return Inertia::render('dashboard', [
             'metrics' => [
@@ -47,6 +52,14 @@ class WorkspaceController extends Controller
             // Notes from the agent's Admin about missed work; Admins have none of their own.
             'managerReminders' => AgentReminder::where('agent_user_id', $request->user()->id)->where('status', 'open')->with('sender:id,name')->orderByRaw('due_on IS NULL')->orderBy('due_on')->limit(10)->get()
                 ->map(fn ($n) => ['id' => $n->id, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic, 'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'sender' => $n->sender?->name]),
+            // Admins follow up the reminders sent to their agents: open ones first, then the latest done.
+            'sentReminders' => app(WorkspaceAuthority::class)->admin($request->user())
+                ? AgentReminder::whereIn('agent_user_id', app(AgentTeam::class)->members($request->user()))->with(['agent:id,name', 'sender:id,name'])
+                    ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")->orderByRaw('due_on IS NULL')->orderBy('due_on')->latest()->limit(8)->get()
+                    ->map(fn ($n) => ['id' => $n->id, 'agent_id' => $n->agent_user_id, 'agent' => $n->agent?->name, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic,
+                        'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'status' => $n->status, 'sender' => $n->sender?->name,
+                        'completed_at' => $n->completed_at?->toIso8601String()])
+                : null,
             // Customers that can be called now: not Do Not Call, latest outcome still open.
             // No call attempts are recorded until telephony is connected, so "tried" is not reported.
             'callQueue' => [

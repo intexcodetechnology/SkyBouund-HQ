@@ -1,4 +1,4 @@
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, usePoll } from "@inertiajs/react";
 import {
     AlertTriangle,
     ArrowLeft,
@@ -47,6 +47,13 @@ type CallingRow = {
     outcome: string;
     last_touched: string | null;
     waiting_days: number | null;
+    /** The agent's auto-dialer attempts; null when not called yet. */
+    attempts: {
+        count: number;
+        no_answer: number;
+        last_result: "answered" | "no_answer" | "skipped" | null;
+        last_at: string;
+    } | null;
 };
 type FollowUp = {
     id: string;
@@ -190,6 +197,10 @@ export default function AgentWork({
     reminders: Reminder[];
     outcomeLabels: Record<string, string>;
 }) {
+    // Live view: what the agent does (calls, outcomes, reminders done) appears here without a reload.
+    usePoll(10_000, {
+        only: ["agent", "stats", "attention", "customers", "calling", "followUps", "template", "products", "activity", "reminders"],
+    });
     const [tab, setTab] = useState<Tab>("overview");
     const [remind, setRemind] = useState<RemindTarget | null>(null);
     const [search, setSearch] = useState("");
@@ -460,17 +471,49 @@ export default function AgentWork({
                             </Button>
                         }
                     >
-                        <p className="hq-muted mb-4 text-sm">
+                        <p className="hq-muted mb-3 text-sm">
                             Customers still to call: New, No Answer, Call Back
                             or Follow Up, excluding Do Not Call. Longest waiting
-                            first.
+                            first. Call attempts come from the agent's Auto
+                            Dialling screen.
                         </p>
+                        {calling.length > 0 && (
+                            <ul className="hq-attempt-summary">
+                                <li data-tone="idle">
+                                    <b>{calling.filter((c) => !c.attempts).length}</b>{" "}
+                                    not called yet
+                                </li>
+                                <li data-tone="miss">
+                                    <b>
+                                        {
+                                            calling.filter(
+                                                (c) =>
+                                                    c.attempts &&
+                                                    c.attempts.last_result !== "answered",
+                                            ).length
+                                        }
+                                    </b>{" "}
+                                    called, no answer
+                                </li>
+                                <li data-tone="ok">
+                                    <b>
+                                        {
+                                            calling.filter(
+                                                (c) => c.attempts?.last_result === "answered",
+                                            ).length
+                                        }
+                                    </b>{" "}
+                                    answered
+                                </li>
+                            </ul>
+                        )}
                         {calling.length ? (
                             <Table
                                 head={[
                                     "Customer",
                                     "Phone",
                                     "Outcome",
+                                    "Call attempts",
                                     "Last touched",
                                     "Waiting",
                                     "",
@@ -483,6 +526,9 @@ export default function AgentWork({
                                         </td>
                                         <td>{c.phone ?? "—"}</td>
                                         <td>{outcome(c.outcome)}</td>
+                                        <td>
+                                            <CallAttempts attempts={c.attempts} />
+                                        </td>
                                         <td>{when(c.last_touched)}</td>
                                         <td>
                                             <span
@@ -724,5 +770,35 @@ export default function AgentWork({
                 />
             )}
         </>
+    );
+}
+
+/** How the agent's auto-dialer attempts on one customer went. */
+function CallAttempts({ attempts }: { attempts: CallingRow["attempts"] }) {
+    if (!attempts)
+        return (
+            <span className="hq-attempt" data-tone="idle">
+                Not called yet
+            </span>
+        );
+    const answered = attempts.last_result === "answered";
+    const label = answered
+        ? "Answered"
+        : `No answer${attempts.no_answer > 1 ? ` ×${attempts.no_answer}` : ""}`;
+    return (
+        <span className="grid gap-0.5">
+            <span className="hq-attempt" data-tone={answered ? "ok" : "miss"}>
+                {label}
+            </span>
+            <small className="hq-muted text-xs">
+                {attempts.count} {attempts.count === 1 ? "call" : "calls"} · last{" "}
+                {new Date(attempts.last_at).toLocaleString([], {
+                    day: "numeric",
+                    month: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                })}
+            </small>
+        </span>
     );
 }

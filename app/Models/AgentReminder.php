@@ -43,4 +43,10 @@ class AgentReminder extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    /** @return BelongsTo<User, $this> */
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'agent_user_id');
+    }
 }
