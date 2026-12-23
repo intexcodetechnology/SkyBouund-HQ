@@ -47,7 +47,7 @@ final class AgentManagementController extends Controller
             ->leftJoin('users as mg', 'mg.id', '=', 'm.manager_user_id')
             ->leftJoin('workspace_groups as g', 'g.id', '=', 'm.group_id')
             ->where('m.organisation_id', $org)->where('m.branch_id', $scope['branch_id'])->whereIn('u.id', $team)
-            ->select('u.id', 'u.name', 'u.email', 'u.email_verified_at', 'u.last_login_at', 'm.group_id', 'g.name as group_name', 'm.manager_user_id', 'mg.name as manager_name')
+            ->select('u.id', 'u.name', 'u.email', 'u.phone', 'u.avatar_preset', 'u.email_verified_at', 'u.last_login_at', 'm.group_id', 'g.name as group_name', 'm.manager_user_id', 'mg.name as manager_name')
             ->selectRaw('COALESCE(u.user_code, u.agent_code) AS agent_code')
             ->selectRaw('COALESCE(mg.user_code, mg.agent_code) AS manager_code')
             ->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS account_status")
@@ -55,7 +55,9 @@ final class AgentManagementController extends Controller
         $customers = Customer::whereIn('assigned_user_id', $team)->groupBy('assigned_user_id')->selectRaw('assigned_user_id, COUNT(*) AS total')->pluck('total', 'assigned_user_id');
         $followUps = Task::whereIn('assigned_user_id', $team)->whereIn('status', ['open', 'in_progress'])->groupBy('assigned_user_id')->selectRaw('assigned_user_id, COUNT(*) AS total')->pluck('total', 'assigned_user_id');
         $overdue = Task::whereIn('assigned_user_id', $team)->whereIn('status', ['open', 'in_progress'])->where('due_on', '<', now()->toDateString())->groupBy('assigned_user_id')->selectRaw('assigned_user_id, COUNT(*) AS total')->pluck('total', 'assigned_user_id');
-        $agents = $agents->map(fn ($a) => [...(array) $a, 'customers' => (int) ($customers[$a->id] ?? 0), 'follow_ups' => (int) ($followUps[$a->id] ?? 0), 'overdue' => (int) ($overdue[$a->id] ?? 0)]);
+        // Customers whose lead is marked Interested, per agent.
+        $interested = Customer::whereIn('assigned_user_id', $team)->whereHas('leads', fn ($q) => $q->where('action_status', 'interested'))->groupBy('assigned_user_id')->selectRaw('assigned_user_id, COUNT(*) AS total')->pluck('total', 'assigned_user_id');
+        $agents = $agents->map(fn ($a) => [...(array) $a, 'avatar' => isset(User::AVATAR_PRESETS[$a->avatar_preset ?? '']) ? "/avatars/{$a->avatar_preset}.svg" : null, 'customers' => (int) ($customers[$a->id] ?? 0), 'interested' => (int) ($interested[$a->id] ?? 0), 'follow_ups' => (int) ($followUps[$a->id] ?? 0), 'overdue' => (int) ($overdue[$a->id] ?? 0)]);
         $me = $r->user();
         $supervisors = collect([['id' => $me->id, 'code' => $me->user_code ?? $me->agent_code, 'name' => $me->name.' (you)']])
             ->concat($agents->where('account_status', 'active')->map(fn ($a) => ['id' => $a['id'], 'code' => $a['agent_code'], 'name' => $a['name']]))->values();
@@ -67,6 +69,17 @@ final class AgentManagementController extends Controller
             'usage' => $current ? app(AgentCapacity::class)->usage($current, $me->id) : null,
             'groups' => $db->table('workspace_groups')->where($scope)->orderBy('name')->get(['id', 'name']),
             'subscription' => $current?->id,
+            // The plan the Admin is on, shown before they pay for extra agents.
+            'plan' => $current ? [
+                'name' => $current->snapshot['name'] ?? 'Current plan',
+                'cycle' => $current->cycle,
+                'renews_on' => $current->period_end?->toIso8601String(),
+                'agents' => (int) ($current->snapshot['limits']['agents'] ?? 0),
+                'users' => (int) ($current->snapshot['limits']['users'] ?? 0),
+                'extra' => (int) $current->extra_user_slots,
+                // What the workspace pays each month today: the plan plus extra agents already bought.
+                'monthly_amount' => intdiv((int) ($current->snapshot['subtotal'] ?? 0), $current->cycle === 'yearly' ? 12 : 1) + (int) $current->extra_monthly_amount,
+            ] : null,
             'extraAgentMonthlyAmount' => app(BillingConfiguration::class)->get()['extra_agent_monthly_amount'] ?? null,
         ]);
     }

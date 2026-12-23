@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 final class BillingConfiguration
 {
+    /** Settings used until the Super Admin saves their own. Amounts are in sen. */
+    public const DEFAULTS = ['extra_agent_monthly_amount' => 12000, 'extra_agent_billing' => 'prorated_to_renewal'];
+
     public const FEATURES = ['dashboard', 'customers', 'tasks', 'agents', 'reports', 'products', 'auto-dialing', 'system-settings'];
 
     public function publicPlans(): Collection
@@ -70,8 +73,10 @@ final class BillingConfiguration
     public function get(): array
     {
         $row = DB::connection('billing')->table('billing_settings')->where('id', 1)->first();
+        $saved = $row ? json_decode($row->configuration, true, flags: JSON_THROW_ON_ERROR) : [];
 
-        return $row ? json_decode($row->configuration, true, flags: JSON_THROW_ON_ERROR) : [];
+        // Extra agents cost RM 120 a month each, prorated to the renewal, unless the Super Admin sets otherwise.
+        return [...self::DEFAULTS, ...array_filter($saved, fn ($value) => $value !== null)];
     }
 
     public function ready(): bool

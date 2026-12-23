@@ -1,0 +1,155 @@
+/* Agent and user cards (Agent Management, Super Admin Users). */
+.person-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+.person-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 18px 18px 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card, var(--background));
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.person-card:hover {
+    border-color: color-mix(in srgb, var(--brand, #eab308) 45%, var(--border));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+.person-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.person-card-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    overflow: hidden;
+    border: 2px solid #d4a017;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--brand-text, var(--foreground));
+    font-size: 14px;
+    font-weight: 700;
+}
+.person-card-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.person-card[data-tone='off'] .person-card-avatar {
+    border-color: var(--error-text);
+    opacity: 0.75;
+}
+.person-card-name {
+    display: block;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+a.person-card-name:hover {
+    text-decoration: underline;
+}
+.person-card-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.person-card-status::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #22c55e;
+}
+.person-card[data-tone='off'] .person-card-status::before {
+    background: var(--error-text);
+}
+.person-card[data-tone='wait'] .person-card-status::before {
+    background: #f59e0b;
+}
+.person-card-menu {
+    margin-left: auto;
+    align-self: flex-start;
+}
+.person-card-lines {
+    display: grid;
+    gap: 7px;
+    margin: 0;
+    font-size: 13px;
+}
+.person-card-lines > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+}
+.person-card-lines dt {
+    color: var(--muted-foreground);
+}
+.person-card-lines dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    color: var(--foreground);
+}
+.person-card-lines dd[data-accent] {
+    font-weight: 700;
+    color: var(--brand-text, #b45309);
+}
+.person-card-lines .person-card-warn {
+    color: var(--error-text);
+}
+.person-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+.person-card-action {
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--brand-text, #b45309);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--border);
+    cursor: pointer;
+}
+.person-card-action:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+.person-card-action:hover {
+    text-decoration: underline;
+}
+.person-card-action[data-danger] {
+    color: var(--error-text);
+}
+.person-card-action:focus-visible {
+    outline: 2px solid var(--ring, #eab308);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+.person-card-accent {
+    font-weight: 700;
+    color: var(--brand-text, #b45309);
+}

@@ -1,18 +1,18 @@
-import { Head, Link, router, useForm, usePoll } from "@inertiajs/react";
+import { Head, router, useForm, usePoll } from "@inertiajs/react";
 import {
+    ArrowRight,
     BellPlus,
     FolderPlus,
     KeyRound,
     MailCheck,
     MoreHorizontal,
-    Pencil,
+    Minus,
     Plus,
-    Power,
     Rocket,
     UserPlus,
     Users,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/components/billing-ui";
 import AgentRemindDialog from "@/components/agent-remind-dialog";
 import { KpiCardGrid } from "@/components/kpi-card";
@@ -21,7 +21,6 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -33,12 +32,15 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Empty, Field, PageIntro, Panel } from "@/components/workspace";
+import { CardAction, PersonCard, PersonCards } from "@/components/person-card";
 
 type Agent = {
     id: number;
     agent_code: string;
     name: string;
     email: string;
+    phone: string | null;
+    avatar: string | null;
     email_verified_at: string | null;
     account_status: string;
     group_id: string | null;
@@ -48,6 +50,7 @@ type Agent = {
     manager_name: string | null;
     last_login_at: string | null;
     customers: number;
+    interested: number;
     follow_ups: number;
     overdue: number;
 };
@@ -82,6 +85,7 @@ export default function Agents({
     usage,
     groups,
     extraAgentMonthlyAmount,
+    plan = null,
 }: {
     agents: Agent[];
     me: Person;
@@ -89,6 +93,7 @@ export default function Agents({
     usage: Usage | null;
     groups: Group[];
     extraAgentMonthlyAmount: number | null;
+    plan?: PlanInfo;
 }) {
     // Keep each agent's live counts (calling list, overdue work) current without a reload.
     usePoll(15_000, { only: ["agents", "usage"] });
@@ -105,8 +110,9 @@ export default function Agents({
                     description={`Agents who report to you (${me.code ?? me.name}). Create their accounts, check their work and remind them when something is missed.`}
                     action={
                         <Button
-                            onClick={() => setCreating(true)}
-                            disabled={!seats}
+                            // A full team goes straight to buying an extra seat.
+                            onClick={() => (seats ? setCreating(true) : setBuying(true))}
+                            title={seats ? undefined : "No free seat: add an extra agent first"}
                         >
                             <UserPlus size={16} /> Invite Agent
                         </Button>
@@ -169,16 +175,16 @@ export default function Agents({
                 </section>
                 <Panel title="My Team" action={<NewGroup />}>
                     {agents.length ? (
-                        <ul className="agent-list">
+                        <PersonCards>
                             {agents.map((a) => (
-                                <AgentRow
+                                <AgentCard
                                     key={a.id}
                                     agent={a}
                                     me={me}
                                     onOpen={setOpen}
                                 />
                             ))}
-                        </ul>
+                        </PersonCards>
                     ) : (
                         <Empty>
                             <Users className="mx-auto mb-3" />
@@ -198,6 +204,8 @@ export default function Agents({
                 open={buying}
                 onClose={() => setBuying(false)}
                 rate={extraAgentMonthlyAmount}
+                plan={plan}
+                usage={usage}
             />
             {open?.kind === "remind" && (
                 <AgentRemindDialog
@@ -224,16 +232,7 @@ function rm(cents: number) {
     return `RM${(cents / 100).toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
 }
 
-function initials(name: string) {
-    return name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase())
-        .join("");
-}
-
-function AgentRow({
+function AgentCard({
     agent: a,
     me,
     onOpen,
@@ -243,8 +242,11 @@ function AgentRow({
     onOpen: (panel: OpenPanel) => void;
 }) {
     const active = a.account_status === "active";
+    const verified = Boolean(a.email_verified_at);
     const manager = a.manager_user_id
-        ? `${a.manager_code ?? "—"}${a.manager_user_id === me.id ? " (you)" : a.manager_name ? ` (${a.manager_name})` : ""}`
+        ? a.manager_user_id === me.id
+            ? "You"
+            : (a.manager_name ?? a.manager_code ?? "—")
         : "Unassigned";
     const toggle = () => {
         if (
@@ -259,61 +261,42 @@ function AgentRow({
         );
     };
     return (
-        <li className="agent-row">
-            <div className="agent-row-who">
-                <span className="agent-avatar" aria-hidden="true">
-                    {initials(a.name)}
-                </span>
-                <div className="min-w-0">
-                    <Link href={`/agents/${a.id}`} className="agent-row-name">
-                        {a.name}
-                    </Link>
-                    <span className="agent-row-sub">
-                        {a.email}
-                        <span
-                            className="agent-verify"
-                            data-verified={Boolean(a.email_verified_at)}
-                            title={
-                                a.email_verified_at
-                                    ? "Account set up and email verified"
-                                    : "Invitation sent; waiting for the agent to set up their account"
-                            }
-                        >
-                            {a.email_verified_at ? "Verified" : "Invite pending"}
-                        </span>
-                    </span>
-                </div>
-            </div>
-            <div className="agent-row-ids">
-                <span>
-                    <small>Agent ID</small>
-                    {a.agent_code}
-                </span>
-                <span>
-                    <small>Manager ID</small>
-                    {manager}
-                </span>
-            </div>
-            <div className="agent-row-stats">
-                <span>
-                    <b>{a.customers}</b> customers
-                </span>
-                <span>
-                    <b>{a.follow_ups}</b> follow-ups
-                </span>
-                {a.overdue > 0 && (
-                    <span className="agent-row-warn">
-                        <b>{a.overdue}</b> overdue
-                    </span>
-                )}
-            </div>
-            <span className={`agent-status ${active ? "" : "is-off"}`}>
-                {active ? "Active" : "Suspended"}
-            </span>
-            <div className="agent-row-actions">
-                <Button asChild size="sm" variant="outline">
-                    <Link href={`/agents/${a.id}`}>View work</Link>
-                </Button>
+        <PersonCard
+            name={a.name}
+            avatar={a.avatar}
+            href={`/agents/${a.id}`}
+            tone={!active ? "off" : verified ? "ok" : "wait"}
+            status={
+                !active
+                    ? "Agent suspended"
+                    : verified
+                      ? "Agent active"
+                      : "Invite pending"
+            }
+            lines={[
+                { label: "Phone", value: a.phone || "Not set" },
+                {
+                    label: "Interested",
+                    value: (
+                        <>
+                            <span className="person-card-accent">{a.interested}</span>
+                            <span className="font-normal text-muted-foreground"> · Follow-up: </span>
+                            <span className="person-card-accent">{a.follow_ups}</span>
+                            {a.overdue > 0 && (
+                                <span className="person-card-warn"> ({a.overdue} overdue)</span>
+                            )}
+                        </>
+                    ),
+                },
+                { label: "Agent ID", value: a.agent_code },
+                { label: "Reports to", value: manager },
+                {
+                    label: "Total Leads",
+                    value: `${a.customers} Lead${a.customers === 1 ? "" : "s"}`,
+                    accent: true,
+                },
+            ]}
+            menu={
                 <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                         <Button
@@ -327,16 +310,9 @@ function AgentRow({
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
                             disabled={!active}
-                            onSelect={() =>
-                                onOpen({ kind: "remind", agent: a })
-                            }
+                            onSelect={() => onOpen({ kind: "remind", agent: a })}
                         >
                             <BellPlus size={14} /> Send reminder
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() => onOpen({ kind: "edit", agent: a })}
-                        >
-                            <Pencil size={14} /> Edit details
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             onSelect={() =>
@@ -349,7 +325,7 @@ function AgentRow({
                         >
                             <KeyRound size={14} /> Send password reset
                         </DropdownMenuItem>
-                        {!a.email_verified_at && (
+                        {!verified && (
                             <DropdownMenuItem
                                 onSelect={() =>
                                     router.post(
@@ -362,18 +338,21 @@ function AgentRow({
                                 <MailCheck size={14} /> Resend invitation email
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant={active ? "destructive" : "default"}
-                            onSelect={toggle}
-                        >
-                            <Power size={14} />{" "}
-                            {active ? "Suspend agent" : "Activate agent"}
-                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-            </div>
-        </li>
+            }
+            actions={
+                <>
+                    <CardAction href={`/agents/${a.id}`}>View Work</CardAction>
+                    <CardAction onClick={() => onOpen({ kind: "edit", agent: a })}>
+                        Edit Agent
+                    </CardAction>
+                    <CardAction danger={active} onClick={toggle}>
+                        {active ? "Suspend" : "Activate"}
+                    </CardAction>
+                </>
+            }
+        />
     );
 }
 
@@ -528,62 +507,95 @@ function CreateAgent({
     );
 }
 
+type PlanInfo = {
+    name: string;
+    cycle: string;
+    renews_on: string | null;
+    agents: number;
+    users: number;
+    extra: number;
+    /** Monthly price now, in sen: plan plus extra agents already bought. */
+    monthly_amount: number;
+} | null;
+
+const dateText = (iso: string) =>
+    new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+
+/** Buying extra agents: shows the current plan and the fee, then hands over to the (test) payment page. */
 function ExtraAgent({
     open,
     onClose,
     rate,
+    plan,
+    usage,
 }: {
     open: boolean;
     onClose: () => void;
     rate: number | null;
+    plan: PlanInfo;
+    usage: Usage | null;
 }) {
     const [quantity, setQuantity] = useState(1);
     const [quote, setQuote] = useState<Quote | null>(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [paying, setPaying] = useState(false);
     const close = () => {
+        setQuantity(1);
         setQuote(null);
         setError("");
+        setPaying(false);
         onClose();
     };
-    async function prepare(e: FormEvent) {
-        e.preventDefault();
-        setError("");
+    // The amount due today depends on the days left until renewal, so ask the server each time.
+    useEffect(() => {
+        if (!open || !rate) return;
+        let cancelled = false;
         setLoading(true);
-        try {
-            const response = await fetch("/agents/extra-capacity", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    "X-XSRF-TOKEN": xsrf(),
-                },
-                body: JSON.stringify({ quantity }),
-            });
-            const data = await response.json();
-            if (!response.ok)
-                throw Error(data.message ?? "Unable to prepare the payment.");
-            setQuote(data);
-        } catch (e) {
-            setError(
-                e instanceof Error
-                    ? e.message
-                    : "Unable to prepare the payment.",
-            );
-        } finally {
-            setLoading(false);
-        }
-    }
+        setError("");
+        fetch("/agents/extra-capacity", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-XSRF-TOKEN": xsrf(),
+            },
+            body: JSON.stringify({ quantity }),
+        })
+            .then(async (response) => {
+                const data = await response.json();
+                if (!response.ok) throw Error(data.message ?? "Unable to work out the price.");
+                if (!cancelled) setQuote(data);
+            })
+            .catch((e) => {
+                if (!cancelled) {
+                    setQuote(null);
+                    setError(e instanceof Error ? e.message : "Unable to work out the price.");
+                }
+            })
+            .finally(() => !cancelled && setLoading(false));
+        return () => {
+            cancelled = true;
+        };
+    }, [open, quantity, rate]);
+    const confirm = () => {
+        setPaying(true);
+        router.post(
+            "/agents/extra-capacity",
+            { quantity, confirm: true },
+            { onFinish: () => setPaying(false) },
+        );
+    };
     return (
         <Dialog open={open} onOpenChange={(o) => !o && close()}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Add extra agent</DialogTitle>
+                    <DialogTitle>Add extra agents</DialogTitle>
                     <DialogDescription>
-                        Extra agents are outside your plan and need a separate
-                        payment. The seats are added only after the payment
-                        succeeds.
+                        Extra agents are added on top of your plan for a fee.
+                        The new seats are ready as soon as the payment goes
+                        through.
                     </DialogDescription>
                 </DialogHeader>
                 {!rate ? (
@@ -591,94 +603,110 @@ function ExtraAgent({
                         Extra agent pricing has not been set up yet. Contact the
                         Super Admin.
                     </p>
-                ) : !quote ? (
-                    <form className="grid gap-4" onSubmit={prepare}>
-                        <Field
-                            name="quantity"
-                            label="Number of extra agents"
-                            required
-                        >
-                            <input
-                                id="quantity"
-                                className="hq-input"
-                                type="number"
-                                min={1}
-                                max={1000}
-                                required
-                                value={quantity}
-                                onChange={(e) =>
-                                    setQuantity(
-                                        Math.max(1, Number(e.target.value)),
-                                    )
-                                }
-                            />
-                        </Field>
-                        <p className="hq-muted text-sm">
-                            {rm(rate)} per agent / month, prorated to your next
-                            renewal.
-                        </p>
+                ) : (
+                    <div className="grid gap-4 text-sm">
+                        <section className="extra-plan">
+                            <small>Your current plan</small>
+                            <strong>{plan?.name ?? "No active plan"}</strong>
+                            {plan && plan.monthly_amount > 0 && (
+                                <span>
+                                    <b className="extra-plan-price">{rm(plan.monthly_amount)} / month</b>
+                                    {plan.users > 0 && (
+                                        <> · {plan.users + plan.extra} users{plan.extra > 0 && <> (incl. {plan.extra} extra)</>}</>
+                                    )}
+                                </span>
+                            )}
+                            {plan && (
+                                <span>
+                                    {plan.cycle === "yearly" ? "Yearly" : "Monthly"} plan
+                                    {plan.renews_on && <> · renews {dateText(plan.renews_on)}</>}
+                                </span>
+                            )}
+                            {usage && (
+                                <span>
+                                    {usage.occupied} of {usage.purchased} seats in use
+                                    {plan && plan.extra > 0 && <> · includes {plan.extra} extra</>}
+                                </span>
+                            )}
+                        </section>
+                        <div className="extra-qty">
+                            <span className="extra-qty-label">
+                                <b>Extra agents</b>
+                                <small>{rm(rate)} per agent / month</small>
+                            </span>
+                            <span className="extra-stepper">
+                                <button
+                                    type="button"
+                                    aria-label="One fewer agent"
+                                    disabled={quantity <= 1}
+                                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                >
+                                    <Minus size={15} />
+                                </button>
+                                <output aria-live="polite">{quantity}</output>
+                                <button
+                                    type="button"
+                                    aria-label="One more agent"
+                                    disabled={quantity >= 50}
+                                    onClick={() => setQuantity((q) => Math.min(50, q + 1))}
+                                >
+                                    <Plus size={15} />
+                                </button>
+                            </span>
+                        </div>
+                        <dl className="extra-bill">
+                            <div>
+                                <dt>
+                                    {quantity} agent{quantity > 1 ? "s" : ""} × {rm(rate)}
+                                </dt>
+                                <dd>{rm(rate * quantity)}</dd>
+                            </div>
+                            <div className="extra-bill-total">
+                                <dt>Total to pay today</dt>
+                                <dd>{loading || !quote ? "…" : money(quote.subtotal)}</dd>
+                            </div>
+                        </dl>
+                        {plan && plan.monthly_amount > 0 && (
+                            <div className="extra-change" role="note">
+                                <b>Your plan price will change</b>
+                                <div className="extra-change-row">
+                                    <span>
+                                        <small>Now</small>
+                                        {rm(plan.monthly_amount)} / month
+                                        {plan.users > 0 && <small>{plan.users + plan.extra} users</small>}
+                                    </span>
+                                    <ArrowRight size={16} aria-hidden="true" />
+                                    <span className="is-new">
+                                        <small>With {quantity} extra agent{quantity > 1 ? "s" : ""}</small>
+                                        {rm(plan.monthly_amount + rate * quantity)} / month
+                                        {plan.users > 0 && (
+                                            <small>{plan.users + plan.extra + quantity} users</small>
+                                        )}
+                                    </span>
+                                </div>
+                                <p>
+                                    The new price applies from your next renewal
+                                    {quote && <> on {dateText(quote.renewal_date)}</>}. Today you pay only for the
+                                    extra agent{quantity > 1 ? "s" : ""}.
+                                </p>
+                            </div>
+                        )}
                         {error && (
                             <p role="alert" className="hq-error">
                                 {error}
                             </p>
                         )}
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={close}
-                            >
-                                Cancel
-                            </Button>
-                            <Button disabled={loading}>
-                                {loading ? "Calculating…" : "Review Price"}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                ) : (
-                    <div className="grid gap-3 text-sm">
-                        <div className="hq-summary">
-                            <div>
-                                <span>Extra agents</span>
-                                <b>{quantity}</b>
-                            </div>
-                            <div>
-                                <span>Due now (before tax)</span>
-                                <b>{money(quote.subtotal)}</b>
-                            </div>
-                            <div>
-                                <span>Added to each renewal</span>
-                                <b>{money(quote.monthly_amount)} / month</b>
-                            </div>
-                            <div>
-                                <span>Prorated to</span>
-                                <b>
-                                    {new Date(
-                                        quote.renewal_date,
-                                    ).toLocaleDateString()}
-                                </b>
-                            </div>
-                        </div>
-                        <p className="hq-muted">
-                            TEST PAYMENT — no real money will be charged.
+                        <p className="extra-test">
+                            <b>Test payment.</b> The payment gateway is not
+                            connected yet, so the next page is a demo and no
+                            real money is charged.
                         </p>
                         <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setQuote(null)}
-                            >
-                                Back
+                            <Button type="button" variant="outline" onClick={close}>
+                                Cancel
                             </Button>
-                            <Button
-                                onClick={() =>
-                                    router.post("/agents/extra-capacity", {
-                                        quantity,
-                                        confirm: true,
-                                    })
-                                }
-                            >
-                                Continue to Payment
+                            <Button disabled={!quote || loading || paying} onClick={confirm}>
+                                {paying ? "Opening payment…" : "Confirm & Pay"}
                             </Button>
                         </DialogFooter>
                     </div>

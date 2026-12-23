@@ -157,7 +157,7 @@ export default function AppSidebar({
                             </div>
                             <div>
                                 <strong>
-                                    <AppLogo />
+                                    <AppLogo surface="dark" />
                                 </strong>
 
                             </div>

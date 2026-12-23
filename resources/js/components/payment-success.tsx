@@ -220,9 +220,16 @@ export default function PaymentSuccess({
                     </div>
                 </div>
             )}
-            <Link href="/plans" className="payment-success-back">
-                Back to Plans
-            </Link>
+            {/* Extra agents are bought from Agent Management, so that is where the admin goes back to. */}
+            {order.purchase_type === 'extra_users' ? (
+                <Link href="/agents" className="payment-success-back">
+                    Back to Agent Management
+                </Link>
+            ) : (
+                <Link href="/plans" className="payment-success-back">
+                    Back to Plans
+                </Link>
+            )}
         </SubscriptionShell>
     );
 }

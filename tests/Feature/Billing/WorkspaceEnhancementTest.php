@@ -106,7 +106,8 @@ it('lets only the admin holding extra seats create agents beyond the plan', func
 it('increases prorated capacity only once after verified successful payment', function () {
     $service = app(AgentCapacity::class);
     $order = $service->checkout($this->owner, $this->sub, 1);
-    expect($order->snapshot['subtotal'])->toBeGreaterThanOrEqual(5999)->toBeLessThanOrEqual(6001);
+    // Full monthly price per extra agent, no proration.
+    expect($order->snapshot['subtotal'])->toBe(12000);
     expect($this->sub->fresh()->extra_user_slots)->toBe(0);
     $pay = app(PayFirstService::class);
     $payment = $pay->attempt($order, 'Demo Bank A');
@@ -258,6 +259,7 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
         ->where('calling.0.waiting_days', 5)
         ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
     $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/admin')->missing('managerReminders')->has('sentReminders'));
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
     $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
@@ -265,7 +267,8 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertNotFound();
     $this->actingAs($agent)->get('/agents/'.$agent->id)->assertForbidden();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'x'])->assertForbidden();
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
+    // Admins and agents get separate dashboards, each with only its own data.
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/agent')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
     $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
     expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
     $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));
@@ -274,6 +277,7 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     // Auto-dialer attempts reach the Admin's calling list, and stay out of Recent work.
     $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->where('calling.0.attempts', null));
     $this->actingAs($agent)->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'no_answer'])->assertNoContent();
+    $this->travel(1)->seconds(); // Attempts are ordered by time; keep the two apart.
     $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'skipped'])->assertNoContent();
     $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'nonsense'])->assertUnprocessable();
     $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p

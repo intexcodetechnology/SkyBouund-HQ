@@ -321,7 +321,7 @@ final class PlatformPresentation
         $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->where('u.account_status', '!=', 'deleted')
             ->when($section === 'Subscribers', fn ($q) => $q->whereNotNull('r.id'))
-            ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+            ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.phone', 'u.avatar_preset', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
             ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
             ->selectRaw('r.id IS NOT NULL as is_owner')
             ->selectSub($this->workspaceRole(), 'workspace_role')
@@ -352,6 +352,10 @@ match ($f['role']) {
         $page = (int) ($f['page'] ?? 1);
         $sort = in_array($f['sort'] ?? '', ['name', 'email', 'created_at', 'company_name'], true) ? $f['sort'] : 'name';
         $rows = $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get();
+        foreach ($rows as $row) {
+            $row->avatar = isset(User::AVATAR_PRESETS[$row->avatar_preset ?? '']) ? "/avatars/{$row->avatar_preset}.svg" : null;
+            unset($row->avatar_preset);
+        }
         if ($section === 'Users') {
             $teams = $this->teams($rows->whereNotNull('workspace_role')->pluck('id'));
             foreach ($rows as $row) {

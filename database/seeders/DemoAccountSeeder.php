@@ -102,15 +102,22 @@ final class DemoAccountSeeder extends Seeder
     /** Internal test entitlement: no payment, invoice or public offer is involved. */
     private function subscription(User $admin, string $org): void
     {
-        $active = Subscription::where('organisation_id', $org)->where('status', 'active')->where('period_end', '>', now())->exists();
+        $plan = Plan::findOrFail(SubscriptionPlanSeeder::PACKAGES[5]);
+        // The demo Admin is on the real 5 Users package and sees its price (RM 600 / month), but is never charged.
+        $snapshot = ['name' => $plan->name, 'currency' => 'MYR', 'subtotal' => (int) $plan->monthly_amount, 'tax' => 0, 'total' => (int) $plan->monthly_amount, 'features' => $plan->features, 'limits' => $plan->limits, 'payment_instructions' => 'Internal development entitlement. No payment is due.'];
+        $active = Subscription::where('organisation_id', $org)->where('purchase_type', 'subscription')->where('status', 'active')->where('period_end', '>', now())->first();
         if ($active) {
+            // Older demo data used the hidden "INTERNAL TEST" plan; move it to the 5 Users package.
+            if ($active->entitlement_source === 'internal_test' && $active->plan_id !== $plan->id) {
+                $active->update(['plan_id' => $plan->id, 'snapshot' => $snapshot]);
+            }
+
             return;
         }
-        $plan = Plan::findOrFail(SubscriptionPlanSeeder::PACKAGES[5]);
         Subscription::create([
             'buyer_id' => $admin->id, 'organisation_id' => $org, 'plan_id' => $plan->id, 'cycle' => 'monthly', 'status' => 'active', 'entitlement_source' => 'internal_test',
             'period_start' => now(), 'period_end' => now()->addYear(), 'activated_at' => now(),
-            'snapshot' => ['name' => $plan->name, 'currency' => 'MYR', 'subtotal' => 0, 'tax' => 0, 'total' => 0, 'features' => $plan->features, 'limits' => $plan->limits, 'payment_instructions' => 'Internal development entitlement. No payment is due.'],
+            'snapshot' => $snapshot,
             'billing_details' => ['company' => 'SkyBound Demo Workspace', 'email' => self::ADMIN, 'address' => '', 'registration_number' => ''],
         ]);
     }
