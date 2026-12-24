@@ -160,10 +160,18 @@ final class PlatformPresentation
                 ->selectSub($db->table('subscriptions as s')->whereColumn('s.organisation_id', 'o.id')->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
             $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count(), 'Suspended workspaces' => $db->table('organisations')->where('workspace_status', 'suspended')->count()];
         } elseif ($section === 'Subscriptions') {
+            // Every purchase stays its own row. A plan purchase is a renewal when the same workspace already had a plan that went live.
+            $earlierPlan = "SELECT 1 FROM subscriptions s2 WHERE s2.organisation_id = s.organisation_id AND s2.purchase_type = 'subscription' AND s2.id <> s.id
+                AND (s2.created_at < s.created_at OR (s2.created_at = s.created_at AND s2.id < s.id))
+                AND (s2.activated_at IS NOT NULL OR EXISTS(SELECT 1 FROM payment_transactions p2 WHERE p2.subscription_id = s2.id AND p2.status IN ('paid', 'refunded')))";
             $q = $db->table('subscriptions as s')->leftJoin('users as u', 'u.id', '=', 's.buyer_id')->leftJoin('organisations as o', 'o.id', '=', 's.organisation_id')
-                ->select('s.id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 'o.name as organization', 'u.name as subscriber')
+                ->select('s.id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 's.activated_at', 's.purchase_type', 's.parent_subscription_id', 'o.name as organization', 'u.name as subscriber', 'u.user_code')
                 ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(s.snapshot, '$.name')) as plan, JSON_UNQUOTE(JSON_EXTRACT(s.billing_details, '$.email')) as email")
-                ->selectRaw("EXISTS(SELECT 1 FROM payment_transactions p WHERE p.subscription_id = s.id AND p.status = 'paid') as paid");
+                ->selectRaw("CAST(JSON_EXTRACT(s.snapshot, '$.total') AS UNSIGNED) as amount, CAST(JSON_EXTRACT(s.snapshot, '$.extra_users.quantity') AS UNSIGNED) as extra_seats")
+                ->selectRaw("CASE WHEN s.purchase_type = 'extra_users' THEN 'extra_seats' WHEN s.organisation_id IS NOT NULL AND EXISTS({$earlierPlan}) THEN 'renewal' ELSE 'plan' END as purchase_kind")
+                ->selectRaw("EXISTS(SELECT 1 FROM payment_transactions p WHERE p.subscription_id = s.id AND p.status = 'paid') as paid")
+                ->selectRaw('(SELECT p.status FROM payment_transactions p WHERE p.subscription_id = s.id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) as payment_status')
+                ->selectRaw("(SELECT MAX(COALESCE(p.verified_at, p.updated_at)) FROM payment_transactions p WHERE p.subscription_id = s.id AND p.status = 'paid') as paid_at");
             foreach (['Total subscriptions' => null, 'Active' => 'active', 'Expired' => 'expired', 'Cancelled' => 'cancelled'] as $label => $status) {
                 $stats[$label] = $db->table('subscriptions')->when($status, fn ($q) => $q->where('status', $status))->count();
             }
@@ -183,6 +191,17 @@ final class PlatformPresentation
             }
         }
         $query = $db->query()->fromSub($q, 'records');
+        if ($section === 'Subscriptions') {
+            // Purchase filters exist only on this page, so they are checked here and the shared filters stay unchanged.
+            $f = [...$f, ...array_filter($request->validate([
+                'purchase' => 'nullable|in:plan,extra_seats,renewal',
+                'payment' => 'nullable|in:none,pending,processing,paid,failed,cancelled,refunded',
+            ]), fn ($v) => $v !== null)];
+            $query->when($f['purchase'] ?? null, fn ($q, $v) => $q->where('purchase_kind', $v))
+                ->when($f['payment'] ?? null, fn ($q, $v) => $v === 'none' ? $q->whereNull('payment_status') : $q->where('payment_status', $v))
+                ->when($f['cycle'] ?? null, fn ($q, $v) => $q->where('cycle', $v))
+                ->when($f['ending'] ?? null, fn ($q, $v) => $q->whereBetween('period_end', [now()->utc()->format('Y-m-d H:i:s'), now()->utc()->addDays((int) $v)->format('Y-m-d H:i:s')]));
+        }
         if ($section === 'Payments' && ! empty($f['method'])) {
             $query->where('payment_method', $f['method']);
         }
@@ -200,9 +219,11 @@ final class PlatformPresentation
         }
         if (! empty($f['search'])) {
             $columns = match ($section) {
-                'Organizations' => ['name', 'subscriber', 'email'], 'Subscriptions' => ['subscriber', 'organization', 'plan', 'email'], 'Invoices' => ['number', 'organization', 'email'], default => ['submitted_reference', 'verified_reference', 'subscriber', 'organization', 'email']
+                'Organizations' => ['name', 'subscriber', 'email'], 'Subscriptions' => ['id', 'subscriber', 'user_code', 'organization', 'plan', 'email'], 'Invoices' => ['number', 'organization', 'email'], default => ['submitted_reference', 'verified_reference', 'subscriber', 'organization', 'email']
             };
-            $term = '%'.addcslashes($f['search'], '%_\\').'%';
+            // The table shows subscription IDs as SUB- plus the end of the UUID, so a pasted short ID still matches.
+            $search = $section === 'Subscriptions' ? preg_replace('/^SUB-(?=[0-9a-f]{1,8}$)/i', '', $f['search']) : $f['search'];
+            $term = '%'.addcslashes($search, '%_\\').'%';
             $query->where(function ($q) use ($columns, $term) {
                 foreach ($columns as $col) {
                     $q->orWhere($col, 'like', $term);
@@ -210,8 +231,11 @@ final class PlatformPresentation
             });
         }
         $sort = in_array($f['sort'] ?? '', ['created_at', 'status'], true) ? $f['sort'] : $dateColumn;
-        if (($f['sort'] ?? '') === 'amount' && in_array($section, ['Payments', 'Invoices'], true)) {
+        if (($f['sort'] ?? '') === 'amount' && in_array($section, ['Payments', 'Invoices', 'Subscriptions'], true)) {
             $sort = 'amount';
+        }
+        if (($f['sort'] ?? '') === 'period_end' && $section === 'Subscriptions') {
+            $sort = 'period_end';
         }
         if (($f['sort'] ?? '') === 'name' && $section === 'Organizations') {
             $sort = 'name';

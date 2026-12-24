@@ -70,8 +70,9 @@ return [
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('BILLING_DB_USERNAME', env('APP_ENV') === 'testing' ? env('DB_USERNAME') : 'skybound_billing'),
-            'password' => env('BILLING_DB_PASSWORD', env('APP_ENV') === 'testing' ? env('DB_PASSWORD') : ''),
+            // Tests run against the *_testing database with the main login, even when .env names a separate billing user.
+            'username' => env('APP_ENV') === 'testing' ? env('DB_USERNAME') : env('BILLING_DB_USERNAME', 'skybound_billing'),
+            'password' => env('APP_ENV') === 'testing' ? env('DB_PASSWORD') : env('BILLING_DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),

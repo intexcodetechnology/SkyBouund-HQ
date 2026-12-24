@@ -102,3 +102,40 @@ it('shows the plan in use even when a renewal checkout or extra-agent order is n
     $this->subscription->update(['status' => 'suspended']);
     $this->get('/platform/users?role=subscriber')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.subscription_id', $this->subscription->id)->where('rows.0.subscription_status', 'suspended'));
 });
+
+it('lists every subscription purchase as its own record labelled plan, renewal or extra seats', function () {
+    $this->subscription->update(['period_end' => now()->addDays(20)]);
+    $copy = fn (array $changes) => Subscription::create([...$this->subscription->only(['buyer_id', 'organisation_id', 'plan_id', 'cycle', 'payment_mode', 'snapshot', 'billing_details']), ...$changes]);
+    $renewal = $copy(['status' => 'pending_payment', 'cycle' => 'yearly']);
+    $renewal->forceFill(['created_at' => now()->addMinute()])->save();
+    $seats = $copy(['status' => 'completed', 'purchase_type' => 'extra_users', 'parent_subscription_id' => $this->subscription->id, 'period_start' => now(), 'period_end' => now()->addMonth(),
+        'snapshot' => [...$this->subscription->snapshot, 'name' => '2 additional agent slot(s)', 'total' => 24000, 'extra_users' => ['quantity' => 2]]]);
+    $seats->forceFill(['created_at' => now()->addMinutes(2)])->save();
+    $code = $this->subscriber->fresh()->user_code;
+
+    $response = $this->get('/platform/subscriptions')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 3)->where('total', 3)->where('stats.Total subscriptions', 3));
+    $rows = collect($response->inertiaProps('rows'))->keyBy('id');
+    expect($rows[$this->subscription->id]['purchase_kind'])->toBe('plan')
+        ->and($rows[$this->subscription->id]['payment_status'])->toBe('paid')
+        ->and((int) $rows[$this->subscription->id]['amount'])->toBe(12345)
+        ->and($rows[$this->subscription->id]['user_code'])->toBe($code)
+        ->and($rows[$this->subscription->id]['paid_at'])->not->toBeNull()
+        ->and($rows[$renewal->id]['purchase_kind'])->toBe('renewal')
+        ->and($rows[$renewal->id]['payment_status'])->toBeNull()
+        ->and($rows[$seats->id]['purchase_kind'])->toBe('extra_seats')
+        ->and((int) $rows[$seats->id]['extra_seats'])->toBe(2);
+
+    foreach (['plan' => $this->subscription->id, 'renewal' => $renewal->id, 'extra_seats' => $seats->id] as $kind => $id) {
+        $this->get('/platform/subscriptions?purchase='.$kind)->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $id));
+    }
+    $this->get('/platform/subscriptions?payment=paid')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $this->subscription->id));
+    $this->get('/platform/subscriptions?payment=none')->assertInertia(fn ($page) => $page->has('rows', 2));
+    $this->get('/platform/subscriptions?cycle=yearly')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $renewal->id));
+    $this->get('/platform/subscriptions?ending=30&purchase=plan')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $this->subscription->id));
+    $this->get('/platform/subscriptions?ending=7')->assertInertia(fn ($page) => $page->has('rows', 0));
+    $this->get('/platform/subscriptions?search='.$code)->assertInertia(fn ($page) => $page->has('rows', 3));
+    $short = 'SUB-'.strtoupper(substr(str_replace('-', '', $renewal->id), -8));
+    $this->get('/platform/subscriptions?search='.$short)->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $renewal->id));
+    $this->get('/platform/subscriptions?sort=amount&direction=desc')->assertInertia(fn ($page) => $page->where('rows.0.id', $seats->id));
+    $this->get('/platform/subscriptions?purchase=duplicate')->assertSessionHasErrors('purchase');
+});

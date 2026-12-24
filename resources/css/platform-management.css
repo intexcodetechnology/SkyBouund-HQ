@@ -131,6 +131,82 @@
 .platform-status > span {
     display: inline-flex;
 }
+/* Subscriptions page: tells a plan purchase, a renewal and an extra-seat order apart. */
+.platform-purchase {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--text-secondary);
+    background: var(--surface);
+}
+.platform-purchase.is-plan {
+    color: var(--brand-text);
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+    background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+}
+.platform-purchase.is-renewal {
+    color: var(--brand-text);
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.platform-purchase.is-extra_seats {
+    border-style: dashed;
+}
+.platform-capitalize {
+    text-transform: capitalize;
+}
+/* Subscriptions filter bar: extra filters fold away behind a toggle. */
+.platform-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.platform-filter-toggle svg {
+    transition: transform 0.2s ease;
+}
+.platform-filter-toggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+.platform-filter-toggle[data-active='true'] {
+    border-color: var(--brand-text);
+    color: var(--brand-text);
+}
+.platform-filter-toggle:focus-visible {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+}
+.platform-filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--brand-text);
+    color: var(--background);
+    font-size: 10px;
+    font-weight: 700;
+}
+.platform-filter-more:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-basis: 100%;
+    padding-top: 10px;
+    border-top: 1px dashed
+        color-mix(in srgb, var(--brand-text) 25%, var(--border));
+}
+@media (prefers-reduced-motion: reduce) {
+    .platform-filter-toggle svg {
+        transition: none;
+    }
+}
 .platform-table-wrap {
     width: 100%;
     overflow-x: auto;
