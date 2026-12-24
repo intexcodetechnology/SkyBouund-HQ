@@ -182,7 +182,6 @@ test('Super Admin shares both palettes without needing a subscription', async ({
             .click();
         for (const path of [
             '/super-admin',
-            '/platform/subscribers',
             '/platform/plans',
             '/platform/payments',
             '/platform/configuration',

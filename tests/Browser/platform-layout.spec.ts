@@ -3,13 +3,12 @@ import { login } from './support/login';
 
 const pages = [
     ['/platform', 'Platform Overview'],
-    ['/platform/subscribers', 'Subscribers'],
     ['/platform/organizations', 'Organizations'],
+    ['/platform/users', 'Users'],
     ['/platform/plans', 'Subscriptions & Plans'],
     ['/platform/subscriptions', 'Subscriptions & Plans'],
     ['/platform/payments', 'Payments & Invoices'],
     ['/platform/invoices', 'Payments & Invoices'],
-    ['/platform/users', 'Users'],
     ['/platform/configuration', 'System Configuration / Workspace Settings'],
     ['/platform/audit', 'Audit Logs'],
 ];

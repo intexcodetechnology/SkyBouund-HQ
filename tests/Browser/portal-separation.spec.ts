@@ -18,7 +18,7 @@ test('owner and subscribers use separate portals, navigation and access boundari
     ).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
     await expect(
-        nav.getByRole('link', { name: 'Subscribers', exact: true }),
+        nav.getByRole('link', { name: 'Users', exact: true }),
     ).toBeVisible();
     await expect(
         nav.getByRole('link', { name: 'Customer Database', exact: true }),
@@ -28,7 +28,6 @@ test('owner and subscribers use separate portals, navigation and access boundari
         fullPage: true,
     });
     for (const [name, url] of [
-        ['Subscribers', 'subscribers'],
         ['Users', 'users'],
         ['Subscription Plans', 'plans'],
         ['Payments', 'payments'],
@@ -65,7 +64,7 @@ test('owner and subscribers use separate portals, navigation and access boundari
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(
-        nav.getByRole('link', { name: 'Subscribers', exact: true }),
+        nav.getByRole('link', { name: 'Users', exact: true }),
     ).toBeVisible();
     expect(
         await page.evaluate(

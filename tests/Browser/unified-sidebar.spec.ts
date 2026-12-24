@@ -3,11 +3,10 @@ import { login } from './support/login';
 const portalMenus = {
     admin: [
         'Platform Overview',
-        'Subscribers',
         'Organizations',
+        'Users',
         'Subscriptions & Plans',
         'Payments & Invoices',
-        'Users',
         'System Configuration / Workspace Settings',
         'Audit Logs',
     ],

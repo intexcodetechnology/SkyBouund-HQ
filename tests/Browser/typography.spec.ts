@@ -44,7 +44,6 @@ const subscriberPaths = [
 ];
 const adminPaths = [
     '/platform',
-    '/platform/subscribers',
     '/platform/organizations',
     '/platform/plans',
     '/platform/subscriptions',

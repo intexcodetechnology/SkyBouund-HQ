@@ -328,42 +328,14 @@ final class PlatformPresentation
             ->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.id');
     }
 
-    /**
-     * Plans a subscriber can be filtered by, including ones no longer on sale.
-     *
-     * @return array<int, object>
-     */
-    public function planOptions(): array
-    {
-        return DB::connection('billing')->table('subscription_plans')->orderBy('name')->get(['id', 'name'])->all();
-    }
-
-    /** Buyers who paid but have not created their account yet, so they cannot be listed as subscribers. */
-    public function awaitingRegistration(): int
-    {
-        return DB::connection('billing')->table('subscriptions')->where('status', 'pending_registration')->count();
-    }
-
-    /** The newest payment attempt of a subscriber or their organisation, including extra-agent orders. */
-    private function latestPayment(int $user, ?string $organisation): ?object
-    {
-        return DB::connection('billing')->table('payment_transactions as p')->join('subscriptions as s', 's.id', '=', 'p.subscription_id')
-            ->leftJoin('invoices as i', 'i.payment_id', '=', 'p.id')
-            ->where(fn ($q) => $q->where('s.buyer_id', $user)->when($organisation, fn ($q) => $q->orWhere('s.organisation_id', $organisation)))
-            ->orderByDesc('p.created_at')->orderByDesc('p.id')
-            ->first(['p.amount', 'p.status', 'p.provider', 'p.verified_at', 'p.created_at', 'i.id as invoice_id', 'i.number as invoice_number']);
-    }
-
     public function directory(Request $request, string $section): array
     {
-        $subscribers = $section === 'Subscribers';
         $f = $this->filters($request);
         $db = DB::connection('billing');
         // Accounts added by the Super Admin have no registration, so fall back to their workspace membership.
         $membership = '(SELECT m.organisation_id FROM branch_memberships m WHERE m.user_id = u.id AND m.active = 1 ORDER BY m.id LIMIT 1)';
         $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->where('u.account_status', '!=', 'deleted')
-            ->when($subscribers, fn ($q) => $q->whereNotNull('r.id'))
             ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.avatar_preset', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
             ->selectRaw('COALESCE(u.phone, r.phone) as phone')
             ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
@@ -374,40 +346,15 @@ final class PlatformPresentation
         $base = $db->query()->fromSub($accounts, 'a')->leftJoin('organisations as o', 'o.id', '=', 'a.organisation_id')
             ->leftJoin('subscriptions as s', 's.id', '=', 'a.subscription_id')
             ->select('a.*', 'o.workspace_status', 's.status as subscription_status')->selectRaw('COALESCE(a.registered_company, o.name) as company_name');
-        $now = now()->format('Y-m-d H:i:s');
-        if ($subscribers) {
-            $base->addSelect('s.plan_id', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end')
-                ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(s.snapshot, '$.name')) as plan, CAST(JSON_UNQUOTE(JSON_EXTRACT(s.snapshot, '$.total')) AS UNSIGNED) as price")
-                ->selectRaw("(s.payment_mode = 'dummy' OR s.entitlement_source = 'internal_test') as is_test")
-                ->selectRaw("EXISTS(SELECT 1 FROM payment_transactions p WHERE p.subscription_id = s.id AND p.status = 'paid') as subscription_paid")
-                // A renewal that is already paid starts when the current period ends.
-                ->selectSub($db->table('subscriptions as n')->whereColumn('n.organisation_id', 'a.organisation_id')->where('n.purchase_type', 'subscription')
-                    ->where('n.status', 'active')->whereColumn('n.period_start', '>=', 's.period_end')->selectRaw('MAX(n.period_end)'), 'renewed_until');
-        }
         $counts = $db->query()->fromSub(clone $base, 'directory')->selectRaw("COUNT(*) as total, SUM(workspace_role = 'admin') as admins, SUM(workspace_role = 'agent') as agents, SUM(account_status = 'active') as active, SUM(account_status = 'suspended') as suspended, SUM(account_status = 'pending_verification') as pending")->first();
-        $ending = fn ($q, int $days) => $q->where('subscription_status', 'active')->whereNull('renewed_until')
-            ->where('period_end', '>', $now)->where('period_end', '<=', now()->addDays($days)->format('Y-m-d H:i:s'));
-        $stats = ['Active accounts' => (int) $counts->active, 'Pending verification' => (int) $counts->pending, 'Suspended accounts' => (int) $counts->suspended];
-        if ($subscribers) {
-            $plans = $db->query()->fromSub(clone $base, 'directory')->selectRaw("SUM(subscription_status = 'active') as active, SUM(subscription_status IS NULL OR subscription_status LIKE 'pending%') as pending, SUM(subscription_status IN ('expired', 'cancelled')) as ended")->first();
-            $stats = ['Total Subscribers' => (int) $counts->total, 'Active subscriptions' => (int) $plans->active,
-                'Ending in 30 days' => $ending($db->query()->fromSub(clone $base, 'directory'), 30)->count(),
-                'Awaiting payment or setup' => (int) $plans->pending, 'Expired or cancelled' => (int) $plans->ended];
-        } else {
-            $stats = ['Total admins' => (int) $counts->admins, 'Total agents' => (int) $counts->agents, ...$stats];
-        }
+        $stats = ['Total admins' => (int) $counts->admins, 'Total agents' => (int) $counts->agents,
+            'Active accounts' => (int) $counts->active, 'Pending verification' => (int) $counts->pending, 'Suspended accounts' => (int) $counts->suspended];
         $q = $db->query()->fromSub($base, 'directory');
-        if ($subscribers) {
-            $q->when($f['plan'] ?? null, fn ($q, $v) => $q->where('plan_id', $v))
-                ->when($f['cycle'] ?? null, fn ($q, $v) => $q->where('cycle', $v))
-                ->when($f['mode'] ?? null, fn ($q, $v) => $q->where('is_test', $v === 'dummy'))
-                ->when($f['ending'] ?? null, fn ($q, $v) => $ending($q, (int) $v));
-        }
         if (! empty($f['status'])) {
-            $q->where($subscribers ? 'subscription_status' : 'account_status', $f['status']);
+            $q->where('account_status', $f['status']);
         }
         if (! empty($f['role'])) {
-match ($f['role']) {
+            match ($f['role']) {
                 'super_admin' => $q->where('platform_role', 'super_admin'),
                 'subscriber' => $q->whereNull('platform_role')->whereNull('workspace_role'),
                 default => $q->whereNull('platform_role')->where('workspace_role', $f['role']),
@@ -422,11 +369,7 @@ match ($f['role']) {
         }
         $total = (clone $q)->count();
         $page = (int) ($f['page'] ?? 1);
-        $sort = in_array($f['sort'] ?? '', ['name', 'email', 'created_at', 'company_name', ...($subscribers ? ['period_end'] : [])], true) ? $f['sort'] : 'name';
-        if ($sort === 'period_end') {
-            // Running periods first; ended and unpaid subscriptions follow.
-            $q->orderByRaw('(period_end IS NULL OR period_end <= ?)', [$now]);
-        }
+        $sort = in_array($f['sort'] ?? '', ['name', 'email', 'created_at', 'company_name'], true) ? $f['sort'] : 'name';
         $rows = $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get();
         foreach ($rows as $row) {
             $row->avatar = isset(User::AVATAR_PRESETS[$row->avatar_preset ?? '']) ? "/avatars/{$row->avatar_preset}.svg" : null;
@@ -437,13 +380,6 @@ match ($f['role']) {
             foreach ($rows as $row) {
                 $row->agent_count = $row->workspace_role === 'admin' ? count($teams['agents'][$row->id] ?? []) : null;
                 $row->reports_to = $row->workspace_role === 'agent' ? ($teams['reports'][$row->id] ?? null) : null;
-            }
-        }
-
-        if ($subscribers) {
-            foreach ($rows as $row) {
-                $row->seats = $row->organisation_id ? $this->seats($row->organisation_id) : null;
-                $row->latest_payment = $this->latestPayment($row->id, $row->organisation_id);
             }
         }
 

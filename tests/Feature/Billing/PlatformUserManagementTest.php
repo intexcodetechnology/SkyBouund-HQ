@@ -51,7 +51,7 @@ it('shows total admin and total agent cards with workspace roles', function () {
         ->where('workspaces.0.seats.plan_users', 4)->where('workspaces.0.seats.used', 3)->where('workspaces.0.seats.limit', 4));
     $this->get('/platform/users?role=agent')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.name', 'TEST Agent')
         ->where('rows.0.workspace_role', 'agent')->where('rows.0.company_name', 'TEST Users Workspace'));
-    $this->get('/platform/subscribers')->assertInertia(fn ($page) => $page->has('stats.Total Subscribers')->where('workspaces', []));
+    $this->get('/platform/subscribers')->assertRedirect('/platform/users');
 });
 
 it('lets the super admin add an admin to a workspace branch', function () {

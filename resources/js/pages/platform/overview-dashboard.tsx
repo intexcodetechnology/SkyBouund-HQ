@@ -53,8 +53,8 @@ export default function Overview({
             title="Platform Overview"
             description="A clear view of your subscribers, workspaces, subscription health and recorded payment activity."
             action={
-                <Link href="/platform/subscribers" className="platform-row-action">
-                    Manage subscribers
+                <Link href="/platform/users" className="platform-row-action">
+                    Manage users
                     <ArrowRight size={14} />
                 </Link>
             }
@@ -316,8 +316,8 @@ export default function Overview({
                 <div className="platform-shortcut-grid">
                     {[
                         {
-                            href: "/platform/subscribers",
-                            label: "Subscribers",
+                            href: "/platform/users",
+                            label: "Users",
                             icon: Users,
                         },
                         {

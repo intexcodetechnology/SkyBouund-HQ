@@ -14,7 +14,6 @@ import {
     UserCog,
     UserPlus,
     UserRound,
-    Wallet,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -100,33 +99,6 @@ export type DirectoryUser = {
     last_login_at: string | null;
 };
 
-/** Subscribers page only: the plan, seats and payment behind an account. */
-export type Subscriber = DirectoryUser & {
-    phone: string | null;
-    subscription_id: string | null;
-    plan: string | null;
-    cycle: string | null;
-    /** Total of the subscription order, in sen. */
-    price: number | null;
-    period_start: string | null;
-    period_end: string | null;
-    /** End of a renewal that is already paid, if there is one. */
-    renewed_until: string | null;
-    cancel_at_period_end: number | boolean | null;
-    is_test: number | boolean | null;
-    subscription_paid: number | boolean;
-    seats: Seats | null;
-    latest_payment: {
-        amount: number;
-        status: string;
-        provider: string;
-        verified_at: string | null;
-        created_at: string;
-        invoice_id: string | null;
-        invoice_number: string | null;
-    } | null;
-};
-
 export const workspaceRoleLabels: Record<string, string> = {
     admin: 'Admin',
     agent: 'Agent',
@@ -173,16 +145,6 @@ const statusTone: Record<string, string> = {
     failed: 'expired',
     refunded: 'expired',
 };
-
-/** Days until a database (UTC) timestamp, rounded up; zero or less once it has passed. */
-export const daysLeft = (value: string) =>
-    Math.ceil(
-        (new Date(
-            value.includes('T') ? value : value.replace(' ', 'T') + 'Z',
-        ).getTime() -
-            Date.now()) /
-            86400000,
-    );
 
 /** Coloured status pill, the same as the workspace tables use. */
 export function StatusPill({ value }: { value: string | null }) {
@@ -1191,248 +1153,7 @@ export function ManageSeatsDialog({
     );
 }
 
-const subscriptionActions: Record<string, { label: string; warning: string }> =
-    {
-        suspend: {
-            label: 'Suspend subscription',
-            warning:
-                'The whole organization loses paid access until the subscription is reactivated.',
-        },
-        reactivate: {
-            label: 'Reactivate subscription',
-            warning:
-                'Paid access returns until the end of the current paid period.',
-        },
-        cancel: {
-            label: 'Cancel at period end',
-            warning:
-                'The subscription is marked to end with the paid period. No customer data is deleted.',
-        },
-    };
-
-/** Suspend, reactivate or cancel a paid subscription that has not ended yet. */
-function SubscriptionActions({ user }: { user: Subscriber }) {
-    const actions = [
-        user.subscription_status === 'active' ? 'suspend' : 'reactivate',
-        ...(user.cancel_at_period_end ? [] : ['cancel']),
-    ];
-    const form = useForm({ action: '', reason: '' });
-    const [confirming, setConfirming] = useState(false);
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-        if (!confirming) {
-            setConfirming(true);
-            return;
-        }
-        form.post(`/platform/subscriptions/${user.subscription_id}/state`, {
-            preserveScroll: true,
-            onFinish: () => setConfirming(false),
-        });
-    };
-    return (
-        <form onSubmit={submit} className="hq-grid-form hq-subscription-form">
-            <Field
-                name="subscription_action"
-                label="Change subscription"
-                required
-                error={form.errors.action}
-            >
-                <select
-                    id="subscription_action"
-                    required
-                    value={form.data.action}
-                    onChange={(e) => {
-                        setConfirming(false);
-                        form.setData('action', e.target.value);
-                    }}
-                >
-                    <option value="">Choose an action</option>
-                    {actions.map((action) => (
-                        <option key={action} value={action}>
-                            {subscriptionActions[action].label}
-                        </option>
-                    ))}
-                </select>
-            </Field>
-            <Field
-                name="subscription_reason"
-                label="Reason"
-                required
-                error={form.errors.reason}
-            >
-                <Input
-                    id="subscription_reason"
-                    required
-                    maxLength={2000}
-                    placeholder="Why is the subscription changing?"
-                    value={form.data.reason}
-                    onChange={(e) => {
-                        setConfirming(false);
-                        form.setData('reason', e.target.value);
-                    }}
-                />
-            </Field>
-            <div className="hq-span-2 hq-access-actions">
-                {confirming && (
-                    <>
-                        <span role="alert">
-                            {subscriptionActions[form.data.action]?.warning}
-                        </span>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setConfirming(false)}
-                        >
-                            Go back
-                        </Button>
-                    </>
-                )}
-                <Button
-                    type="submit"
-                    variant={confirming ? 'default' : 'outline'}
-                    size="sm"
-                    disabled={form.processing || !form.data.action}
-                >
-                    {form.processing
-                        ? 'Saving…'
-                        : confirming
-                          ? 'Confirm subscription change'
-                          : 'Update subscription'}
-                </Button>
-            </div>
-        </form>
-    );
-}
-
-/** What a subscriber bought, the seats in use and their latest payment. */
-function SubscriptionDetails({ user }: { user: Subscriber }) {
-    const payment = user.latest_payment;
-    const manageable =
-        Boolean(user.subscription_paid) &&
-        user.period_end !== null &&
-        daysLeft(user.period_end) > 0 &&
-        ['active', 'suspended', 'past_due'].includes(
-            user.subscription_status ?? '',
-        );
-    return (
-        <>
-            <Section
-                icon={<CreditCard size={15} aria-hidden="true" />}
-                title="Subscription"
-            >
-                {user.subscription_id ? (
-                    <dl className="hq-detail-grid">
-                        <div>
-                            <dt>Plan</dt>
-                            <dd>
-                                {user.plan ?? 'Not recorded'}
-                                {user.is_test ? ' (Test)' : ''}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Price</dt>
-                            <dd>
-                                {user.price === null
-                                    ? 'Not recorded'
-                                    : money(Number(user.price))}
-                                {user.cycle && ` · ${words(user.cycle)}`}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Paid period</dt>
-                            <dd>
-                                {user.period_end
-                                    ? `${timestamp(user.period_start)} – ${timestamp(user.period_end)}`
-                                    : 'Not started'}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>At period end</dt>
-                            <dd>
-                                {!user.period_end
-                                    ? '—'
-                                    : daysLeft(user.period_end) <= 0
-                                      ? 'Ended'
-                                      : user.renewed_until
-                                        ? `Renewed until ${timestamp(user.renewed_until)}`
-                                        : user.cancel_at_period_end
-                                          ? 'Cancellation scheduled'
-                                          : 'Ends unless renewed'}
-                            </dd>
-                        </div>
-                    </dl>
-                ) : (
-                    <p className="hq-dialog-note">
-                        This subscriber registered but has not ordered a plan.
-                    </p>
-                )}
-                {user.seats && (
-                    <div className="hq-detail-block">
-                        <SeatMeter seats={user.seats} />
-                    </div>
-                )}
-                {manageable && <SubscriptionActions user={user} />}
-            </Section>
-            <Section
-                icon={<Wallet size={15} aria-hidden="true" />}
-                title="Latest payment"
-            >
-                {payment ? (
-                    <dl className="hq-detail-grid">
-                        <div>
-                            <dt>Amount</dt>
-                            <dd>
-                                {money(Number(payment.amount))}
-                                {payment.provider === 'dummy' ? ' (Test)' : ''}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Status</dt>
-                            <dd>
-                                <StatusPill value={payment.status} />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Date</dt>
-                            <dd>
-                                {timestamp(
-                                    payment.verified_at ?? payment.created_at,
-                                    true,
-                                )}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Invoice</dt>
-                            <dd className="hq-detail-id">
-                                {payment.invoice_id ? (
-                                    <a
-                                        className="hq-detail-link"
-                                        href={`/platform/billing/invoices/${payment.invoice_id}?view=1`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        {payment.invoice_number}
-                                        <span className="sr-only">
-                                            {' '}
-                                            (opens in a new tab)
-                                        </span>
-                                    </a>
-                                ) : (
-                                    'Not issued'
-                                )}
-                            </dd>
-                        </div>
-                    </dl>
-                ) : (
-                    <p className="hq-dialog-note">No payment recorded yet.</p>
-                )}
-            </Section>
-        </>
-    );
-}
-
-/** Emails the subscriber a link to choose a new password. */
+/** Emails the user a link to choose a new password. */
 function PasswordResetButton({ user }: { user: DirectoryUser }) {
     const [confirming, setConfirming] = useState(false);
     const [sending, setSending] = useState(false);
@@ -1493,13 +1214,10 @@ function PasswordResetButton({ user }: { user: DirectoryUser }) {
 /** Account details, access control and deletion for one user. */
 export function UserDetailsDialog({
     user,
-    subscriber = null,
     onClose,
     onDelete,
 }: {
     user: DirectoryUser | null;
-    /** The same account with its plan and payment, on the Subscribers page. */
-    subscriber?: Subscriber | null;
     onClose: () => void;
     onDelete: (user: DirectoryUser) => void;
 }) {
@@ -1515,7 +1233,6 @@ export function UserDetailsDialog({
                     <UserDetails
                         key={`${user.id}-${user.account_status}`}
                         user={user}
-                        subscriber={subscriber}
                         onClose={onClose}
                         onDelete={onDelete}
                     />
@@ -1527,12 +1244,10 @@ export function UserDetailsDialog({
 
 function UserDetails({
     user,
-    subscriber,
     onClose,
     onDelete,
 }: {
     user: DirectoryUser;
-    subscriber: Subscriber | null;
     onClose: () => void;
     onDelete: (user: DirectoryUser) => void;
 }) {
@@ -1602,12 +1317,10 @@ function UserDetails({
                             <dt>Registered</dt>
                             <dd>{timestamp(user.created_at, true)}</dd>
                         </div>
-                        {subscriber && (
-                            <div>
-                                <dt>Phone</dt>
-                                <dd>{subscriber.phone || 'Not provided'}</dd>
-                            </div>
-                        )}
+                        <div>
+                            <dt>Phone</dt>
+                            <dd>{user.phone || 'Not provided'}</dd>
+                        </div>
                     </dl>
                 </Section>
                 <Section
@@ -1649,12 +1362,6 @@ function UserDetails({
                         </div>
                     </dl>
                 </Section>
-                {subscriber && (
-                    <SubscriptionDetails
-                        key={`${subscriber.subscription_id}-${subscriber.subscription_status}-${subscriber.cancel_at_period_end}`}
-                        user={subscriber}
-                    />
-                )}
                 {superAdmin ? (
                     <p className="hq-dialog-note">
                         <ShieldCheck size={14} aria-hidden="true" /> The
@@ -1748,7 +1455,7 @@ function UserDetails({
                                 )}
                             </div>
                         </form>
-                        {subscriber && <PasswordResetButton user={user} />}
+                        <PasswordResetButton user={user} />
                     </Section>
                 )}
                 <div className="hq-form-footer hq-user-dialog-footer">

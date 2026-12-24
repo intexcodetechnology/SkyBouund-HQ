@@ -21,11 +21,10 @@ export const agentNavigation: NavigationItem[] = [
 ];
 export const platformNavigation: NavigationItem[] = [
     { title: 'Platform Overview', url: '/platform', icon: ChartPie, permission: '' },
-    { title: 'Subscribers', url: '/platform/subscribers', icon: ContactRound, permission: '' },
     { title: 'Organizations', url: '/platform/organizations', icon: Building2, permission: '' },
+    { title: 'Users', url: '/platform/users', icon: UsersRound, permission: '' },
     { title: 'Subscriptions & Plans', url: '/platform/subscriptions', activeUrls: ['/platform/plans'], icon: ListChecks, permission: '' },
     { title: 'Payments & Invoices', url: '/platform/payments', activeUrls: ['/platform/invoices'], icon: CreditCard, permission: '' },
-    { title: 'Users', url: '/platform/users', icon: UsersRound, permission: '' },
     { title: 'System Configuration / Workspace Settings', url: '/platform/configuration', icon: SlidersHorizontal, permission: '', wrapLabel: true },
     { title: 'Audit Logs', url: '/platform/audit', icon: ShieldCheck, permission: '' },
 ];

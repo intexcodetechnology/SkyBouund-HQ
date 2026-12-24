@@ -71,7 +71,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
 
 Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatformAdministrator::class, 'password.confirm'])->prefix('platform')->group(function () {
     Route::get('/', [PlatformPortalController::class, 'overview'])->withoutMiddleware('password.confirm')->name('platform.dashboard');
-    Route::get('/subscribers', [PlatformPortalController::class, 'directory'])->defaults('section', 'Subscribers');
+    Route::redirect('/subscribers', '/platform/users');
     Route::get('/users', [PlatformPortalController::class, 'directory'])->defaults('section', 'Users');
     foreach (['organizations' => 'Organizations', 'plans' => 'Plans', 'payments' => 'Payments', 'invoices' => 'Invoices', 'configuration' => 'Configuration', 'audit' => 'Audit', 'subscriptions' => 'Subscriptions'] as $path => $section) {
         Route::get('/'.$path, [PlatformController::class, 'index'])->defaults('section', $section);

@@ -379,66 +379,10 @@
     }
 }
 
-/* ---------- Subscribers page ---------- */
-.hq-cell-sub[data-soon='true'] {
-    font-weight: 600;
-    color: color-mix(in srgb, #f59e0b 55%, var(--foreground));
-}
-.hq-plan-cell {
-    min-width: 150px;
-}
-/* The table is wider than most screens, so View stays in reach. */
-@media (min-width: 641px) {
-    .hq-subscribers-table :is(th, td):last-child {
-        position: sticky;
-        right: 0;
-        background: var(--card);
-        box-shadow: -1px 0 0 var(--border);
-    }
-    /* Tints sit on a solid colour so scrolled cells never show through. */
-    .hq-subscribers-table th:last-child {
-        background:
-            linear-gradient(var(--table-heading), var(--table-heading)),
-            var(--card);
-    }
-    .hq-subscribers-table tbody tr:hover td:last-child {
-        background:
-            linear-gradient(var(--accent), var(--accent)),
-            var(--card);
-    }
-}
-.platform-portal > .hq-subscriber-notice {
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    border: 1px solid color-mix(in srgb, #f59e0b 40%, var(--border));
-    background: color-mix(in srgb, #f59e0b 8%, transparent);
-    font-size: 12px;
-    color: var(--foreground);
-}
-.hq-subscriber-notice a {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 600;
-    color: var(--brand-text);
-}
-.hq-detail-block,
-.hq-subscription-form,
 .hq-password-reset {
     margin-top: 14px;
 }
 .hq-password-reset {
     padding-top: 14px;
     border-top: 1px solid var(--border);
-}
-.hq-detail-link {
-    color: var(--brand-text);
-    text-decoration: underline;
-    text-underline-offset: 2px;
 }

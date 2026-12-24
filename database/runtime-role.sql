@@ -37,3 +37,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON skybound.customer_lists TO 'skybound_app
 
 -- Formatted User ID running numbers: run only after the 20 December 2026 migration.
 GRANT SELECT, INSERT, UPDATE ON skybound.user_code_sequences TO 'skybound_app'@'%';
+
+-- Admin-to-agent reminders (2026_12_23_000001_create_agent_reminders). Never deleted by the app.
+GRANT SELECT, INSERT, UPDATE ON skybound.agent_reminders TO 'skybound_app'@'%';
