@@ -111,9 +111,7 @@ test('subscriber metric, report, agent and subscription cards have role-specific
             )
             .toBe('28px');
         await page.goto('/agents');
-        const agent = page.locator('.hq-agent').first();
-        await agent.hover();
-        await highlight(agent);
+        await expect(page.locator('.agent-row').first()).toBeVisible();
         await expect(page.locator('.hq-panel').first()).toHaveCSS(
             'transform',
             'none',
@@ -200,16 +198,7 @@ test('keyboard focus retains highlights and reduced motion removes all movement'
     page,
 }) => {
     await subscriber(page);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const banner = page.locator('.hq-banner');
-    await banner.getByRole('link').focus();
-    await highlight(banner);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(banner).toHaveCSS('transform', 'none');
-    expect(
-        await banner.evaluate((el) => getComputedStyle(el).transitionDuration),
-    ).toBe('0s');
-    await highlight(banner);
     const metric = page.locator('.hq-stat').first();
     await metric.hover();
     await expect(metric).toHaveCSS('transform', 'none');

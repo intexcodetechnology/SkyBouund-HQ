@@ -39,7 +39,7 @@
     flex-shrink: 0;
     border-radius: 12px;
     background: color-mix(in srgb, var(--primary) 9%, var(--surface));
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .workspace-settings-card h2 {
     font-size: 17px;
@@ -69,7 +69,7 @@
     width: 100%;
     margin-top: auto;
     padding-top: 24px;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 13px;
     font-weight: 650;
 }
@@ -83,7 +83,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 13px;
     margin-bottom: 22px;
 }
@@ -218,7 +218,7 @@
     background: var(--background);
 }
 .workspace-settings-row > svg {
-    color: var(--primary);
+    color: var(--primary-text);
     flex-shrink: 0;
 }
 .workspace-settings-row > div {
@@ -249,11 +249,11 @@
     margin-bottom: 20px;
 }
 .workspace-settings-notice svg {
-    color: var(--primary);
+    color: var(--primary-text);
     flex-shrink: 0;
 }
 .workspace-settings-notice a {
-    color: var(--primary);
+    color: var(--primary-text);
     display: inline-flex;
     align-items: center;
     gap: 8px;

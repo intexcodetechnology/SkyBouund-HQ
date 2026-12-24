@@ -97,7 +97,7 @@ html:has(.sky-landing) {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    color: var(--primary);
+    color: var(--primary-text);
     background: color-mix(in srgb, var(--primary) 11%, transparent);
     border: 1px solid color-mix(in srgb, var(--border) 18%, transparent);
     border-radius: 99px;
@@ -120,7 +120,7 @@ html:has(.sky-landing) {
     margin: 24px 0 23px;
 }
 .sky-landing h1 em {
-    color: var(--gold);
+    color: var(--primary-text);
     font-style: normal;
 }
 .sky-landing .hero p {
@@ -143,7 +143,7 @@ html:has(.sky-landing) {
     gap: 22px;
     margin-top: 37px;
     font-size: 12px;
-    color: var(--primary);
+    color: var(--primary-text);
     align-items: center;
     flex-wrap: wrap;
 }
@@ -153,7 +153,7 @@ html:has(.sky-landing) {
     gap: 8px;
 }
 .sky-landing .check {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 16px;
 }
 .sky-landing .visual {
@@ -239,13 +239,13 @@ html:has(.sky-landing) {
     display: block;
     font-size: 10px;
     text-transform: uppercase;
-    color: var(--primary);
+    color: var(--primary-text);
     letter-spacing: 0.5px;
 }
 .sky-landing .metric strong {
     display: block;
     font: 800 27px var(--font-sans);
-    color: var(--primary);
+    color: var(--primary-text);
     margin-top: 11px;
 }
 .sky-landing .chartpanel {
@@ -260,7 +260,7 @@ html:has(.sky-landing) {
 }
 .sky-landing .chartpanel small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     margin-top: 3px;
     font-size: 10px;
 }
@@ -279,7 +279,7 @@ html:has(.sky-landing) {
     background: color-mix(in srgb, var(--primary) 6%, transparent);
     border: 1px solid color-mix(in srgb, var(--border) 10%, transparent);
     border-radius: 9px;
-    color: var(--primary);
+    color: var(--primary-text);
     text-align: center;
     padding: 13px 5px;
     font-size: 11px;
@@ -293,7 +293,7 @@ html:has(.sky-landing) {
     margin: 0 auto 34px;
 }
 .sky-landing .kicker {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 11px;
     text-transform: uppercase;
     font-weight: 800;
@@ -305,7 +305,7 @@ html:has(.sky-landing) {
     margin: 12px 0 12px;
 }
 .sky-landing .sectionhead p {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 14px;
     line-height: 1.7;
 }
@@ -348,11 +348,11 @@ html:has(.sky-landing) {
     border: 1px solid color-mix(in srgb, var(--border) 15%, transparent);
     display: grid;
     place-items: center;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 24px;
 }
 .sky-landing .admin .iconbox {
-    color: var(--gold);
+    color: var(--primary-text);
     background: color-mix(in srgb, var(--primary) 8%, transparent);
     border-color: color-mix(in srgb, var(--border) 20%, transparent);
 }
@@ -361,7 +361,7 @@ html:has(.sky-landing) {
     margin: 20px 0 10px;
 }
 .sky-landing .login-card p {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 14px;
     line-height: 1.75;
     max-width: 435px;
@@ -375,13 +375,13 @@ html:has(.sky-landing) {
 .sky-landing .login-card .admin-btn {
     border-color: color-mix(in srgb, var(--border) 25%, transparent);
     background: color-mix(in srgb, var(--primary) 9%, transparent);
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .login-card .admin-btn:hover {
     background: color-mix(in srgb, var(--primary) 16%, transparent);
 }
 .sky-landing .tiny {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 11px;
     margin-top: 15px;
     text-align: center;
@@ -400,7 +400,7 @@ html:has(.sky-landing) {
 }
 .sky-landing .feature .fi {
     font-size: 23px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .feature strong {
     display: block;
@@ -408,7 +408,7 @@ html:has(.sky-landing) {
     font: 700 14px var(--font-sans);
 }
 .sky-landing .feature p {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 12px;
     line-height: 1.8;
     margin: 9px 0 0;
@@ -429,13 +429,13 @@ html:has(.sky-landing) {
     margin: 0 0 8px;
 }
 .sky-landing .cta p {
-    color: var(--primary);
+    color: var(--primary-text);
     margin: 0;
     font-size: 13px;
 }
 .sky-landing footer {
     border-top: 1px solid var(--stroke);
-    color: var(--primary);
+    color: var(--primary-text);
     padding: 26px 0;
     display: flex;
     justify-content: space-between;
@@ -530,7 +530,7 @@ html:has(.sky-landing) {
     margin: 0;
 }
 .sky-landing .preview-label {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 10px;
 }
 .sky-landing .skip-link {
@@ -577,7 +577,7 @@ html:has(.sky-landing) {
     }
 }
 .sky-landing .plans-link {
-    color: var(--primary);
+    color: var(--primary-text);
     text-decoration: underline;
 }
 
@@ -633,7 +633,7 @@ html:has(.sky-landing) {
 }
 .sky-landing .caller small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
@@ -676,7 +676,7 @@ html:has(.sky-landing) {
     flex: none;
     font: 800 22px var(--font-sans);
     font-variant-numeric: tabular-nums;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .outcomes,
 .sky-landing .callactions {
@@ -726,7 +726,7 @@ html:has(.sky-landing) {
     background: color-mix(in srgb, #25d366 13%, transparent);
 }
 .sky-landing .callactions .next {
-    color: var(--primary);
+    color: var(--primary-text);
     background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 .sky-landing .queue {
@@ -741,7 +741,7 @@ html:has(.sky-landing) {
 }
 .sky-landing .queuehead small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     margin-top: 3px;
     font-size: 10px;
 }
@@ -784,7 +784,7 @@ html:has(.sky-landing) {
     width: 15px;
     height: 15px;
     flex: none;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .queue li div {
     flex: 1;
@@ -805,7 +805,7 @@ html:has(.sky-landing) {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.4px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .queue li em.queued {
     color: var(--text-secondary);
@@ -885,7 +885,7 @@ html:has(.sky-landing) {
     animation: fv-in 0.4s ease both;
 }
 .sky-landing .queue li em.next {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-landing .feature .fv-art {
     margin: 0 0 18px;
@@ -986,7 +986,7 @@ html:has(.sky-landing) {
 .home-sample {
     display: block;
     margin-top: 16px;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 11px;
     text-align: center;
 }
@@ -1048,7 +1048,7 @@ html:has(.sky-landing) {
 }
 .home-benefits span {
     font: 800 14px var(--font-sans);
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .home-benefits h3 {
     margin: 26px 0 10px;
@@ -1094,7 +1094,7 @@ html:has(.sky-landing) {
     flex: none;
     width: 22px;
     height: 22px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .home-usecase-list button:hover,
 .home-usecase-list button.active {
@@ -1170,7 +1170,7 @@ html:has(.sky-landing) {
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .home-transcript li p {
     padding: 12px 14px;
@@ -1235,7 +1235,7 @@ html:has(.sky-landing) {
 .home-security svg {
     width: 26px;
     height: 26px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .home-security h3,
 .home-start h3 {
@@ -1362,7 +1362,7 @@ html:has(.sky-landing) {
 .home-faq summary svg {
     flex: none;
     width: 18px;
-    color: var(--primary);
+    color: var(--primary-text);
     transition: transform 0.2s;
 }
 .home-faq details[open] summary svg {

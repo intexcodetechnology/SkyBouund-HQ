@@ -3,6 +3,7 @@ import { Link, usePage } from "@inertiajs/react";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import AppSidebar from "@/components/app-sidebar";
+import LiveReminders from "@/components/live-reminders";
 import { navigationForRole, navigationMatches } from "@/lib/app-navigation";
 import { useSidebarCollapse } from "@/hooks/use-sidebar-collapse";
 import { AppNavigationContext } from "@/hooks/use-app-navigation";
@@ -34,7 +35,10 @@ export default function AppLayout({
     const page = usePage<{ auth: { user: User; platformAdmin?: boolean; portalRole?: string } }>();
     const { workspace, flash } = useWorkspace();
     const [open, setOpen] = useState(false);
-    const { collapsed, mobile, toggle } = useSidebarCollapse(page.props.auth.user.id);
+    const { collapsed, mobile, toggle } = useSidebarCollapse(
+        page.props.auth.user.id,
+        page.props.auth.platformAdmin ? "super_admin" : (page.props.auth.portalRole ?? "subscriber"),
+    );
     useEffect(() => {
         if (!mobile) setOpen(false);
     }, [mobile]);
@@ -59,6 +63,7 @@ export default function AppLayout({
     const pageTitle = pageTitles[path] ?? Object.entries(pageTitles).find(
         ([url]) => path.startsWith(`${url}/`),
     )?.[1];
+    const currentPageTitle = current?.title ?? pageTitle ?? (isPlatform ? "Owner Account Settings" : "Account Settings");
     const user = page.props.auth.user;
     const roleLabel = isPlatform
         ? "Super Admin"
@@ -94,25 +99,24 @@ export default function AppLayout({
             <div className="hq-main" inert={mobile && open}>
                 {!accountSettings && (
                     <header className="hq-header">
-                        <Button
-                            id="mobile-navigation-toggle"
-                            className="hq-mobile-toggle"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={open ? "Close navigation" : "Open navigation"}
-                            aria-controls="workspace-sidebar"
-                            aria-expanded={open}
-                            onClick={() => setOpen(!open)}
-                        >
-                            {open ? <X /> : <Menu />}
-                        </Button>
                         <div className="hq-header-title">
-                            <h1>
-                                {current?.title ??
-                                    pageTitle ??
-                                    (isPlatform ? "Owner Account Settings" : "Account Settings")}
-                            </h1>
+                            <Button
+                                id="mobile-navigation-toggle"
+                                className="hq-mobile-toggle"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={open ? "Close navigation" : "Open navigation"}
+                                aria-controls="workspace-sidebar"
+                                aria-expanded={open}
+                                onClick={() => setOpen(!open)}
+                            >
+                                {open ? <X /> : <Menu />}
+                            </Button>
+                            <h1 title={currentPageTitle}>{currentPageTitle}</h1>
                         </div>
+                        {!isPlatform && workspace && page.props.auth.portalRole === "agent" && (
+                            <LiveReminders userId={user.id} />
+                        )}
                         {!accountSettings && (
                             <Link
                                 href="/settings/profile"
@@ -131,7 +135,7 @@ export default function AppLayout({
                         )}
                     </header>
                 )}
-                <div className="hq-content">
+                <div className="hq-content" scroll-region="">
                     {flash?.notice && (
                         <div className="hq-notice" role="status">
                             {flash.notice}

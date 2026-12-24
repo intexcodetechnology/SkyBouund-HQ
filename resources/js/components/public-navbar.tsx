@@ -93,7 +93,7 @@ export default function PublicNavbar() {
                     aria-label="SkyBound HQ home"
                     onClick={() => setOpen(false)}
                 >
-                    <AppLogo />
+                    <AppLogo surface="dark" />
                     <span className="public-navbar__subtitle">
                         COMMAND CENTRE
                     </span>

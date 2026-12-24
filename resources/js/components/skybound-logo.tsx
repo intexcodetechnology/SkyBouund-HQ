@@ -1,12 +1,23 @@
 import type { ComponentProps } from 'react';
+import { useAppearance } from '@/hooks/use-appearance';
 import { skyboundBrand } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 
-export function SkyBoundLogo({ className, ...props }: ComponentProps<'img'>) {
+/**
+ * The wordmark. On light surfaces the "S" and "SkyBound" are black; on dark ones they are white.
+ * `surface="dark"` is for places that stay dark in both themes (sidebar, public navbar).
+ */
+export function SkyBoundLogo({
+    className,
+    surface = 'auto',
+    ...props
+}: ComponentProps<'img'> & { surface?: 'auto' | 'dark' | 'light' }) {
+    const { appearance } = useAppearance();
+    const light = surface === 'light' || (surface === 'auto' && appearance !== 'dark');
     return (
         <img
             {...props}
-            src={skyboundBrand.logo}
+            src={light ? skyboundBrand.logoOnLight : skyboundBrand.logo}
             width={skyboundBrand.logoWidth}
             height={skyboundBrand.logoHeight}
             alt="SkyBound HQ"

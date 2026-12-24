@@ -6,6 +6,7 @@ use App\Models\Billing\Subscription;
 use App\Models\ProductCategory;
 use App\Models\ProductModel;
 use App\Models\User;
+use App\Notifications\AgentInvitation;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\PayFirstService;
@@ -53,19 +54,34 @@ it('configures three database-priced packages without changing agreed snapshots'
     }
 });
 it('counts the admin slot and blocks agent creation beyond purchased capacity', function () {
-    $data = ['name' => 'TEST Agent', 'email' => 'test-agent@example.test', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    // The Admin only gives an email; the agent is invited and sets their own name and password.
+    $data = ['email' => 'test-agent@example.test'];
     $this->actingAs($this->owner)->post('/agents', $data)->assertRedirect()->assertSessionHasNoErrors();
     $agent = User::where('email', $data['email'])->firstOrFail();
-    expect($agent->password_change_required)->toBeTruthy();
+    expect($agent->password_change_required)->toBeFalsy();
     expect($agent->user_code)->toBe('AG-'.now('Asia/Kuala_Lumpur')->format('y').'-0001');
     expect($agent->agent_code)->toBe($agent->user_code);
-    $this->post('/agents', [...$data, 'email' => 'overflow@example.test'])->assertStatus(422);
+    Notification::assertSentTo($agent, AgentInvitation::class, 1);
+    expect($agent->hasVerifiedEmail())->toBeFalse();
+    $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.email_verified_at', null));
+    $this->post('/agents/'.$agent->id.'/verification')->assertRedirect()->assertSessionHas('success');
+    Notification::assertSentTo($agent, AgentInvitation::class, 2);
+    $this->post('/agents', ['email' => 'overflow@example.test'])->assertStatus(422);
     expect(User::where('email', 'overflow@example.test')->exists())->toBeFalse();
-    $this->actingAs($agent)->get('/dashboard')->assertRedirect('/settings/temporary-password');
-    $this->post('/settings/temporary-password', ['current_password' => $data['password'], 'password' => 'New-Strong!Password123', 'password_confirmation' => 'New-Strong!Password123'])->assertRedirect('/dashboard');
-    expect($agent->fresh()->password_change_required)->toBeFalsy();
-    $agent->forceFill(['email_verified_at' => now()])->save();
-    $this->actingAs($agent->fresh())->get('/billing')->assertForbidden();
+
+    // The invitation link verifies the email and lets the agent choose a name and password, then sends them to sign in.
+    auth()->logout();
+    $link = AgentInvitation::url($agent);
+    $this->get($link)->assertOk()->assertInertia(fn ($p) => $p->component('auth/agent-setup')->where('email', $data['email']));
+    $this->get(str_replace('signature=', 'signature=x', $link))->assertForbidden();
+    $this->post($link, ['name' => 'TEST Agent', 'password' => 'weak', 'password_confirmation' => 'weak'])->assertSessionHasErrors('password');
+    $this->post($link, ['name' => 'TEST Agent', 'password' => 'New-Strong!Password123', 'password_confirmation' => 'New-Strong!Password123'])->assertRedirect('/login');
+    $agent->refresh();
+    expect($agent->hasVerifiedEmail())->toBeTrue()->and($agent->name)->toBe('TEST Agent');
+    $this->get($link)->assertRedirect('/login');
+    $this->post('/login', ['email' => $data['email'], 'password' => 'New-Strong!Password123']);
+    $this->assertAuthenticatedAs($agent);
+    $this->get('/billing')->assertForbidden();
 });
 it('lets only the admin holding extra seats create agents beyond the plan', function () {
     $second = User::factory()->create();
@@ -75,7 +91,7 @@ it('lets only the admin holding extra seats create agents beyond the plan', func
     setPermissionsTeamId($this->org);
     $second->assignRole('organization_admin');
     setPermissionsTeamId(null);
-    $data = ['name' => 'TEST Agent', 'password' => 'Strong-Test!Password123', 'password_confirmation' => 'Strong-Test!Password123'];
+    $data = []; // Only an email is needed; the agent sets their own name and password.
     $this->actingAs($this->owner)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 0)->where('usage.own_extra', 0));
     $this->post('/agents', [...$data, 'email' => 'first@example.test'])->assertStatus(422);
     $this->actingAs($second)->get('/agents')->assertInertia(fn ($p) => $p->where('usage.available', 1)->where('usage.own_extra', 1));
@@ -83,14 +99,15 @@ it('lets only the admin holding extra seats create agents beyond the plan', func
     $this->post('/agents', [...$data, 'email' => 'third@example.test'])->assertStatus(422);
     $agent = User::where('email', 'second@example.test')->firstOrFail();
     $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $this->owner->id])->assertSessionHasErrors('manager_user_id');
-    expect($agent->fresh()->name)->toBe('TEST Agent');
+    expect($agent->fresh()->name)->toBe('second');
     $this->patch('/agents/'.$agent->id, ['name' => 'TEST Renamed', 'manager_user_id' => $second->id])->assertSessionHasNoErrors();
     $this->get('/agents')->assertOk();
 });
 it('increases prorated capacity only once after verified successful payment', function () {
     $service = app(AgentCapacity::class);
     $order = $service->checkout($this->owner, $this->sub, 1);
-    expect($order->snapshot['subtotal'])->toBeGreaterThanOrEqual(5999)->toBeLessThanOrEqual(6001);
+    // Full monthly price per extra agent, no proration.
+    expect($order->snapshot['subtotal'])->toBe(12000);
     expect($this->sub->fresh()->extra_user_slots)->toBe(0);
     $pay = app(PayFirstService::class);
     $payment = $pay->attempt($order, 'Demo Bank A');
@@ -184,4 +201,86 @@ it('invalidates unpaid renewal quotes after verified additional capacity and blo
     expect($renewal->fresh()->status)->toBe('cancelled');
     $future = Subscription::create(['buyer_id' => $this->owner->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'period_start' => $this->sub->period_end, 'period_end' => $this->sub->period_end->addMonth(), 'snapshot' => $this->sub->snapshot, 'billing_details' => $this->sub->billing_details]);
     expect(fn () => app(AgentCapacity::class)->quote($this->sub->fresh(), 1))->toThrow(HttpException::class);
+});
+
+it('limits each admin to the agents who report to them', function () {
+    $this->sub->update(['snapshot' => [...$this->sub->snapshot, 'limits' => ['users' => 10, 'agents' => 10, 'branches' => 1]]]);
+    $second = User::factory()->create();
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $second->id, 'active' => true]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $second->id, 'active' => true, 'is_admin' => true]);
+    $agent = fn (string $code, ?int $manager) => tap(User::factory()->create(['agent_code' => $code, 'user_code' => $code]), function ($user) use ($manager) {
+        DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $user->id, 'active' => true, 'manager_user_id' => $manager]);
+        DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $user->id, 'is_admin' => false, 'active' => true]);
+        setPermissionsTeamId($this->org);
+        $user->assignRole('agent');
+        setPermissionsTeamId(null);
+    });
+    setPermissionsTeamId($this->org);
+    $second->assignRole('organization_admin');
+    setPermissionsTeamId(null);
+    $mine = $agent('AG-MINE', $this->owner->id);
+    $nested = $agent('AG-NESTED', $mine->id);
+    $theirs = $agent('AG-THEIRS', $second->id);
+    $loose = $agent('AG-LOOSE', null);
+
+    $this->actingAs($this->owner)->get('/agents')->assertInertia(fn ($p) => $p->has('agents', 3)
+        ->where('agents', fn ($rows) => collect($rows)->pluck('agent_code')->sort()->values()->all() === ['AG-LOOSE', 'AG-MINE', 'AG-NESTED'])
+        ->where('agents', fn ($rows) => collect($rows)->firstWhere('agent_code', 'AG-NESTED')['manager_code'] === 'AG-MINE'));
+    $this->get('/agents/'.$theirs->id.'/customers')->assertNotFound();
+    $this->post('/agents/'.$theirs->id.'/status', ['status' => 'suspended'])->assertNotFound();
+    $this->post('/agents/'.$theirs->id.'/password-reset')->assertNotFound();
+    $this->get('/customers?agent='.$theirs->id)->assertForbidden();
+    $this->getJson('/agents/'.$nested->id.'/customers')->assertOk();
+    $this->patch('/agents/'.$nested->id, ['name' => 'TEST Nested', 'manager_user_id' => $theirs->id])->assertSessionHasErrors('manager_user_id');
+    $this->patch('/agents/'.$mine->id, ['name' => 'TEST Mine', 'manager_user_id' => $nested->id])->assertSessionHasErrors('manager_user_id');
+    $this->patch('/agents/'.$loose->id, ['name' => 'TEST Loose', 'manager_user_id' => $this->owner->id])->assertSessionHasNoErrors();
+
+    $this->actingAs($second)->get('/agents')->assertInertia(fn ($p) => $p->has('agents', 1)->where('agents.0.agent_code', 'AG-THEIRS'));
+    $this->get('/agents/'.$mine->id.'/customers')->assertNotFound();
+});
+
+it('shows an admin their agent\'s work and lets the agent clear reminders', function () {
+    $this->sub->update(['snapshot' => [...$this->sub->snapshot, 'limits' => ['users' => 10, 'agents' => 10, 'branches' => 1]]]);
+    $agent = User::factory()->create(['agent_code' => 'AG-WORK', 'user_code' => 'AG-WORK', 'email_verified_at' => now()]);
+    DB::table('branch_memberships')->insert(['organisation_id' => $this->org, 'branch_id' => $this->branch, 'user_id' => $agent->id, 'active' => true, 'manager_user_id' => $this->owner->id]);
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $agent->id, 'is_admin' => false, 'active' => true]);
+    setPermissionsTeamId($this->org);
+    $agent->assignRole('agent');
+    setPermissionsTeamId(null);
+    $customer = (string) Str::uuid();
+    $lead = (string) Str::uuid();
+    DB::table('customers')->insert(['id' => $customer, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'display_name' => 'TEST Caller', 'phone' => '+60111111111', 'lifecycle_status' => 'pending', 'version' => 1, 'assigned_user_id' => $agent->id, 'created_at' => now()->subDays(6), 'updated_at' => now()->subDays(6)]);
+    DB::table('leads')->insert(['id' => $lead, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'customer_id' => $customer, 'action_status' => 'no_answer', 'version' => 1, 'created_at' => now()->subDays(5), 'updated_at' => now()->subDays(5)]);
+    DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'lead_id' => $lead, 'assigned_user_id' => $agent->id, 'title' => 'TEST call back', 'due_on' => now()->subDays(2)->toDateString(), 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('agents/show')
+        ->where('agent.agent_code', 'AG-WORK')
+        ->where('stats.customers', 1)->where('stats.calling', 1)->where('stats.overdue', 1)
+        ->where('calling.0.waiting_days', 5)
+        ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
+    $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/admin')->missing('managerReminders')->has('sentReminders'));
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
+    $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
+
+    $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertNotFound();
+    $this->actingAs($agent)->get('/agents/'.$agent->id)->assertForbidden();
+    $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'x'])->assertForbidden();
+    // Admins and agents get separate dashboards, each with only its own data.
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/agent')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
+    $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
+    expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));
+    $this->getJson('/dashboard/reminders/live')->assertOk()->assertJsonCount(0, 'reminders');
+
+    // Auto-dialer attempts reach the Admin's calling list, and stay out of Recent work.
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->where('calling.0.attempts', null));
+    $this->actingAs($agent)->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'no_answer'])->assertNoContent();
+    $this->travel(1)->seconds(); // Attempts are ordered by time; keep the two apart.
+    $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'skipped'])->assertNoContent();
+    $this->postJson('/auto-dialing/attempts', ['customer_id' => $customer, 'result' => 'nonsense'])->assertUnprocessable();
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p
+        ->where('calling.0.attempts.count', 2)->where('calling.0.attempts.no_answer', 2)->where('calling.0.attempts.last_result', 'skipped')
+        ->where('activity', fn ($items) => ! collect($items)->pluck('action')->contains('customer.call_attempt')));
 });

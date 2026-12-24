@@ -363,8 +363,9 @@ final class PlatformPresentation
         $membership = '(SELECT m.organisation_id FROM branch_memberships m WHERE m.user_id = u.id AND m.active = 1 ORDER BY m.id LIMIT 1)';
         $accounts = $db->table('users as u')->leftJoin('pending_organisation_registrations as r', 'r.user_id', '=', 'u.id')
             ->where('u.account_status', '!=', 'deleted')
-            ->when($subscribers, fn ($q) => $q->whereNotNull('r.id')->addSelect('r.phone'))
-            ->addSelect('u.id', 'u.user_code', 'u.name', 'u.email', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+            ->when($subscribers, fn ($q) => $q->whereNotNull('r.id'))
+            ->select('u.id', 'u.user_code', 'u.name', 'u.email', 'u.avatar_preset', 'u.account_status', 'u.platform_role', 'u.created_at', 'u.last_login_at', 'r.company_name as registered_company')
+            ->selectRaw('COALESCE(u.phone, r.phone) as phone')
             ->selectRaw("COALESCE(r.organisation_id, {$membership}) as organisation_id")
             ->selectRaw('r.id IS NOT NULL as is_owner')
             ->selectSub($this->workspaceRole(), 'workspace_role')
@@ -427,6 +428,10 @@ match ($f['role']) {
             $q->orderByRaw('(period_end IS NULL OR period_end <= ?)', [$now]);
         }
         $rows = $q->orderBy($sort, $f['direction'] ?? 'asc')->orderBy('id')->offset(($page - 1) * 30)->limit(30)->get();
+        foreach ($rows as $row) {
+            $row->avatar = isset(User::AVATAR_PRESETS[$row->avatar_preset ?? '']) ? "/avatars/{$row->avatar_preset}.svg" : null;
+            unset($row->avatar_preset);
+        }
         if ($section === 'Users') {
             $teams = $this->teams($rows->whereNotNull('workspace_role')->pluck('id'));
             foreach ($rows as $row) {

@@ -54,7 +54,8 @@ test('sidebar profile opens settings and footer logout terminates the session', 
     await page
         .getByRole('button', { name: 'Collapse sidebar', exact: true })
         .click();
-    await expect(page.locator('.hq-topbar-profile .hq-avatar')).toBeVisible();
+    await expect(page.locator('.hq-topbar-profile')).toHaveCount(0);
+    await expect(page.locator('.settings-user-card .settings-avatar')).toBeVisible();
     await expect(page.locator('.hq-sidebar-profile')).toBeHidden();
     await page.screenshot({
         path: 'design/previews/sidebar-reference-collapsed.png',
@@ -77,33 +78,33 @@ test('sidebar toggle persists, adjusts content and keeps navigation and tooltips
     await page
         .getByRole('button', { name: 'Collapse sidebar', exact: true })
         .click();
-    await expect(sidebar).toHaveCSS('width', '80px');
-    await expect(main).toHaveCSS('margin-left', '80px');
+    await expect(sidebar).toHaveCSS('width', '70px');
+    await expect(main).toHaveCSS('margin-left', '70px');
     await expect(page.locator('.hq-logo')).toBeVisible();
     await expect(page.locator('.hq-brand strong')).toBeHidden();
     expect(
         await page.evaluate(() =>
             localStorage.getItem(
                 'skybound.sidebar.collapsed.user.' +
-                    document.documentElement.dataset.sidebarUser,
+                    document.documentElement.dataset.sidebarUser + '.role.' + document.documentElement.dataset.sidebarRole,
             ),
         ),
     ).toBe('true');
     const customers = page.getByRole('link', {
-        name: 'Customer Database',
+        name: 'Agent Management',
         exact: true,
     });
     await customers.hover();
-    await expect(page.getByRole('tooltip')).toHaveText('Customer Database');
+    await expect(page.getByRole('tooltip')).toHaveText('Agent Management');
     await customers.click();
     await expect(
         page
-            .getByRole('heading', { name: 'Customer Database', exact: true })
+            .getByRole('heading', { name: 'Agent Management', exact: true })
             .first(),
     ).toBeVisible();
     await expect(customers).toHaveAttribute('aria-current', 'page');
     await page.reload();
-    await expect(sidebar).toHaveCSS('width', '80px');
+    await expect(sidebar).toHaveCSS('width', '70px');
     await page.screenshot({
         path: info.outputPath('sidebar-collapsed.png'),
         fullPage: true,
@@ -130,19 +131,18 @@ test('sidebar toggle persists, adjusts content and keeps navigation and tooltips
 test('tablet and mobile remain responsive without resetting desktop or theme preferences', async ({
     page,
 }, info) => {
-    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await login(page);
     const sidebar = page.locator('#workspace-sidebar');
-    await expect(sidebar).toHaveCSS('width', '80px');
-    await page
-        .getByRole('button', { name: 'Expand sidebar', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+    await expect(sidebar).toHaveCSS('width', '70px');
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(sidebar).not.toBeInViewport();
+    await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
     await expect(sidebar).toHaveCSS('width', '290px');
-    await page.reload();
-    await expect(sidebar).toHaveCSS('width', '290px');
-    await page
-        .getByRole('button', { name: 'Collapse sidebar', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Close sidebar', exact: true }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(sidebar).toHaveCSS('width', '70px');
     await page.goto('/settings/profile');
     await page
         .getByRole('radiogroup', { name: 'Sidebar appearance', exact: true })
@@ -189,7 +189,7 @@ test('tablet and mobile remain responsive without resetting desktop or theme pre
         await page.evaluate(() =>
             localStorage.getItem(
                 'skybound.sidebar.collapsed.user.' +
-                    document.documentElement.dataset.sidebarUser,
+                    document.documentElement.dataset.sidebarUser + '.role.' + document.documentElement.dataset.sidebarRole,
             ),
         ),
     ).toBe('true');
@@ -199,6 +199,6 @@ test('tablet and mobile remain responsive without resetting desktop or theme pre
         ),
     ).toBe(true);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await expect(sidebar).toHaveCSS('width', '80px');
+    await expect(sidebar).toHaveCSS('width', '70px');
     await expect(page.locator('html')).toHaveClass(/dark/);
 });

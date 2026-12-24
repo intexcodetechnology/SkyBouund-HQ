@@ -1,0 +1,98 @@
+[
+  {
+    "width": 1440,
+    "matched": [
+      "sidebar",
+      "brand",
+      "collapse",
+      "item",
+      "icon",
+      "footer",
+      "profile",
+      "logout",
+      "theme",
+      "themeButton",
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 319.51251220703125,
+    "headerHeight": 84.23750305175781,
+    "rootFont": "16px"
+  },
+  {
+    "width": 1366,
+    "matched": [
+      "sidebar",
+      "brand",
+      "collapse",
+      "item",
+      "icon",
+      "footer",
+      "profile",
+      "logout",
+      "theme",
+      "themeButton",
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 318,
+    "headerHeight": 79.92500305175781,
+    "rootFont": "16px"
+  },
+  {
+    "width": 1024,
+    "matched": [
+      "sidebar",
+      "brand",
+      "collapse",
+      "item",
+      "icon",
+      "footer",
+      "profile",
+      "logout",
+      "theme",
+      "themeButton",
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 310.9875183105469,
+    "headerHeight": 72,
+    "rootFont": "16px"
+  },
+  {
+    "width": 768,
+    "matched": [
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 64.5374984741211,
+    "headerHeight": 60,
+    "rootFont": "16px"
+  },
+  {
+    "width": 390,
+    "matched": [
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 62.400001525878906,
+    "headerHeight": 60,
+    "rootFont": "16px"
+  },
+  {
+    "width": 320,
+    "matched": [
+      "header",
+      "title",
+      "avatar"
+    ],
+    "titleX": 62.400001525878906,
+    "headerHeight": 60,
+    "rootFont": "16px"
+  }
+]

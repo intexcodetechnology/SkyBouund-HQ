@@ -92,12 +92,10 @@ final class AgentCapacity
         abort_unless($rate > 0 && ($c['extra_agent_billing'] ?? null) === 'prorated_to_renewal', 422, 'Additional agent pricing has not been configured.');
         abort_unless($parent->status === 'active' && $parent->period_start && $parent->period_end?->isFuture(), 409, 'An active subscription is required.');
         abort_if(Subscription::where('organisation_id', $parent->organisation_id)->where('purchase_type', 'subscription')->where('status', 'active')->where('period_start', '>=', $parent->period_end)->exists(), 409, 'A prepaid future renewal exists. Contact the administrator to reconcile additional capacity with that renewal before purchasing.');
-        $total = max(1, $parent->period_end->timestamp - $parent->period_start->timestamp);
-        $remaining = min($total, max(0, $parent->period_end->timestamp - now()->timestamp));
+        // Each extra agent is charged the full monthly price up front, with no proration, and the same amount is added to every renewal.
         $monthly = $rate * $quantity;
-        $amount = (int) ceil($monthly * ($parent->cycle === 'yearly' ? 12 : 1) * $remaining / $total);
 
-        return ['quantity' => $quantity, 'monthly_amount' => $monthly, 'subtotal' => $amount, 'renewal_date' => $parent->period_end->toIso8601String()];
+        return ['quantity' => $quantity, 'monthly_amount' => $monthly, 'subtotal' => $monthly, 'renewal_date' => $parent->period_end->toIso8601String()];
     }
 
     public function checkout(User $actor, Subscription $parent, int $quantity): Subscription
@@ -118,7 +116,10 @@ final class AgentCapacity
             $config = app(BillingConfiguration::class)->get();
             $tax = ($config['tax_mode'] ?? 'none') === 'configured' ? intdiv($quote['subtotal'] * (int) $config['tax_basis_points'] + 5000, 10000) : 0;
 
-            return Subscription::create(['purchase_type' => 'extra_users', 'parent_subscription_id' => $parent->id, 'buyer_id' => $actor->id, 'organisation_id' => $parent->organisation_id, 'plan_id' => $parent->plan_id, 'cycle' => $parent->cycle, 'status' => 'pending_payment', 'payment_mode' => 'dummy', 'checkout_expires_at' => min(now()->addMinutes(30), $parent->period_end), 'billing_details' => $parent->billing_details, 'snapshot' => [...$snapshot, 'name' => $quote['quantity'].' additional agent slot(s)', 'subtotal' => $quote['subtotal'], 'tax' => $tax, 'total' => $quote['subtotal'] + $tax, 'extra_users' => $quote, 'test_document' => true]]);
+            return Subscription::create(['purchase_type' => 'extra_users', 'parent_subscription_id' => $parent->id, 'buyer_id' => $actor->id, 'organisation_id' => $parent->organisation_id, 'plan_id' => $parent->plan_id, 'cycle' => $parent->cycle, 'status' => 'pending_payment', 'payment_mode' => 'dummy', 'checkout_expires_at' => min(now()->addMinutes(30), $parent->period_end), 'billing_details' => $parent->billing_details, 'snapshot' => [...$snapshot, 'name' => $quote['quantity'].' additional agent slot(s)', 'subtotal' => $quote['subtotal'], 'tax' => $tax, 'total' => $quote['subtotal'] + $tax, 'extra_users' => $quote, 'test_document' => true,
+                // The invoice and receipt need the issuer and tax details, which a test entitlement's snapshot may not carry.
+                'tax_mode' => $config['tax_mode'] ?? 'none', 'tax_basis_points' => (int) ($config['tax_basis_points'] ?? 0), 'tax_label' => $config['tax_label'] ?? null,
+                'issuer' => array_intersect_key($config, array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id']))]]);
         }, 3);
     }
 

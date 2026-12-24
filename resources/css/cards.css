@@ -104,7 +104,7 @@
                 :not(:where(.hq-shell *))
             )
             :is(h1, h2, h3, [data-slot='card-title'], .card-action) {
-            color: var(--primary);
+            color: var(--primary-text);
         }
         &:is(
             a[href],
@@ -139,7 +139,7 @@
                     :not(:where(.hq-shell *))
                 )
                 :is(h1, h2, h3, [data-slot='card-title'], .card-action) {
-                color: var(--primary);
+                color: var(--primary-text);
             }
             &:is(
                 a[href],

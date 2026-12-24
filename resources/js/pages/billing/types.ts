@@ -23,6 +23,8 @@ export type Pricing = {
     payment_instructions: string;
 };
 export type Order = {
+    /** 'subscription' for a plan, 'extra_users' for extra agents bought from Agent Management. */
+    purchase_type?: string;
     payment_mode?: 'dummy' | 'live';
     entitlement_source: 'paid' | 'internal_test';
     id: string;

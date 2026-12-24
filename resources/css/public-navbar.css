@@ -6,6 +6,13 @@ html:has(.public-navbar) {
     scroll-behavior: smooth;
 }
 .public-navbar {
+    --background: #0a0a0a;
+    --border: #262626;
+    --foreground: #fafafa;
+    --text-secondary: #a3a3a3;
+    --primary-text: #ffffff;
+    --surface: #171717;
+    --accent: #1f1f1f;
     position: sticky;
     top: 0;
     z-index: 50;
@@ -78,7 +85,7 @@ html:has(.public-navbar) {
 .public-navbar__link[aria-current],
 .public-navbar__login:hover,
 .public-navbar__login[aria-current] {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .public-navbar__link::after {
     content: '';

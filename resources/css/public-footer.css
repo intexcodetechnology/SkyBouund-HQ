@@ -26,7 +26,7 @@
 .public-footer-logo {
     display: block;
     max-width: 240px;
-    color: var(--primary);
+    color: var(--primary-text);
     text-decoration: none;
 }
 .public-footer-logo span {
@@ -64,7 +64,7 @@
 }
 .public-footer nav a:hover,
 .public-footer nav a:focus-visible {
-    color: var(--primary);
+    color: var(--primary-text);
     text-decoration: underline;
 }
 .public-footer a:focus-visible {

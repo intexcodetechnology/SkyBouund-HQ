@@ -84,7 +84,7 @@ test('Super Admin management has one full-width sidebar while personal settings 
             .getByRole('button', { name: 'Collapse sidebar', exact: true })
             .click();
         await page.goto('/platform/payments');
-        await expect(page.locator('.hq-sidebar')).toHaveCSS('width', '80px');
+        await expect(page.locator('.hq-sidebar')).toHaveCSS('width', '70px');
         expect((await page.locator('.hq-content').boundingBox())!.x).toBe(80);
         await page
             .getByRole('link', { name: 'Account settings', exact: true })
@@ -104,7 +104,7 @@ test('Super Admin management has one full-width sidebar while personal settings 
             await expect(page.locator('.settings-shell')).toHaveCount(1);
             await expect(page.locator('.hq-sidebar')).toHaveCSS(
                 'width',
-                '80px',
+                '70px',
             );
             await expect(navigation.getByRole('link')).toHaveCount(8);
             await expect(

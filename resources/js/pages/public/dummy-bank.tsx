@@ -346,9 +346,13 @@ export default function DummyBank({
                 </form>
             )}
             <p className="dummy-back-link">
-                <Link href={order.organisation_id ? "/billing" : "/plans"}>
-                    {order.organisation_id ? "Back to Billing" : "Back to Plans"}
-                </Link>
+                {order.purchase_type === "extra_users" ? (
+                    <Link href="/agents">Back to Agent Management</Link>
+                ) : (
+                    <Link href={order.organisation_id ? "/billing" : "/plans"}>
+                        {order.organisation_id ? "Back to Billing" : "Back to Plans"}
+                    </Link>
+                )}
             </p>
         </SubscriptionShell>
     );

@@ -20,7 +20,7 @@
     padding: 10px 16px;
     clip-path: none;
     background: var(--surface);
-    color: var(--primary);
+    color: var(--primary-text);
     border-radius: 8px;
 }
 .sky-portal {
@@ -83,7 +83,7 @@
         ),
         radial-gradient(
             ellipse at 95% 85%,
-            color-mix(in srgb, var(--sidebar-green, #156f4e) 70%, var(--accent)),
+            color-mix(in srgb, var(--sidebar-green, #5c4300) 70%, var(--accent)),
             transparent 70%
         ),
         linear-gradient(145deg, var(--accent), var(--background) 70%);
@@ -126,7 +126,7 @@
     max-width: 100%;
 }
 .sky-portal .intro-copy .eyebrow {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 13px;
     font-weight: 800;
     letter-spacing: 1.3px;
@@ -156,7 +156,7 @@
     min-width: 0;
 }
 .sky-portal .pill {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 1.6px;
@@ -216,7 +216,7 @@
     top: 17px;
     width: 20px;
     height: 20px;
-    color: var(--primary);
+    color: var(--primary-text);
     pointer-events: none;
 }
 .sky-portal .password input {
@@ -237,7 +237,7 @@
     cursor: pointer;
 }
 .sky-portal .showpass:hover {
-    color: var(--primary);
+    color: var(--primary-text);
     background: var(--accent);
 }
 .sky-portal .assists {
@@ -267,7 +267,7 @@
 .sky-portal .textlink,
 .sky-portal .signup a,
 .sky-portal .registration-terms a {
-    color: var(--primary);
+    color: var(--primary-text);
     font-weight: 700;
 }
 .sky-portal a:hover {
@@ -319,7 +319,7 @@
     padding: 12px 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 13px;
 }
 .sky-portal .field-error {
@@ -343,7 +343,7 @@
 }
 .sky-portal .admin-security svg {
     flex-shrink: 0;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-portal .registration-summary {
     padding: 14px 16px;
@@ -355,7 +355,7 @@
     overflow-wrap: anywhere;
 }
 .sky-portal .registration-summary strong {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .sky-portal .registration-terms {
     display: flex;

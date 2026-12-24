@@ -49,7 +49,7 @@
     margin: 0 0 8px;
 }
 .checkout-details-screen h1 svg {
-    color: var(--primary);
+    color: var(--primary-text);
     flex-shrink: 0;
 }
 .checkout-details-screen .checkout-plan-description {
@@ -75,7 +75,7 @@
     position: absolute;
     top: 14px;
     left: 14px;
-    color: var(--primary);
+    color: var(--primary-text);
     pointer-events: none;
 }
 .checkout-details-screen .checkout-input-wrap input {
@@ -103,7 +103,7 @@
     padding: 10px 12px;
 }
 .checkout-legal-notice > svg {
-    color: var(--primary);
+    color: var(--primary-text);
     flex-shrink: 0;
     margin-top: 2px;
 }

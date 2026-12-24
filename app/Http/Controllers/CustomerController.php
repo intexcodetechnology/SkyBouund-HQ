@@ -8,6 +8,7 @@ use App\Models\CustomerList;
 use App\Models\Lead;
 use App\Models\ProductModel;
 use App\Models\Task;
+use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\CustomerService;
 use App\Services\CustomerValidation;
@@ -44,7 +45,7 @@ class CustomerController extends Controller
         $sort = $filters['sort'] ?? 'newest';
         $admin = app(WorkspaceAuthority::class)->admin($request->user());
         if ($filters['agent'] ?? null) {
-            abort_unless($admin && DB::table('branch_memberships')->where(app(TenantContext::class)->current())->where('user_id', $filters['agent'])->exists(), 403);
+            abort_unless($admin && ((int) $filters['agent'] === $request->user()->id || app(AgentTeam::class)->contains($request->user(), (int) $filters['agent'])), 403);
         }
         $lists = CustomerList::query()->withCount('customers')->latest()->orderByDesc('id')->get(['id', 'name', 'created_at']);
         $manualCount = Customer::whereNull('customer_list_id')->count();

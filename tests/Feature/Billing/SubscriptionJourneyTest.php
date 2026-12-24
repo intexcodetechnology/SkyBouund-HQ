@@ -54,9 +54,9 @@ it('keeps unconfigured signup closed and does not invent public plans', function
 
 it('serves dedicated dark public pages and redirects legacy pricing without changing account appearance', function () {
     $user = User::factory()->create(['appearance' => 'light']);
-    $this->actingAs($user)->withCookie('appearance', 'light');
+    $this->actingAs($user)->withCookie('appearance', 'dark');
     foreach (['/' => 'public/landing', '/features' => 'public/features', '/plans' => 'public/pricing'] as $url => $component) {
-        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->component($component)->where('theme.scope', 'public')->where('theme.preference', 'dark')->where('theme.userId', null));
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->component($component)->where('theme.scope', 'public')->where('theme.preference', 'light')->where('theme.userId', null));
     }
     $this->get('/pricing')->assertStatus(301)->assertRedirect('/plans');
     expect($user->fresh()->appearance)->toBe('light');

@@ -9,7 +9,7 @@
     min-width: 0;
 }
 .features-eyebrow {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
@@ -24,7 +24,7 @@
     margin-bottom: 24px;
 }
 .features-hero h1 span {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .features-intro {
     color: var(--text-secondary);
@@ -47,7 +47,7 @@
 .features-workflow-heading {
     display: flex;
     justify-content: space-between;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 12px;
     font-weight: 700;
     margin-bottom: 26px;
@@ -75,7 +75,7 @@
     background: var(--surface);
 }
 .features-flow-node svg {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .features-flow-node strong {
     font-size: 12px;
@@ -91,7 +91,7 @@
     border: 1px solid var(--border);
 }
 .features-flow-insights > svg {
-    color: var(--primary);
+    color: var(--primary-text);
     flex-shrink: 0;
 }
 .features-flow-insights strong {
@@ -137,7 +137,7 @@
     padding: 12px;
     border-radius: 12px;
     background: var(--accent);
-    color: var(--primary);
+    color: var(--primary-text);
     margin-bottom: 22px;
 }
 .features-card h3 {
@@ -160,7 +160,7 @@
     list-style: disc;
 }
 .features-card li::marker {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 @media (max-width: 1000px) {
     .sky-features .features-hero {
@@ -229,7 +229,7 @@
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    color: var(--primary);
+    color: var(--primary-text);
     background: var(--accent);
 }
 .features-steps li:nth-child(2) .features-step-icon {
@@ -238,7 +238,7 @@
 }
 .features-steps small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
@@ -414,7 +414,7 @@
 }
 .fv-tab-text small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
@@ -474,7 +474,7 @@
     opacity: 0.8;
 }
 .fv-sheet-row span {
-    color: var(--primary);
+    color: var(--primary-text);
     font-weight: 600;
 }
 .fv-sheet-row svg {
@@ -511,7 +511,7 @@
 .fv-profile-head div span,
 .fv-demo-caller small {
     display: block;
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
@@ -644,7 +644,7 @@
     color: var(--text-secondary);
 }
 .fv-next b {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 
 /* Try-it demo */
@@ -715,7 +715,7 @@
 .fv-demo-empty > svg {
     width: 40px;
     height: 40px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .fv-demo-empty p {
     max-width: 380px;
@@ -754,7 +754,7 @@
 .fv-clock {
     font-size: 24px;
     font-variant-numeric: tabular-nums;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .fv-ringbar {
     position: relative;
@@ -840,7 +840,7 @@
 .fv-demo-stats b {
     display: block;
     font-size: 22px;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .fv-demo-stats span {
     font-size: 11px;
@@ -877,7 +877,7 @@
     border-radius: 50%;
     font-size: 12px;
     font-weight: 800;
-    color: var(--primary);
+    color: var(--primary-text);
     background: var(--accent);
 }
 .fv-demo-queue div {
@@ -908,7 +908,7 @@
     color: #34d399;
 }
 .fv-demo-queue em.call-back {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .fv-demo-queue em.not-interested {
     color: #f87171;
@@ -995,7 +995,7 @@
 }
 .fv-art-tasks em {
     font-style: normal;
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .fv-art-agents {
     display: flex;
@@ -1074,7 +1074,7 @@
     padding: 4px 10px;
     border-radius: 6px;
     border: 1px solid var(--primary);
-    color: var(--primary);
+    color: var(--primary-text);
 }
 
 @keyframes fv-in {

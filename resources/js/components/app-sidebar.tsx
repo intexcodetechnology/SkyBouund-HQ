@@ -157,13 +157,9 @@ export default function AppSidebar({
                             </div>
                             <div>
                                 <strong>
-                                    <AppLogo />
+                                    <AppLogo surface="dark" />
                                 </strong>
-                                <small>
-                                    {isPlatform
-                                        ? 'Super Admin Portal'
-                                        : 'Command Centre'}
-                                </small>
+
                             </div>
                         </Link>
                         <Button

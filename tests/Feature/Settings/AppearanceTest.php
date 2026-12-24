@@ -14,28 +14,28 @@ class AppearanceTest extends TestCase
     public function test_public_pages_ignore_account_preferences_and_browser_cookie(): void
     {
         $user = User::factory()->create();
-        $user->forceFill(['appearance' => 'light'])->save();
+        $user->forceFill(['appearance' => 'dark'])->save();
         DB::connection('billing')->table('billing_settings')->insert([
             'id' => 1,
             'configuration' => json_encode(['policies_approved' => true, 'terms_content' => 'TEST ONLY terms fixture', 'privacy_content' => 'TEST ONLY privacy fixture', 'policy_version' => 'test']),
             'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->actingAs($user)->withCookie('appearance', 'light');
+        $this->actingAs($user)->withCookie('appearance', 'dark');
         foreach (['/', '/features', '/plans', '/legal/terms', '/legal/privacy', '/email/verify'] as $url) {
             $response = $this->get($url);
             if ($response->isRedirect() || $response->status() === 503) {
                 continue;
             }
             $response->assertOk();
-            $response->assertInertia(fn ($page) => $page->where('theme.scope', 'public')->where('theme.preference', 'dark')->where('theme.userId', null));
+            $response->assertInertia(fn ($page) => $page->where('theme.scope', 'public')->where('theme.preference', 'light')->where('theme.userId', null));
         }
-        $this->assertSame('light', $user->fresh()->appearance);
+        $this->assertSame('dark', $user->fresh()->appearance);
     }
 
-    public function test_guests_always_receive_dark_context_and_cannot_save_preferences(): void
+    public function test_guests_always_receive_light_context_and_cannot_save_preferences(): void
     {
         foreach (['/', '/login', '/super-admin/login', '/forgot-password', '/reset-password/test-token'] as $url) {
-            $this->withCookie('appearance', 'light')->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('theme.scope', 'public')->where('theme.preference', 'dark'));
+            $this->withCookie('appearance', 'dark')->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('theme.scope', 'public')->where('theme.preference', 'light'));
         }
         $this->patchJson('/settings/appearance', ['appearance' => 'light', 'user_id' => 1])->assertUnauthorized();
     }

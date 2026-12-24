@@ -46,7 +46,7 @@
     transition: color 200ms ease;
 }
 .legal-sidebar a[aria-current='page'] {
-    color: var(--primary);
+    color: var(--primary-text);
     font-weight: 650;
 }
 .legal-sidebar a[aria-current='page']::before {
@@ -59,7 +59,7 @@
 }
 .legal-sidebar a:hover,
 .legal-contents a:hover {
-    color: var(--primary);
+    color: var(--primary-text);
 }
 .legal-mobile-nav {
     display: none;
@@ -106,7 +106,7 @@
     margin-bottom: 28px;
 }
 .legal-draft strong {
-    color: var(--primary);
+    color: var(--primary-text);
     font-size: 13px;
 }
 .legal-document .legal-draft p {

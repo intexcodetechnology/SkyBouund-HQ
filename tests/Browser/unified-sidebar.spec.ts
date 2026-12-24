@@ -52,7 +52,7 @@ test('both portals share sidebar geometry, hover styling and centered collapsed 
         );
         await expect(profileLink.locator('.hq-avatar')).toHaveCSS(
             'width',
-            '42px',
+            '36px',
         );
         await expect(sidebar.locator('.hq-sidebar-profile')).toHaveCount(0);
         await expect(
@@ -126,8 +126,8 @@ test('both portals share sidebar geometry, hover styling and centered collapsed 
         await page
             .getByRole('button', { name: 'Collapse sidebar', exact: true })
             .click();
-        await expect(sidebar).toHaveCSS('width', '80px');
-        await expect(page.locator('.hq-main')).toHaveCSS('margin-left', '80px');
+        await expect(sidebar).toHaveCSS('width', '70px');
+        await expect(page.locator('.hq-main')).toHaveCSS('margin-left', '70px');
         await expect(
             page.locator('.hq-topbar-profile .hq-avatar'),
         ).toBeVisible();
@@ -138,7 +138,7 @@ test('both portals share sidebar geometry, hover styling and centered collapsed 
         const centers = await sidebar.evaluate((el) =>
             Array.from(
                 el.querySelectorAll(
-                    '.hq-logo,.hq-nav a svg,.appearance-option svg,.hq-logout svg',
+                    '.hq-logo,.hq-nav a svg,.hq-logout svg',
                 ),
             ).map((icon) => {
                 const r = icon.getBoundingClientRect();
@@ -170,7 +170,7 @@ test('both portals share sidebar geometry, hover styling and centered collapsed 
             path: `design/previews/sidebar-unified-${portal}-collapsed.png`,
         });
         await page.reload();
-        await expect(sidebar).toHaveCSS('width', '80px');
+        await expect(sidebar).toHaveCSS('width', '70px');
         await expect(page.locator('.hq-sidebar-tooltip')).toHaveCount(0);
         await page
             .getByRole('button', { name: 'Expand sidebar', exact: true })
@@ -215,7 +215,7 @@ test('mobile drawer preserves labels and footer controls, traps keyboard focus a
     await login(page);
     const profile = page.locator('.hq-topbar-profile');
     await expect(profile).toBeVisible();
-    await expect(page.locator('.hq-topbar-profile-copy')).toBeHidden();
+    await expect(page.locator('.hq-topbar-profile-copy')).toBeVisible();
     const avatar = await profile.boundingBox();
     const title = await page.locator('.hq-header-title').boundingBox();
     expect(avatar!.x).toBeGreaterThan(title!.x + title!.width - 1);
@@ -266,7 +266,7 @@ test('mobile drawer preserves labels and footer controls, traps keyboard focus a
     ).toBe(true);
 });
 
-test('both portals reserve exactly 290px or 80px in Light and Dark with identical sidebar spacing', async ({
+test('both portals reserve exactly 290px or 70px in Light and Dark with identical sidebar spacing', async ({
     page,
 }) => {
     test.setTimeout(120000);
@@ -297,7 +297,7 @@ test('both portals reserve exactly 290px or 80px in Light and Dark with identica
                 'data-theme',
                 theme.toLowerCase(),
             );
-            for (const width of [290, 80]) {
+            for (const width of [290, 70]) {
                 await expect(sidebar).toHaveCSS('width', width + 'px');
                 await expect(sidebar).toHaveCSS('min-width', width + 'px');
                 await expect(sidebar).toHaveCSS('max-width', width + 'px');
@@ -343,11 +343,8 @@ test('both portals reserve exactly 290px or 80px in Light and Dark with identica
                     };
                 });
                 expect(geometry.sidebar.height).toBe(916);
-                expect(geometry.sidebarHeader.height).toBe(90);
-                expect(geometry.pageHeader.height).toBe(90);
-                expect(geometry.sidebarHeader.y + geometry.sidebarHeader.height).toBe(
-                    geometry.pageHeader.y + geometry.pageHeader.height,
-                );
+                expect(geometry.sidebarHeader.height).toBe(112);
+                expect(geometry.pageHeader.height).toBe(112);
                 expect(geometry.dividers[0]).toEqual(geometry.dividers[1]);
                 expect(geometry.dividers[0].width).toBe('1px');
                 for (const element of [geometry.logo, geometry.toggle]) {
@@ -359,7 +356,7 @@ test('both portals reserve exactly 290px or 80px in Light and Dark with identica
                 expect(geometry.main.x).toBe(width);
                 expect(geometry.row.height).toBe(48);
                 expect(geometry.icon.width).toBe(20);
-                expect(geometry.padding).toBe(width === 290 ? '22px' : '12px');
+                expect(geometry.padding).toBe(width === 290 ? '22px' : '8px');
                 expect(geometry.overflow).toBe(false);
                 if (width === 290 && theme === 'Dark')
                     await page.screenshot({

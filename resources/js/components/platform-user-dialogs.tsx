@@ -82,6 +82,8 @@ export type DirectoryUser = {
     user_code: string | null;
     name: string;
     email: string;
+    phone?: string | null;
+    avatar?: string | null;
     account_status: string;
     platform_role: string | null;
     workspace_role: 'admin' | 'agent' | null;

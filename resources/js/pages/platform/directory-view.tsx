@@ -2,10 +2,8 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Armchair,
     ChevronRight,
-    Eye,
     Search,
     SlidersHorizontal,
-    Trash2,
     UserPlus,
     Users,
     X,
@@ -22,12 +20,9 @@ import {
     AddUserDialog,
     DeleteUserDialog,
     ManageSeatsDialog,
-    RoleBadge,
-    StatusPill,
     UserDetailsDialog,
     daysLeft,
     deletable,
-    initials,
     roleLabel,
     words,
     type DirectoryUser,
@@ -37,6 +32,12 @@ import {
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
 import { Empty, Panel } from '@/components/workspace';
+import {
+    CardAction,
+    PersonCard,
+    PersonCards,
+    type CardLine,
+} from '@/components/person-card';
 const roleOptions: Record<string, string> = {
     super_admin: 'Super Admin',
     admin: 'Admin',
@@ -141,31 +142,26 @@ function SeatUse({ row }: { row: Subscriber }) {
     );
 }
 
-/** Plan, period end and seat columns of the Subscribers page. */
-function SubscriptionCells({ row }: { row: Subscriber }) {
-    return (
-        <>
-            <td className="hq-plan-cell">
-                {row.plan ? (
-                    <>
-                        <span className="hq-name">{row.plan}</span>
-                        <span className="hq-cell-sub">
-                            {words(row.cycle ?? '')}
-                            {row.is_test ? ' · Test' : ''}
-                        </span>
-                    </>
-                ) : (
-                    <span className="hq-muted text-xs">No plan</span>
-                )}
-            </td>
-            <td className="whitespace-nowrap">
-                <PeriodEnd row={row} />
-            </td>
-            <td className="whitespace-nowrap">
-                <SeatUse row={row} />
-            </td>
-        </>
-    );
+/** Plan, period end and seat lines of a card on the Subscribers page. */
+function subscriptionLines(row: Subscriber): CardLine[] {
+    return [
+        {
+            label: 'Plan',
+            value: row.plan ? (
+                <>
+                    <span className="hq-name">{row.plan}</span>
+                    <span className="hq-cell-sub">
+                        {words(row.cycle ?? '')}
+                        {row.is_test ? ' · Test' : ''}
+                    </span>
+                </>
+            ) : (
+                <span className="hq-muted text-xs">No plan</span>
+            ),
+        },
+        { label: 'Period end', value: <PeriodEnd row={row} /> },
+        { label: 'Seats', value: <SeatUse row={row} /> },
+    ];
 }
 
 /** An agent's supervisor, or how many agents work under an Admin. */
@@ -584,134 +580,73 @@ export default function Directory({
                         </div>
                     )}
                 </DirectoryFilters>
-                <div
-                    className="hq-table-wrap"
-                    role="region"
-                    aria-label={`${section} table`}
-                    tabIndex={0}
-                >
-                    <table
-                        className={`hq-table hq-users-table ${subscribers ? 'hq-subscribers-table' : ''}`}
-                    >
-                        <caption className="sr-only">{section} records</caption>
-                        <thead>
-                            <tr>
-                                {[
-                                    subscribers ? 'Subscriber' : 'User',
-                                    ...(subscribers ? [] : ['Role']),
-                                    'Organization',
-                                    'Account Status',
-                                    'Subscription',
-                                    ...(subscribers
-                                        ? ['Plan', 'Period end', 'Seats']
-                                        : []),
-                                    'Registered',
-                                    'Actions',
-                                ].map((label) => (
-                                    <th key={label} scope="col">
-                                        {label}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows.map((row) => (
-                                <tr key={row.id}>
-                                    <td>
-                                        <div className="hq-user-cell">
-                                            <span
-                                                className="hq-avatar"
-                                                aria-hidden="true"
-                                            >
-                                                {initials(row.name)}
-                                            </span>
-                                            <div>
-                                                <span className="hq-name">
-                                                    {row.name}
-                                                </span>
-                                                <small>{row.email}</small>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    {!subscribers && (
-                                        <td>
-                                            <RoleBadge user={row} />
-                                            <TeamLine user={row} />
-                                        </td>
+                <PersonCards>
+                    {rows.map((row) => (
+                        <PersonCard
+                            key={row.id}
+                            name={row.name}
+                            avatar={row.avatar}
+                            tone={
+                                row.account_status === 'active'
+                                    ? 'ok'
+                                    : row.account_status === 'suspended'
+                                      ? 'off'
+                                      : 'wait'
+                            }
+                            status={`${roleLabel(row)} · ${words(row.account_status)}`}
+                            lines={[
+                                { label: 'Email', value: row.email },
+                                { label: 'Phone', value: row.phone || 'Not set' },
+                                { label: 'User ID', value: row.user_code ?? '—' },
+                                {
+                                    label: 'Organization',
+                                    value: row.company_name ?? 'No linked workspace',
+                                },
+                                {
+                                    label: 'Subscription',
+                                    value:
+                                        row.platform_role === 'super_admin'
+                                            ? 'Exempt'
+                                            : row.subscription_status
+                                              ? words(row.subscription_status)
+                                              : 'None',
+                                    accent: row.subscription_status === 'active',
+                                },
+                                ...(row.workspace_role
+                                    ? [{ label: 'Team', value: <TeamLine user={row} /> }]
+                                    : []),
+                                ...(subscribers
+                                    ? subscriptionLines(row as Subscriber)
+                                    : []),
+                                {
+                                    label: 'Last login',
+                                    value: row.last_login_at
+                                        ? timestamp(row.last_login_at)
+                                        : 'Never signed in',
+                                },
+                            ]}
+                            actions={
+                                <>
+                                    <CardAction
+                                        onClick={() => setSelected(row.id)}
+                                        label={`View details for ${row.name}`}
+                                    >
+                                        View Details
+                                    </CardAction>
+                                    {!subscribers && deletable(row) && (
+                                        <CardAction
+                                            danger
+                                            onClick={() => setDeleting(row)}
+                                            label={`Delete ${row.name}`}
+                                        >
+                                            Delete
+                                        </CardAction>
                                     )}
-                                    <td>
-                                        <span className="hq-name">
-                                            {row.company_name ?? '—'}
-                                        </span>
-                                        <span className="hq-cell-sub">
-                                            {row.workspace_status
-                                                ? `Workspace ${words(row.workspace_status).toLowerCase()}`
-                                                : 'No linked workspace'}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <StatusPill
-                                            value={row.account_status}
-                                        />
-                                    </td>
-                                    <td>
-                                        {row.platform_role === 'super_admin' ? (
-                                            <span className="hq-muted text-xs">
-                                                Exempt
-                                            </span>
-                                        ) : (
-                                            <StatusPill
-                                                value={row.subscription_status}
-                                            />
-                                        )}
-                                    </td>
-                                    {subscribers && (
-                                        <SubscriptionCells
-                                            row={row as Subscriber}
-                                        />
-                                    )}
-                                    <td className="whitespace-nowrap">
-                                        {timestamp(row.created_at)}
-                                        <span className="hq-cell-sub">
-                                            {row.last_login_at
-                                                ? `Last login ${timestamp(row.last_login_at)}`
-                                                : 'Never signed in'}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div className="hq-actions">
-                                            <button
-                                                type="button"
-                                                className="hq-quick-action"
-                                                onClick={() =>
-                                                    setSelected(row.id)
-                                                }
-                                                aria-label={`View details for ${row.name}`}
-                                            >
-                                                <Eye size={13} />
-                                                View
-                                            </button>
-                                            {!subscribers && deletable(row) && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="hq-row-delete"
-                                                    title="Delete"
-                                                    aria-label={`Delete ${row.name}`}
-                                                    onClick={() =>
-                                                        setDeleting(row)
-                                                    }
-                                                >
-                                                    <Trash2 size={13} />
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                                </>
+                            }
+                        />
+                    ))}
+                </PersonCards>
                 {rows.length === 0 && (
                     <Empty>
                         {filtered

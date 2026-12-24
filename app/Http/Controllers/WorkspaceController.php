@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AgentReminder;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\ProductModel;
 use App\Models\Task;
 use App\Models\WhatsAppTemplate;
+use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use App\Services\WorkspacePreferences;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,30 +30,56 @@ class WorkspaceController extends Controller
         $scope = app(TenantContext::class)->current();
         $subscription = app(BillingAccess::class)->current($scope['organisation_id']);
 
-        app(AuditLog::class)->record($request->user()->id, 'dashboard.viewed', 'dashboard');
+        // A live refresh of the open dashboard is not another visit.
+        if (! $request->header('X-Inertia-Partial-Data')) {
+            app(AuditLog::class)->record($request->user()->id, 'dashboard.viewed', 'dashboard');
+        }
 
-        return Inertia::render('dashboard', [
-            'metrics' => [
-                'customers' => Customer::count(), 'closed' => Lead::whereHas('customer')->where('action_status', 'closed')->count(),
-                'agents' => DB::table('branch_memberships')->where($scope)->where('active', true)->count(),
-                'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
-                'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
-                'available_slots' => $subscription ? app(AgentCapacity::class)->usage($subscription, $request->user()->id)['available'] : 0,
-                'active_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->whereNotNull('u.agent_code')->where('u.account_status', 'active')->count(),
-                'total_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->count(),
-                'total_calls' => null, 'successful_calls' => null,
-            ],
-            'outcomes' => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
-            'reminders' => $taskQuery->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
+        $user = $request->user();
+        $shared = [
+            'outcomes' => fn () => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
+            'reminders' => fn () => (clone $taskQuery)->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
             'outcomeLabels' => config('crm.outcomes'),
             // Customers that can be called now: not Do Not Call, latest outcome still open.
-            // No call attempts are recorded until telephony is connected, so "tried" is not reported.
-            'callQueue' => [
+            'callQueue' => fn () => [
                 'ready' => Customer::where('do_not_call', false)
                     ->whereHas('leads', fn ($q) => $q->whereIn('action_status', ['new', 'no_answer', 'callback', 'follow_up']))
                     ->count(),
                 'connected' => false,
             ],
+        ];
+
+        // Admins and agents have separate dashboards (pages/dashboard/admin.tsx and agent.tsx), each sent only its own data.
+        if (app(WorkspaceAuthority::class)->admin($user)) {
+            return Inertia::render('dashboard/admin', [
+                ...$shared,
+                'metrics' => fn () => [
+                    'customers' => Customer::count(), 'closed' => Lead::whereHas('customer')->where('action_status', 'closed')->count(),
+                    'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
+                    'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
+                    'available_slots' => $subscription ? app(AgentCapacity::class)->usage($subscription, $user->id)['available'] : 0,
+                    'active_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->whereNotNull('u.agent_code')->where('u.account_status', 'active')->count(),
+                    'total_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->count(),
+                ],
+                // Reminders sent to the Admin's agents: open ones first, then the latest done.
+                'sentReminders' => fn () => AgentReminder::whereIn('agent_user_id', app(AgentTeam::class)->members($user))->with(['agent:id,name', 'sender:id,name'])
+                    ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")->orderByRaw('due_on IS NULL')->orderBy('due_on')->latest()->limit(8)->get()
+                    ->map(fn ($n) => ['id' => $n->id, 'agent_id' => $n->agent_user_id, 'agent' => $n->agent?->name, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic,
+                        'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'status' => $n->status, 'sender' => $n->sender?->name,
+                        'completed_at' => $n->completed_at?->toIso8601String()]),
+            ]);
+        }
+
+        return Inertia::render('dashboard/agent', [
+            ...$shared,
+            'metrics' => fn () => [
+                'customers' => Customer::count(),
+                'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
+                'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
+            ],
+            // Notes from the agent's Admin about missed work.
+            'managerReminders' => fn () => AgentReminder::where('agent_user_id', $user->id)->where('status', 'open')->with('sender:id,name')->orderByRaw('due_on IS NULL')->orderBy('due_on')->limit(10)->get()
+                ->map(fn ($n) => ['id' => $n->id, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic, 'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'sender' => $n->sender?->name]),
         ]);
     }
 
