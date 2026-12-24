@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Armchair,
     ChevronRight,
+    Eye,
     Search,
     SlidersHorizontal,
     UserPlus,
@@ -20,9 +21,11 @@ import {
     AddUserDialog,
     DeleteUserDialog,
     ManageSeatsDialog,
+    StatusPill,
     UserDetailsDialog,
     daysLeft,
     deletable,
+    initials,
     roleLabel,
     words,
     type DirectoryUser,
@@ -32,12 +35,7 @@ import {
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
 import { Empty, Panel } from '@/components/workspace';
-import {
-    CardAction,
-    PersonCard,
-    PersonCards,
-    type CardLine,
-} from '@/components/person-card';
+import { CardAction, PersonCard, PersonCards } from '@/components/person-card';
 const roleOptions: Record<string, string> = {
     super_admin: 'Super Admin',
     admin: 'Admin',
@@ -142,26 +140,132 @@ function SeatUse({ row }: { row: Subscriber }) {
     );
 }
 
-/** Plan, period end and seat lines of a card on the Subscribers page. */
-function subscriptionLines(row: Subscriber): CardLine[] {
-    return [
-        {
-            label: 'Plan',
-            value: row.plan ? (
-                <>
-                    <span className="hq-name">{row.plan}</span>
-                    <span className="hq-cell-sub">
-                        {words(row.cycle ?? '')}
-                        {row.is_test ? ' · Test' : ''}
-                    </span>
-                </>
-            ) : (
-                <span className="hq-muted text-xs">No plan</span>
-            ),
-        },
-        { label: 'Period end', value: <PeriodEnd row={row} /> },
-        { label: 'Seats', value: <SeatUse row={row} /> },
-    ];
+/** Plan, period end and seat columns of the Subscribers table. */
+function SubscriptionCells({ row }: { row: Subscriber }) {
+    return (
+        <>
+            <td className="hq-plan-cell">
+                {row.plan ? (
+                    <>
+                        <span className="hq-name">{row.plan}</span>
+                        <span className="hq-cell-sub">
+                            {words(row.cycle ?? "")}
+                            {row.is_test ? " · Test" : ""}
+                        </span>
+                    </>
+                ) : (
+                    <span className="hq-muted text-xs">No plan</span>
+                )}
+            </td>
+            <td className="whitespace-nowrap">
+                <PeriodEnd row={row} />
+            </td>
+            <td className="whitespace-nowrap">
+                <SeatUse row={row} />
+            </td>
+        </>
+    );
+}
+
+/** The Subscribers page as a table: one row per subscriber with their plan and seats. */
+function SubscribersTable({
+    rows,
+    onView,
+}: {
+    rows: Subscriber[];
+    onView: (id: number) => void;
+}) {
+    return (
+        <div
+            className="hq-table-wrap"
+            role="region"
+            aria-label="Subscribers table"
+            tabIndex={0}
+        >
+            <table className="hq-table hq-users-table hq-subscribers-table">
+                <caption className="sr-only">Subscribers records</caption>
+                <thead>
+                    <tr>
+                        {[
+                            "Subscriber",
+                            "Organization",
+                            "Account Status",
+                            "Subscription",
+                            "Plan",
+                            "Period end",
+                            "Seats",
+                            "Registered",
+                            "Actions",
+                        ].map((label) => (
+                            <th key={label} scope="col">
+                                {label}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((row) => (
+                        <tr key={row.id}>
+                            <td>
+                                <div className="hq-user-cell">
+                                    <span
+                                        className="hq-avatar"
+                                        aria-hidden="true"
+                                    >
+                                        {initials(row.name)}
+                                    </span>
+                                    <div>
+                                        <span className="hq-name">
+                                            {row.name}
+                                        </span>
+                                        <small>{row.email}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span className="hq-name">
+                                    {row.company_name ?? "—"}
+                                </span>
+                                <span className="hq-cell-sub">
+                                    {row.workspace_status
+                                        ? `Workspace ${words(row.workspace_status).toLowerCase()}`
+                                        : "No linked workspace"}
+                                </span>
+                            </td>
+                            <td>
+                                <StatusPill value={row.account_status} />
+                            </td>
+                            <td>
+                                <StatusPill value={row.subscription_status} />
+                            </td>
+                            <SubscriptionCells row={row} />
+                            <td className="whitespace-nowrap">
+                                {timestamp(row.created_at)}
+                                <span className="hq-cell-sub">
+                                    {row.last_login_at
+                                        ? `Last login ${timestamp(row.last_login_at)}`
+                                        : "Never signed in"}
+                                </span>
+                            </td>
+                            <td>
+                                <div className="hq-actions">
+                                    <button
+                                        type="button"
+                                        className="hq-quick-action"
+                                        onClick={() => onView(row.id)}
+                                        aria-label={`View details for ${row.name}`}
+                                    >
+                                        <Eye size={13} />
+                                        View
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
 }
 
 /** An agent's supervisor, or how many agents work under an Admin. */
@@ -580,7 +684,13 @@ export default function Directory({
                         </div>
                     )}
                 </DirectoryFilters>
-                <PersonCards>
+                {subscribers ? (
+                    <SubscribersTable
+                        rows={rows as Subscriber[]}
+                        onView={setSelected}
+                    />
+                ) : (
+                    <PersonCards>
                     {rows.map((row) => (
                         <PersonCard
                             key={row.id}
@@ -615,9 +725,6 @@ export default function Directory({
                                 ...(row.workspace_role
                                     ? [{ label: 'Team', value: <TeamLine user={row} /> }]
                                     : []),
-                                ...(subscribers
-                                    ? subscriptionLines(row as Subscriber)
-                                    : []),
                                 {
                                     label: 'Last login',
                                     value: row.last_login_at
@@ -646,7 +753,8 @@ export default function Directory({
                             }
                         />
                     ))}
-                </PersonCards>
+                    </PersonCards>
+                )}
                 {rows.length === 0 && (
                     <Empty>
                         {filtered
