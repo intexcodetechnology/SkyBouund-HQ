@@ -530,8 +530,10 @@ it('filters, sorts and deletes catalog products', function () {
     setPermissionsTeamId($this->org);
     $this->actor->syncRoles(['agent']);
     setPermissionsTeamId(null);
+    // Agents manage the catalogue, deletion included.
     $other = DB::table('product_models')->where('model_code', 'SL-1')->value('id');
-    $this->delete('/products/'.$other, ['version' => 1])->assertForbidden();
+    $this->delete('/products/'.$other, ['version' => 1])->assertSessionHasNoErrors();
+    $this->assertDatabaseMissing('product_models', ['id' => $other]);
 });
 
 it('clears tenant state and permission scope after a failed request', function () {
