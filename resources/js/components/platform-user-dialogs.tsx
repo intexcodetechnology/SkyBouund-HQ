@@ -53,6 +53,8 @@ export type SeatAdmin = {
     email: string;
     extra: number;
     agents: number;
+    /** The branches this Admin works in, and their group in each. */
+    branches: { branch_id: string; group_id: string | null }[];
 };
 
 type MeterSeats = Pick<
@@ -64,7 +66,11 @@ export type Workspace = {
     id: string;
     name: string;
     seats: Seats;
-    branches: { id: string; name: string }[];
+    branches: {
+        id: string;
+        name: string;
+        groups: { id: string; name: string }[];
+    }[];
 };
 
 /** A plan on sale, with the total payable (in sen) for each billing cycle offered. */
@@ -306,8 +312,8 @@ function generatePassword() {
 type Cycle = keyof PlanOffer['totals'];
 
 /**
- * Super Admin form for adding an Admin: either with a new organization on the plan they paid
- * for, or in an existing one that keeps its plan or moves to a different paid plan.
+ * Super Admin form for adding an Admin to an organization's branch, and optionally a group in it.
+ * The organization keeps its plan, or moves to a different paid plan.
  */
 export function AddUserDialog({
     open,
@@ -323,10 +329,7 @@ export function AddUserDialog({
     billingReady: boolean;
 }) {
     const form = useForm({
-        workspace: (workspaces.length ? 'existing' : 'new') as
-            | 'existing'
-            | 'new',
-        company_name: '',
+        workspace: 'existing' as const,
         plan_id: '',
         cycle: 'monthly' as Cycle,
         reference: '',
@@ -334,6 +337,7 @@ export function AddUserDialog({
         email: '',
         organisation_id: workspaces[0]?.id ?? '',
         branch_id: workspaces[0]?.branches[0]?.id ?? '',
+        group_id: '',
         password: '',
         password_confirmation: '',
     });
@@ -342,28 +346,27 @@ export function AddUserDialog({
         (w) => w.id === form.data.organisation_id,
     );
     const branches = workspace?.branches ?? [];
-    const isNew = form.data.workspace === 'new';
+    const groups =
+        branches.find((b) => b.id === form.data.branch_id)?.groups ?? [];
     const canSell = billingReady && plans.length > 0;
-    const offers = isNew
-        ? plans
-        : plans.filter((p) => p.id !== workspace?.seats.plan_id);
+    const offers = plans.filter((p) => p.id !== workspace?.seats.plan_id);
     const plan = offers.find((p) => p.id === form.data.plan_id);
     const cycles = plan ? (Object.keys(plan.totals) as Cycle[]) : [];
     const amount = plan?.totals[form.data.cycle];
     // Seats follow the chosen plan; without one, the organization's current plan. A new Admin
     // can only take a shared seat, so extra seats held for an Admin's agents are left out.
-    const sharedExtra = isNew ? 0 : (workspace?.seats.unassigned ?? 0);
-    const heldSeats = isNew ? 0 : (workspace?.seats.extra ?? 0) - sharedExtra;
-    const seats: MeterSeats | undefined = plan
-        ? {
-              plan: plan.name,
-              plan_users: plan.limits.users,
-              extra: sharedExtra,
-              limit: plan.limits.users + sharedExtra,
-              used: isNew ? 0 : (workspace?.seats.shared_used ?? 0),
-          }
-        : isNew || !workspace
-          ? undefined
+    const sharedExtra = workspace?.seats.unassigned ?? 0;
+    const heldSeats = (workspace?.seats.extra ?? 0) - sharedExtra;
+    const seats: MeterSeats | undefined = !workspace
+        ? undefined
+        : plan
+          ? {
+                plan: plan.name,
+                plan_users: plan.limits.users,
+                extra: sharedExtra,
+                limit: plan.limits.users + sharedExtra,
+                used: workspace.seats.shared_used,
+            }
           : {
                 ...workspace.seats,
                 extra: sharedExtra,
@@ -384,10 +387,6 @@ export function AddUserDialog({
                     ? (Object.keys(next.totals)[0] as Cycle)
                     : data.cycle,
         }));
-    };
-    const chooseWorkspace = (value: 'existing' | 'new') => {
-        form.clearErrors();
-        form.setData((data) => ({ ...data, workspace: value, plan_id: '' }));
     };
     const close = (value: boolean) => {
         if (form.processing) return;
@@ -416,79 +415,22 @@ export function AddUserDialog({
         <Dialog open={open} onOpenChange={close}>
             <DialogContent className="hq-dialog hq-customer-dialog">
                 <DialogHead icon={<UserPlus size={18} />} title="Add Admin">
-                    Choose the organization and the plan this Admin pays for.
-                    They use one seat and verify their email before signing in.
-                    Fields marked * are required.
+                    Choose the organization, branch and group for this Admin,
+                    and the plan if it changes. They use one seat and verify
+                    their email before signing in. Fields marked * are required.
                 </DialogHead>
-                <form onSubmit={submit} className="hq-customer-form">
-                    <Section
-                        icon={<Building2 size={15} aria-hidden="true" />}
-                        title="Organization"
-                    >
-                        <div
-                            className="hq-choice"
-                            role="radiogroup"
-                            aria-label="Organization type"
+                {workspaces.length === 0 ? (
+                    <p className="hq-dialog-note">
+                        No active organization is available yet.
+                    </p>
+                ) : (
+                    <form onSubmit={submit} className="hq-customer-form">
+                        <Section
+                            icon={<Building2 size={15} aria-hidden="true" />}
+                            title="Organization"
                         >
-                            {(
-                                [
-                                    [
-                                        'existing',
-                                        'Existing organization',
-                                        'Add another Admin, and change the plan if needed',
-                                    ],
-                                    [
-                                        'new',
-                                        'New organization',
-                                        'Create a workspace on the plan they paid for',
-                                    ],
-                                ] as const
-                            ).map(([value, label, hint]) => (
-                                <label key={value}>
-                                    <input
-                                        type="radio"
-                                        name="workspace"
-                                        value={value}
-                                        checked={form.data.workspace === value}
-                                        disabled={
-                                            value === 'existing' &&
-                                            workspaces.length === 0
-                                        }
-                                        onChange={() => chooseWorkspace(value)}
-                                    />
-                                    <span>
-                                        <strong>{label}</strong>
-                                        <small>{hint}</small>
-                                    </span>
-                                </label>
-                            ))}
-                        </div>
-                        <div className="hq-grid-form">
-                            {isNew ? (
+                            <div className="hq-grid-form">
                                 <div className="hq-span-2">
-                                    <Field
-                                        name="company_name"
-                                        label="Company name"
-                                        required
-                                        error={form.errors.company_name}
-                                    >
-                                        <Input
-                                            id="company_name"
-                                            required
-                                            maxLength={255}
-                                            placeholder="e.g. Rahman Travel Sdn Bhd"
-                                            value={form.data.company_name}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'company_name',
-                                                    e.target.value,
-                                                )
-                                            }
-                                        />
-                                    </Field>
-                                </div>
-                            ) : (
-                                <>
                                     <Field
                                         name="organisation_id"
                                         label="Organization"
@@ -513,6 +455,7 @@ export function AddUserDialog({
                                                     branch_id:
                                                         org?.branches[0]?.id ??
                                                         '',
+                                                    group_id: '',
                                                 }));
                                             }}
                                         >
@@ -523,339 +466,384 @@ export function AddUserDialog({
                                             ))}
                                         </select>
                                     </Field>
-                                    <Field
-                                        name="branch_id"
-                                        label="Branch"
-                                        required
-                                        error={form.errors.branch_id}
-                                    >
-                                        <select
-                                            id="branch_id"
-                                            required
-                                            value={form.data.branch_id}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'branch_id',
-                                                    e.target.value,
-                                                )
-                                            }
-                                        >
-                                            {branches.map((b) => (
-                                                <option key={b.id} value={b.id}>
-                                                    {b.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </Field>
-                                </>
-                            )}
-                        </div>
-                    </Section>
-                    <Section
-                        icon={<CreditCard size={15} aria-hidden="true" />}
-                        title="Plan and seats"
-                    >
-                        <div className="hq-grid-form">
-                            <div className={plan ? '' : 'hq-span-2'}>
+                                </div>
                                 <Field
-                                    name="plan_id"
-                                    label="Plan"
-                                    required={isNew}
-                                    error={form.errors.plan_id}
+                                    name="branch_id"
+                                    label="Branch"
+                                    required
+                                    error={form.errors.branch_id}
                                 >
                                     <select
-                                        id="plan_id"
-                                        required={isNew}
-                                        value={form.data.plan_id}
+                                        id="branch_id"
+                                        required
+                                        value={form.data.branch_id}
+                                        onChange={(e) => {
+                                            form.clearErrors(
+                                                'branch_id',
+                                                'group_id',
+                                            );
+                                            form.setData((data) => ({
+                                                ...data,
+                                                branch_id: e.target.value,
+                                                group_id: '',
+                                            }));
+                                        }}
+                                    >
+                                        {branches.length === 0 && (
+                                            <option value="">
+                                                No branch in this organization
+                                            </option>
+                                        )}
+                                        {branches.map((b) => (
+                                            <option key={b.id} value={b.id}>
+                                                {b.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                                <Field
+                                    name="group_id"
+                                    label="Group"
+                                    error={form.errors.group_id}
+                                >
+                                    <select
+                                        id="group_id"
+                                        value={form.data.group_id}
+                                        disabled={groups.length === 0}
                                         onChange={(e) =>
-                                            choosePlan(e.target.value)
+                                            form.setData(
+                                                'group_id',
+                                                e.target.value,
+                                            )
                                         }
                                     >
                                         <option value="">
-                                            {isNew
-                                                ? 'Choose the plan they paid for'
-                                                : workspace?.seats.plan
-                                                  ? `Keep current plan: ${workspace.seats.plan}`
-                                                  : 'No active plan (add without one)'}
+                                            {groups.length
+                                                ? 'No group'
+                                                : 'No group in this branch'}
                                         </option>
-                                        {offers.map((p) => (
-                                            <option
-                                                key={p.id}
-                                                value={p.id}
-                                                disabled={!billingReady}
-                                            >
-                                                {isNew ? '' : 'Change to: '}
-                                                {p.name} ({p.limits.users}{' '}
-                                                seats)
+                                        {groups.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.name}
                                             </option>
                                         ))}
                                     </select>
                                 </Field>
                             </div>
-                            {plan && (
-                                <>
+                        </Section>
+                        <Section
+                            icon={<CreditCard size={15} aria-hidden="true" />}
+                            title="Plan and seats"
+                        >
+                            <div className="hq-grid-form">
+                                <div className={plan ? '' : 'hq-span-2'}>
                                     <Field
-                                        name="cycle"
-                                        label="Billing cycle"
-                                        required
-                                        error={form.errors.cycle}
+                                        name="plan_id"
+                                        label="Plan"
+                                        error={form.errors.plan_id}
                                     >
                                         <select
-                                            id="cycle"
-                                            required
-                                            value={form.data.cycle}
+                                            id="plan_id"
+                                            value={form.data.plan_id}
                                             onChange={(e) =>
-                                                form.setData(
-                                                    'cycle',
-                                                    e.target.value as Cycle,
-                                                )
+                                                choosePlan(e.target.value)
                                             }
                                         >
-                                            {cycles.map((c) => (
-                                                <option key={c} value={c}>
-                                                    {words(c)} ·{' '}
-                                                    {money(plan.totals[c] ?? 0)}
+                                            <option value="">
+                                                {workspace?.seats.plan
+                                                    ? `Keep current plan: ${workspace.seats.plan}`
+                                                    : 'No active plan (add without one)'}
+                                            </option>
+                                            {offers.map((p) => (
+                                                <option
+                                                    key={p.id}
+                                                    value={p.id}
+                                                    disabled={!billingReady}
+                                                >
+                                                    Change to: {p.name} (
+                                                    {p.limits.users} seats)
                                                 </option>
                                             ))}
                                         </select>
                                     </Field>
-                                    <Field
-                                        name="reference"
-                                        label="Payment reference"
-                                        required
-                                        error={form.errors.reference}
-                                    >
-                                        <Input
-                                            id="reference"
+                                </div>
+                                {plan && (
+                                    <>
+                                        <Field
+                                            name="cycle"
+                                            label="Billing cycle"
                                             required
-                                            maxLength={180}
-                                            placeholder="Bank transfer or receipt no."
-                                            value={form.data.reference}
+                                            error={form.errors.cycle}
+                                        >
+                                            <select
+                                                id="cycle"
+                                                required
+                                                value={form.data.cycle}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'cycle',
+                                                        e.target.value as Cycle,
+                                                    )
+                                                }
+                                            >
+                                                {cycles.map((c) => (
+                                                    <option key={c} value={c}>
+                                                        {words(c)} ·{' '}
+                                                        {money(
+                                                            plan.totals[c] ?? 0,
+                                                        )}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </Field>
+                                        <Field
+                                            name="reference"
+                                            label="Payment reference"
+                                            required
+                                            error={form.errors.reference}
+                                        >
+                                            <Input
+                                                id="reference"
+                                                required
+                                                maxLength={180}
+                                                placeholder="Bank transfer or receipt no."
+                                                value={form.data.reference}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'reference',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                        </Field>
+                                        <div className="hq-seat-total">
+                                            <span>Amount paid</span>
+                                            <strong>
+                                                {money(amount ?? 0)}
+                                            </strong>
+                                        </div>
+                                    </>
+                                )}
+                                <div className="hq-span-2">
+                                    {seats ? (
+                                        <SeatMeter seats={seats} />
+                                    ) : (
+                                        canSell && (
+                                            <p className="hq-dialog-note">
+                                                Choose a plan to see its seats.
+                                            </p>
+                                        )
+                                    )}
+                                    {full ? (
+                                        <p
+                                            className="hq-seat-warning"
+                                            role="alert"
+                                        >
+                                            No shared seat is left for this
+                                            Admin. Choose a larger plan.
+                                        </p>
+                                    ) : (
+                                        left !== null && (
+                                            <p className="hq-seat-note">
+                                                This Admin uses 1 seat, leaving{' '}
+                                                {left} available.
+                                            </p>
+                                        )
+                                    )}
+                                    {heldSeats > 0 && (
+                                        <p className="hq-seat-note">
+                                            {heldSeats} extra seat
+                                            {heldSeats === 1 ? '' : 's'} held
+                                            for particular Admins&apos; agents{' '}
+                                            {heldSeats === 1 ? 'is' : 'are'} not
+                                            counted here.
+                                        </p>
+                                    )}
+                                    {plan && (
+                                        <p className="hq-seat-note">
+                                            The payment is recorded as paid and
+                                            an invoice is issued.
+                                            {workspace?.seats.plan &&
+                                                ` The plan changes for everyone in ${workspace.name} straight away. Time left on the current plan is not credited, and any agent slots bought with it end too.`}
+                                        </p>
+                                    )}
+                                    {!canSell && (
+                                        <p
+                                            className="hq-seat-warning"
+                                            role="status"
+                                        >
+                                            {plans.length === 0
+                                                ? 'No plans are on sale yet. Add one under Plans to choose it here.'
+                                                : 'Complete System Configuration (invoice issuer and approved policies) before recording plan payments.'}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        </Section>
+                        <Section
+                            icon={<UserRound size={15} aria-hidden="true" />}
+                            title="Account details"
+                        >
+                            <div className="hq-grid-form">
+                                <Field
+                                    name="name"
+                                    label="Full name"
+                                    required
+                                    error={form.errors.name}
+                                >
+                                    <Input
+                                        id="name"
+                                        required
+                                        maxLength={255}
+                                        placeholder="e.g. Aisyah Rahman"
+                                        value={form.data.name}
+                                        onChange={(e) =>
+                                            form.setData('name', e.target.value)
+                                        }
+                                    />
+                                </Field>
+                                <Field
+                                    name="email"
+                                    label="Email"
+                                    required
+                                    error={form.errors.email}
+                                >
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        required
+                                        maxLength={255}
+                                        placeholder="name@company.com"
+                                        value={form.data.email}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'email',
+                                                e.target.value.toLowerCase(),
+                                            )
+                                        }
+                                    />
+                                </Field>
+                            </div>
+                        </Section>
+                        <Section
+                            icon={<KeyRound size={15} aria-hidden="true" />}
+                            title="Temporary password"
+                        >
+                            <div className="hq-grid-form">
+                                <Field
+                                    name="password"
+                                    label="Password"
+                                    required
+                                    error={form.errors.password}
+                                >
+                                    <div className="hq-password-input">
+                                        <Input
+                                            id="password"
+                                            type={
+                                                showPassword
+                                                    ? 'text'
+                                                    : 'password'
+                                            }
+                                            required
+                                            autoComplete="new-password"
+                                            value={form.data.password}
                                             onChange={(e) =>
                                                 form.setData(
-                                                    'reference',
+                                                    'password',
                                                     e.target.value,
                                                 )
                                             }
                                         />
-                                    </Field>
-                                    <div className="hq-seat-total">
-                                        <span>Amount paid</span>
-                                        <strong>{money(amount ?? 0)}</strong>
+                                        <button
+                                            type="button"
+                                            aria-label={
+                                                showPassword
+                                                    ? 'Hide password'
+                                                    : 'Show password'
+                                            }
+                                            onClick={() =>
+                                                setShowPassword((v) => !v)
+                                            }
+                                        >
+                                            {showPassword ? (
+                                                <EyeOff size={15} />
+                                            ) : (
+                                                <Eye size={15} />
+                                            )}
+                                        </button>
                                     </div>
-                                </>
-                            )}
-                            <div className="hq-span-2">
-                                {seats ? (
-                                    <SeatMeter seats={seats} />
-                                ) : (
-                                    canSell && (
-                                        <p className="hq-dialog-note">
-                                            Choose a plan to see its seats.
-                                        </p>
-                                    )
-                                )}
-                                {full ? (
-                                    <p className="hq-seat-warning" role="alert">
-                                        No shared seat is left for this Admin.
-                                        Choose a larger plan.
-                                    </p>
-                                ) : (
-                                    left !== null && (
-                                        <p className="hq-seat-note">
-                                            This Admin uses 1 seat, leaving{' '}
-                                            {left} available.
-                                        </p>
-                                    )
-                                )}
-                                {heldSeats > 0 && (
-                                    <p className="hq-seat-note">
-                                        {heldSeats} extra seat
-                                        {heldSeats === 1 ? '' : 's'} held for
-                                        particular Admins&apos; agents{' '}
-                                        {heldSeats === 1 ? 'is' : 'are'} not
-                                        counted here.
-                                    </p>
-                                )}
-                                {plan && (
-                                    <p className="hq-seat-note">
-                                        The payment is recorded as paid and an
-                                        invoice is issued.
-                                        {!isNew &&
-                                            workspace?.seats.plan &&
-                                            ` The plan changes for everyone in ${workspace.name} straight away. Time left on the current plan is not credited, and any agent slots bought with it end too.`}
-                                    </p>
-                                )}
-                                {!canSell && (
-                                    <p
-                                        className="hq-seat-warning"
-                                        role="status"
-                                    >
-                                        {plans.length === 0
-                                            ? 'No plans are on sale yet. Add one under Plans to choose it here.'
-                                            : 'Complete System Configuration (invoice issuer and approved policies) before recording plan payments.'}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </Section>
-                    <Section
-                        icon={<UserRound size={15} aria-hidden="true" />}
-                        title="Account details"
-                    >
-                        <div className="hq-grid-form">
-                            <Field
-                                name="name"
-                                label="Full name"
-                                required
-                                error={form.errors.name}
-                            >
-                                <Input
-                                    id="name"
+                                </Field>
+                                <Field
+                                    name="password_confirmation"
+                                    label="Confirm password"
                                     required
-                                    maxLength={255}
-                                    placeholder="e.g. Aisyah Rahman"
-                                    value={form.data.name}
-                                    onChange={(e) =>
-                                        form.setData('name', e.target.value)
-                                    }
-                                />
-                            </Field>
-                            <Field
-                                name="email"
-                                label="Email"
-                                required
-                                error={form.errors.email}
-                            >
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    required
-                                    maxLength={255}
-                                    placeholder="name@company.com"
-                                    value={form.data.email}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'email',
-                                            e.target.value.toLowerCase(),
-                                        )
-                                    }
-                                />
-                            </Field>
-                        </div>
-                    </Section>
-                    <Section
-                        icon={<KeyRound size={15} aria-hidden="true" />}
-                        title="Temporary password"
-                    >
-                        <div className="hq-grid-form">
-                            <Field
-                                name="password"
-                                label="Password"
-                                required
-                                error={form.errors.password}
-                            >
-                                <div className="hq-password-input">
+                                    error={form.errors.password_confirmation}
+                                >
                                     <Input
-                                        id="password"
+                                        id="password_confirmation"
                                         type={
                                             showPassword ? 'text' : 'password'
                                         }
                                         required
                                         autoComplete="new-password"
-                                        value={form.data.password}
+                                        value={form.data.password_confirmation}
                                         onChange={(e) =>
                                             form.setData(
-                                                'password',
+                                                'password_confirmation',
                                                 e.target.value,
                                             )
                                         }
                                     />
-                                    <button
-                                        type="button"
-                                        aria-label={
-                                            showPassword
-                                                ? 'Hide password'
-                                                : 'Show password'
-                                        }
-                                        onClick={() =>
-                                            setShowPassword((v) => !v)
-                                        }
-                                    >
-                                        {showPassword ? (
-                                            <EyeOff size={15} />
-                                        ) : (
-                                            <Eye size={15} />
-                                        )}
-                                    </button>
-                                </div>
-                            </Field>
-                            <Field
-                                name="password_confirmation"
-                                label="Confirm password"
-                                required
-                                error={form.errors.password_confirmation}
-                            >
-                                <Input
-                                    id="password_confirmation"
-                                    type={showPassword ? 'text' : 'password'}
-                                    required
-                                    autoComplete="new-password"
-                                    value={form.data.password_confirmation}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'password_confirmation',
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </Field>
-                        </div>
-                        <div className="hq-password-help">
+                                </Field>
+                            </div>
+                            <div className="hq-password-help">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                        const password = generatePassword();
+                                        form.setData((data) => ({
+                                            ...data,
+                                            password,
+                                            password_confirmation: password,
+                                        }));
+                                        setShowPassword(true);
+                                    }}
+                                >
+                                    <Sparkles size={13} />
+                                    Generate password
+                                </Button>
+                                <span>
+                                    Share it with the new Admin privately. They
+                                    can change it in their profile settings.
+                                </span>
+                            </div>
+                        </Section>
+                        <div className="hq-form-footer">
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    const password = generatePassword();
-                                    form.setData((data) => ({
-                                        ...data,
-                                        password,
-                                        password_confirmation: password,
-                                    }));
-                                    setShowPassword(true);
-                                }}
+                                disabled={form.processing}
+                                onClick={() => close(false)}
                             >
-                                <Sparkles size={13} />
-                                Generate password
+                                Cancel
                             </Button>
-                            <span>
-                                Share it with the new Admin privately. They can
-                                change it in their profile settings.
-                            </span>
+                            <Button
+                                type="submit"
+                                className="hq-gold-button"
+                                disabled={
+                                    form.processing ||
+                                    full ||
+                                    branches.length === 0
+                                }
+                            >
+                                <UserPlus size={14} />
+                                {form.processing ? 'Adding…' : 'Add Admin'}
+                            </Button>
                         </div>
-                    </Section>
-                    <div className="hq-form-footer">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={form.processing}
-                            onClick={() => close(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            className="hq-gold-button"
-                            disabled={
-                                form.processing || full || (isNew && !canSell)
-                            }
-                        >
-                            <UserPlus size={14} />
-                            {form.processing ? 'Adding…' : 'Add Admin'}
-                        </Button>
-                    </div>
-                </form>
+                    </form>
+                )}
             </DialogContent>
         </Dialog>
     );
@@ -868,8 +856,27 @@ const heldBy = (workspace: Workspace | undefined, adminId: string) =>
               ?.extra ?? 0)
         : (workspace?.seats.unassigned ?? 0);
 
-const firstAdmin = (workspace: Workspace | undefined) =>
-    String(workspace?.seats.admins[0]?.id ?? '');
+/** Admins of the organization who work in the branch and group, when one is chosen. */
+const adminsIn = (
+    workspace: Workspace | undefined,
+    branchId = '',
+    groupId = '',
+) =>
+    (workspace?.seats.admins ?? []).filter(
+        (a) =>
+            (!branchId && !groupId) ||
+            a.branches.some(
+                (m) =>
+                    (!branchId || m.branch_id === branchId) &&
+                    (!groupId || m.group_id === groupId),
+            ),
+    );
+
+const firstAdmin = (
+    workspace: Workspace | undefined,
+    branchId = '',
+    groupId = '',
+) => String(adminsIn(workspace, branchId, groupId)[0]?.id ?? '');
 
 /** Super Admin form for the extra paid seats one Admin holds for their own agents. */
 export function ManageSeatsDialog({
@@ -884,6 +891,9 @@ export function ManageSeatsDialog({
     const first = workspaces[0];
     const form = useForm({
         organisation_id: first?.id ?? '',
+        // Branch and group only narrow the Admin list; they are not saved.
+        branch_id: '',
+        group_id: '',
         admin_user_id: firstAdmin(first),
         extra_user_seats: heldBy(first, firstAdmin(first)),
         reason: '',
@@ -891,6 +901,13 @@ export function ManageSeatsDialog({
     const workspace = workspaces.find(
         (w) => w.id === form.data.organisation_id,
     );
+    const branches = workspace?.branches ?? [];
+    const groups = form.data.branch_id
+        ? (branches.find((b) => b.id === form.data.branch_id)?.groups ?? [])
+        : branches.flatMap((b) =>
+              b.groups.map((g) => ({ ...g, name: `${g.name} (${b.name})` })),
+          );
+    const admins = adminsIn(workspace, form.data.branch_id, form.data.group_id);
     const admin = workspace?.seats.admins.find(
         (a) => String(a.id) === form.data.admin_user_id,
     );
@@ -904,16 +921,30 @@ export function ManageSeatsDialog({
             : workspace.seats.shared_limit - workspace.seats.shared_used;
     const inUse = admin ? Math.min(admin.agents, current) : current;
     const minimum = Math.min(current, Math.max(0, inUse - sharedFree));
-    const choose = (organisation: string, adminId: string) => {
+    const choose = (
+        organisation: string,
+        adminId: string,
+        branchId = form.data.branch_id,
+        groupId = form.data.group_id,
+    ) => {
         const next = workspaces.find((w) => w.id === organisation);
         form.clearErrors();
         form.setData((data) => ({
             ...data,
             organisation_id: organisation,
+            branch_id: branchId,
+            group_id: groupId,
             admin_user_id: adminId,
             extra_user_seats: heldBy(next, adminId),
         }));
     };
+    const filter = (branchId: string, groupId: string) =>
+        choose(
+            form.data.organisation_id,
+            firstAdmin(workspace, branchId, groupId),
+            branchId,
+            groupId,
+        );
     const close = (value: boolean) => {
         if (form.processing) return;
         if (!value) {
@@ -954,69 +985,120 @@ export function ManageSeatsDialog({
                             title="Workspace"
                         >
                             <div className="hq-grid-form">
-                                <Field
-                                    name="seats_organisation"
-                                    label="Organization"
-                                    required
-                                >
-                                    <select
-                                        id="seats_organisation"
+                                <div className="hq-span-2">
+                                    <Field
+                                        name="seats_organisation"
+                                        label="Organization"
                                         required
-                                        value={form.data.organisation_id}
-                                        onChange={(e) =>
-                                            choose(
-                                                e.target.value,
-                                                firstAdmin(
-                                                    workspaces.find(
-                                                        (w) =>
-                                                            w.id ===
-                                                            e.target.value,
+                                    >
+                                        <select
+                                            id="seats_organisation"
+                                            required
+                                            value={form.data.organisation_id}
+                                            onChange={(e) =>
+                                                choose(
+                                                    e.target.value,
+                                                    firstAdmin(
+                                                        workspaces.find(
+                                                            (w) =>
+                                                                w.id ===
+                                                                e.target.value,
+                                                        ),
                                                     ),
-                                                ),
-                                            )
+                                                    '',
+                                                    '',
+                                                )
+                                            }
+                                        >
+                                            {workspaces.map((w) => (
+                                                <option key={w.id} value={w.id}>
+                                                    {w.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                </div>
+                                <Field name="seats_branch" label="Branch">
+                                    <select
+                                        id="seats_branch"
+                                        value={form.data.branch_id}
+                                        onChange={(e) =>
+                                            filter(e.target.value, '')
                                         }
                                     >
-                                        {workspaces.map((w) => (
-                                            <option key={w.id} value={w.id}>
-                                                {w.name}
+                                        <option value="">All branches</option>
+                                        {branches.map((b) => (
+                                            <option key={b.id} value={b.id}>
+                                                {b.name}
                                             </option>
                                         ))}
                                     </select>
                                 </Field>
-                                <Field
-                                    name="admin_user_id"
-                                    label="Admin"
-                                    required
-                                    error={form.errors.admin_user_id}
-                                >
+                                <Field name="seats_group" label="Group">
                                     <select
-                                        id="admin_user_id"
-                                        value={form.data.admin_user_id}
+                                        id="seats_group"
+                                        value={form.data.group_id}
+                                        disabled={groups.length === 0}
                                         onChange={(e) =>
-                                            choose(
-                                                form.data.organisation_id,
+                                            filter(
+                                                form.data.branch_id,
                                                 e.target.value,
                                             )
                                         }
                                     >
-                                        {workspace?.seats.admins.map((a) => (
-                                            <option key={a.id} value={a.id}>
-                                                {a.name} ({a.email})
+                                        <option value="">
+                                            {groups.length
+                                                ? 'All groups'
+                                                : 'No group'}
+                                        </option>
+                                        {groups.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.name}
                                             </option>
                                         ))}
-                                        {workspace &&
-                                            (workspace.seats.unassigned > 0 ||
-                                                workspace.seats.admins
-                                                    .length === 0) && (
-                                                <option value="">
-                                                    {workspace.seats
-                                                        .unassigned > 0
-                                                        ? `No Admin: ${workspace.seats.unassigned} shared extra seat(s)`
-                                                        : 'No Admin in this organization yet'}
-                                                </option>
-                                            )}
                                     </select>
                                 </Field>
+                                <div className="hq-span-2">
+                                    <Field
+                                        name="admin_user_id"
+                                        label="Admin"
+                                        required
+                                        error={form.errors.admin_user_id}
+                                    >
+                                        <select
+                                            id="admin_user_id"
+                                            value={form.data.admin_user_id}
+                                            onChange={(e) =>
+                                                choose(
+                                                    form.data.organisation_id,
+                                                    e.target.value,
+                                                )
+                                            }
+                                        >
+                                            {admins.map((a) => (
+                                                <option key={a.id} value={a.id}>
+                                                    {a.name} ({a.email})
+                                                </option>
+                                            ))}
+                                            {workspace &&
+                                                (workspace.seats.unassigned >
+                                                    0 ||
+                                                    admins.length === 0) && (
+                                                    <option value="">
+                                                        {workspace.seats
+                                                            .unassigned > 0
+                                                            ? `No Admin: ${workspace.seats.unassigned} shared extra seat(s)`
+                                                            : form.data
+                                                                    .branch_id ||
+                                                                form.data
+                                                                    .group_id
+                                                              ? 'No Admin in this branch or group'
+                                                              : 'No Admin in this organization yet'}
+                                                    </option>
+                                                )}
+                                        </select>
+                                    </Field>
+                                </div>
                                 {workspace && (
                                     <div className="hq-span-2">
                                         <SeatMeter

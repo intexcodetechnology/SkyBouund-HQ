@@ -35,7 +35,7 @@ final class PlatformPortalController extends Controller
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
             'test_receipts_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->sum('amount'),
-'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
+            'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
             'successful_payments' => Payment::where('status', 'paid')->count(),
             'monthly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfMonth())->where('verified_at', '<', now()->startOfMonth()->addMonth())->sum('amount'),
             'yearly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfYear())->where('verified_at', '<', now()->startOfYear()->addYear())->sum('amount'),
@@ -88,6 +88,7 @@ final class PlatformPortalController extends Controller
             'workspace' => 'nullable|in:new,existing',
             'organisation_id' => 'exclude_if:workspace,new|required|uuid',
             'branch_id' => 'exclude_if:workspace,new|required|uuid',
+            'group_id' => 'exclude_if:workspace,new|nullable|uuid',
             'company_name' => 'exclude_unless:workspace,new|required|string|max:255',
             'plan_id' => 'nullable|required_if:workspace,new|uuid',
             'cycle' => 'nullable|required_with:plan_id|in:monthly,yearly',
@@ -115,15 +116,19 @@ final class PlatformPortalController extends Controller
             if (! $db->table('branches')->where('organisation_id', $organisation->id)->where('id', $data['branch_id'])->exists()) {
                 throw ValidationException::withMessages(['branch_id' => 'Choose a branch that belongs to this organization.']);
             }
+            $groupId = $data['group_id'] ?? null;
+            if ($groupId && ! $db->table('workspace_groups')->where('organisation_id', $organisation->id)->where('branch_id', $data['branch_id'])->where('id', $groupId)->exists()) {
+                throw ValidationException::withMessages(['group_id' => 'Choose a group that belongs to this branch.']);
+            }
             $seats = app(PlatformPresentation::class)->seats($organisation->id);
             if (! $paid && $seats['shared_limit'] !== null && $seats['shared_used'] >= $seats['shared_limit']) {
                 throw ValidationException::withMessages(['organisation_id' => "All {$seats['shared_limit']} shared seats of this organization are in use. Extra seats that belong to an Admin are only for their agents. Choose a larger plan."]);
             }
             $user = $this->createAdmin($data);
             $db->table('organisation_members')->insert(['organisation_id' => $organisation->id, 'user_id' => $user->id, 'is_admin' => true, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-            $db->table('branch_memberships')->insert(['organisation_id' => $organisation->id, 'branch_id' => $data['branch_id'], 'user_id' => $user->id, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('branch_memberships')->insert(['organisation_id' => $organisation->id, 'branch_id' => $data['branch_id'], 'group_id' => $groupId, 'user_id' => $user->id, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $db->table('model_has_roles')->insert(['organisation_id' => $organisation->id, 'role_id' => $this->workspaceRoleId($organisation->id, 'organization_admin'), 'model_type' => $user->getMorphClass(), 'model_id' => $user->id]);
-            app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $organisation->id, ['role' => 'admin', 'branch_id' => $data['branch_id']]);
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $organisation->id, ['role' => 'admin', 'branch_id' => $data['branch_id'], 'group_id' => $groupId]);
             if ($paid) {
                 // Runs after the Admin joins, so the new plan must have a seat for them too.
                 app(BillingService::class)->recordPaidPlan($request->user(), $user, $data, $organisation->name, $organisation->id);

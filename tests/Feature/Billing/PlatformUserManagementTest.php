@@ -211,6 +211,32 @@ it('shows and filters agents by the admin they work under', function () {
     expect($rows('')[$this->agent->id]['reports_to'])->toBe(['name' => null, 'admin' => null]);
 });
 
+it('filters users by organization, branch and group, and adds an Admin to a group', function () {
+    $east = (string) Str::uuid();
+    $sales = (string) Str::uuid();
+    DB::table('branches')->insert(['id' => $east, 'organisation_id' => $this->org, 'name' => 'East', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('workspace_groups')->insert(['id' => $sales, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'name' => 'Sales', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('branch_memberships')->where('user_id', $this->agent->id)->update(['group_id' => $sales]);
+    $rows = fn (string $query) => collect($this->get('/platform/users'.$query)->assertOk()->inertiaProps()['rows'])->pluck('id')->sort()->values()->all();
+    expect($rows('?organization='.$this->org))->toBe([$this->subscriber->id, $this->agent->id]);
+    expect($rows('?organization='.Str::uuid()))->toBeEmpty();
+    expect($rows('?organization='.$this->org.'&branch='.$this->branch))->toBe([$this->subscriber->id, $this->agent->id]);
+    expect($rows('?organization='.$this->org.'&branch='.$east))->toBeEmpty();
+    expect($rows('?organization='.$this->org.'&group='.$sales))->toBe([$this->agent->id]);
+    $this->get('/platform/users?group=abc')->assertSessionHasErrors('group');
+    $this->get('/platform/users')->assertInertia(fn ($page) => $page->where('workspaces.0.branches.1.groups.0.id', $sales));
+
+    Notification::fake();
+    $admin = ['name' => 'TEST Group Admin', 'email' => 'group-admin@example.test', 'password' => 'Str0ng-Password!', 'password_confirmation' => 'Str0ng-Password!',
+        'workspace' => 'existing', 'organisation_id' => $this->org];
+    $this->post('/platform/users', [...$admin, 'branch_id' => $east, 'group_id' => $sales])->assertSessionHasErrors('group_id');
+    $this->post('/platform/users', [...$admin, 'branch_id' => $this->branch, 'group_id' => $sales])->assertSessionHasNoErrors();
+    $id = User::where('email', 'group-admin@example.test')->value('id');
+    expect(DB::table('branch_memberships')->where('user_id', $id)->value('group_id'))->toBe($sales);
+    expect(collect(app(PlatformPresentation::class)->seats($this->org)['admins'])->firstWhere('id', $id)['branches'])
+        ->toBe([['branch_id' => $this->branch, 'group_id' => $sales]]);
+});
+
 it('keeps extra seats granted before admins were chosen as shared seats', function () {
     DB::table('organisations')->where('id', $this->org)->update(['extra_user_seats' => 2]);
     expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['limit' => 6, 'shared_limit' => 6, 'unassigned' => 2]);

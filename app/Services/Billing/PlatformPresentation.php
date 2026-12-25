@@ -27,13 +27,14 @@ final class PlatformPresentation
         $filters = $request->validate([
             'search' => 'nullable|string|max:150', 'status' => 'nullable|string|max:40',
             'actor' => ['nullable', 'string', 'regex:/^(system|[1-9][0-9]{0,18})$/'], 'organization' => 'nullable|uuid',
-'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent,manager',
+            'event' => 'nullable|string|max:100', 'role' => 'nullable|in:subscriber,super_admin,admin,agent,manager',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'sort' => 'nullable|in:name,email,created_at,status,company_name,amount,issued_at,period_end',
             'plan' => 'nullable|uuid', 'cycle' => 'nullable|in:monthly,yearly', 'ending' => 'nullable|in:7,30',
             'direction' => 'nullable|in:asc,desc', 'page' => 'nullable|integer|min:1|max:1000000',
             'cursor' => 'nullable|string|max:1024', 'mode' => 'nullable|in:dummy,live',
             'method' => 'nullable|in:dummy_card,dummy_fpx', 'admin' => 'nullable|integer|min:1',
+            'branch' => 'nullable|uuid', 'group' => 'nullable|uuid',
         ]);
         if (! empty($filters['from']) && ! empty($filters['to']) && $filters['to'] < $filters['from']) {
             throw ValidationException::withMessages(['to' => 'The end date must be on or after the start date.']);
@@ -275,15 +276,17 @@ final class PlatformPresentation
             ->values()->all();
     }
 
-    /** Organisations with their branches and seats, for adding Admins and granting extra seats. */
+    /** Organisations with their branches, each branch's groups, and seats, for adding Admins and granting extra seats. */
     public function workspaces(): array
     {
         $db = DB::connection('billing');
         $organisations = $db->table('organisations')->where('workspace_status', '!=', 'suspended')->orderBy('name')->limit(500)->get(['id', 'name']);
         $branches = $db->table('branches')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'organisation_id', 'name'])->groupBy('organisation_id');
+        $groups = $db->table('workspace_groups')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'branch_id', 'name'])->groupBy('branch_id');
 
         return $organisations->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'seats' => $this->seats($o->id),
-            'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()])->values()->all();
+            'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name,
+                'groups' => ($groups[$b->id] ?? collect())->map(fn ($g) => ['id' => $g->id, 'name' => $g->name])->values()])->values()])->values()->all();
     }
 
     /**
@@ -362,6 +365,16 @@ final class PlatformPresentation
         }
         if ($section === 'Users' && ! empty($f['admin'])) {
             $q->whereIn('id', $this->teams([(int) $f['admin']])['agents'][(int) $f['admin']] ?? []);
+        }
+        if ($section === 'Users' && (! empty($f['organization']) || ! empty($f['branch']) || ! empty($f['group']))) {
+            // Accounts with an active membership in the organization, branch and group chosen.
+            $member = fn ($m) => $m->whereColumn('m.user_id', 'directory.id')->where('m.active', true)
+                ->when($f['organization'] ?? null, fn ($m, $v) => $m->where('m.organisation_id', $v))
+                ->when($f['branch'] ?? null, fn ($m, $v) => $m->where('m.branch_id', $v))
+                ->when($f['group'] ?? null, fn ($m, $v) => $m->where('m.group_id', $v));
+            $q->where(fn ($q) => $q->whereExists(fn ($e) => $member($e->from('branch_memberships as m')->selectRaw('1')))
+                // The workspace owner may have no branch membership yet; they still belong to the organization.
+                ->when(! empty($f['organization']) && empty($f['branch']) && empty($f['group']), fn ($q) => $q->orWhere('organisation_id', $f['organization'])));
         }
         if (! empty($f['search'])) {
             $term = '%'.addcslashes($f['search'], '%_\\').'%';

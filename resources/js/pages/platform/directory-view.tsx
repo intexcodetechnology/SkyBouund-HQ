@@ -1,7 +1,12 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Armchair,
+    Check,
+    ChevronDown,
     ChevronRight,
+    LayoutGrid,
+    List as ListIcon,
+    Rows3,
     Search,
     SlidersHorizontal,
     UserPlus,
@@ -20,8 +25,11 @@ import {
     AddUserDialog,
     DeleteUserDialog,
     ManageSeatsDialog,
+    RoleBadge,
+    StatusPill,
     UserDetailsDialog,
     deletable,
+    initials,
     roleLabel,
     words,
     type DirectoryUser,
@@ -29,8 +37,88 @@ import {
     type Workspace,
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Empty, Panel } from '@/components/workspace';
 import { CardAction, PersonCard, PersonCards } from '@/components/person-card';
+
+type Layout = 'tiles' | 'list' | 'details';
+const LAYOUTS: {
+    value: Layout;
+    label: string;
+    hint: string;
+    icon: typeof LayoutGrid;
+}[] = [
+    {
+        value: 'tiles',
+        label: 'Tiles',
+        hint: 'Cards with every detail',
+        icon: LayoutGrid,
+    },
+    { value: 'list', label: 'List', hint: 'Compact rows', icon: ListIcon },
+    {
+        value: 'details',
+        label: 'Details',
+        hint: 'Table with every field',
+        icon: Rows3,
+    },
+];
+const LAYOUT_KEY = 'skybound.users-layout';
+
+/** Tiles, list or table, remembered on this device like the Product Catalog layout. */
+function LayoutMenu({
+    layout,
+    onChange,
+}: {
+    layout: Layout;
+    onChange: (layout: Layout) => void;
+}) {
+    const current = LAYOUTS.find((l) => l.value === layout) ?? LAYOUTS[0];
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="hq-toolbar-button">
+                    <current.icon size={14} />
+                    View: {current.label}
+                    <ChevronDown size={13} />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="hq-view-menu w-56">
+                <DropdownMenuLabel>User layout</DropdownMenuLabel>
+                {LAYOUTS.map((option) => (
+                    <DropdownMenuItem
+                        key={option.value}
+                        onSelect={() => onChange(option.value)}
+                        data-active={layout === option.value}
+                    >
+                        <option.icon size={15} />
+                        <span className="grid">
+                            <span>{option.label}</span>
+                            <small className="hq-muted">{option.hint}</small>
+                        </span>
+                        {layout === option.value && (
+                            <Check size={14} className="ml-auto" />
+                        )}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+const subscription = (row: DirectoryUser) =>
+    row.platform_role === 'super_admin'
+        ? 'Exempt'
+        : row.subscription_status
+          ? words(row.subscription_status)
+          : 'None';
+const lastLogin = (row: DirectoryUser) =>
+    row.last_login_at ? timestamp(row.last_login_at) : 'Never signed in';
 const roleOptions: Record<string, string> = {
     super_admin: 'Super Admin',
     admin: 'Admin',
@@ -82,6 +170,7 @@ function DirectoryFilters({
     statusLabel,
     roles,
     workspaces,
+    view,
     children,
 }: {
     filters: Filters;
@@ -90,6 +179,8 @@ function DirectoryFilters({
     statusLabel: string;
     roles: Record<string, string> | null;
     workspaces: Workspace[];
+    /** The layout menu, shown at the end of the filter bar. */
+    view?: ReactNode;
     children?: ReactNode;
 }) {
     const path = usePage().url.split('?')[0];
@@ -132,12 +223,23 @@ function DirectoryFilters({
     }, [filters.search]);
 
     const sort = `${current('sort') || 'name'}:${current('direction') || 'asc'}`;
-    const teams = workspaces.filter((w) => w.seats.admins.length > 0);
     const adminName =
-        teams
+        workspaces
             .flatMap((w) => w.seats.admins)
             .find((a) => String(a.id) === current('admin'))?.name ??
         'Selected Admin';
+    const organization = workspaces.find(
+        (w) => w.id === current('organization'),
+    );
+    const branches = organization?.branches ?? [];
+    const branch = branches.find((b) => b.id === current('branch'));
+    // Without a branch, every group in the organization, named with its branch.
+    const groups = branch
+        ? branch.groups
+        : branches.flatMap((b) =>
+              b.groups.map((g) => ({ ...g, name: `${g.name} (${b.name})` })),
+          );
+    const group = groups.find((g) => g.id === current('group'));
     const chips = [
         current('search') && {
             key: { search: '' },
@@ -150,6 +252,18 @@ function DirectoryFilters({
         current('role') && {
             key: { role: '' },
             label: `Role: ${roles?.[current('role')] ?? words(current('role'))}`,
+        },
+        current('organization') && {
+            key: { organization: '', branch: '', group: '' },
+            label: `Organization: ${organization?.name ?? 'Selected organization'}`,
+        },
+        current('branch') && {
+            key: { branch: '', group: '' },
+            label: `Branch: ${branch?.name ?? 'Selected branch'}`,
+        },
+        current('group') && {
+            key: { group: '' },
+            label: `Group: ${group?.name ?? 'Selected group'}`,
         },
         current('admin') && {
             key: { admin: '' },
@@ -223,30 +337,73 @@ function DirectoryFilters({
                     </select>
                 )}
                 {roles && (
-                    <select
-                        aria-label="Filter agents by Admin"
-                        value={current('admin')}
-                        data-active={current('admin') !== ''}
-                        onChange={(e) =>
-                            apply({ admin: e.target.value, role: '' })
-                        }
-                    >
-                        <option value="">Agents under any Admin</option>
-                        {current('admin') && adminName === 'Selected Admin' && (
-                            <option value={current('admin')}>
-                                {adminName}
+                    <>
+                        {/* Organization, branch and group start the second row. */}
+                        <span className="hq-toolbar-break" aria-hidden="true" />
+                        <select
+                            aria-label="Filter by organization"
+                            value={current('organization')}
+                            data-active={current('organization') !== ''}
+                            onChange={(e) =>
+                                apply({
+                                    organization: e.target.value,
+                                    branch: '',
+                                    group: '',
+                                })
+                            }
+                        >
+                            <option value="">All organizations</option>
+                            {workspaces.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                    {w.name}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Filter by branch"
+                            value={current('branch')}
+                            data-active={current('branch') !== ''}
+                            disabled={!organization}
+                            title={
+                                organization
+                                    ? undefined
+                                    : 'Choose an organization first'
+                            }
+                            onChange={(e) =>
+                                apply({ branch: e.target.value, group: '' })
+                            }
+                        >
+                            <option value="">All branches</option>
+                            {branches.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                    {b.name}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Filter by group"
+                            value={current('group')}
+                            data-active={current('group') !== ''}
+                            disabled={groups.length === 0}
+                            title={
+                                organization
+                                    ? undefined
+                                    : 'Choose an organization first'
+                            }
+                            onChange={(e) => apply({ group: e.target.value })}
+                        >
+                            <option value="">
+                                {organization && groups.length === 0
+                                    ? 'No groups'
+                                    : 'All groups'}
                             </option>
-                        )}
-                        {teams.map((w) => (
-                            <optgroup key={w.id} label={w.name}>
-                                {w.seats.admins.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                        {a.name} ({a.agents})
-                                    </option>
-                                ))}
-                            </optgroup>
-                        ))}
-                    </select>
+                            {groups.map((g) => (
+                                <option key={g.id} value={g.id}>
+                                    {g.name}
+                                </option>
+                            ))}
+                        </select>
+                    </>
                 )}
                 <select
                     aria-label="Sort accounts"
@@ -262,6 +419,7 @@ function DirectoryFilters({
                         </option>
                     ))}
                 </select>
+                {view}
             </div>
             <div className="platform-directory-bar">
                 <div className="hq-filter-summary" aria-live="polite">
@@ -305,6 +463,9 @@ function DirectoryFilters({
                                     status: '',
                                     role: '',
                                     admin: '',
+                                    organization: '',
+                                    branch: '',
+                                    group: '',
                                 });
                             }}
                         >
@@ -347,9 +508,45 @@ export default function Directory({
     const [adding, setAdding] = useState(false);
     const [managingSeats, setManagingSeats] = useState(false);
     const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
+    const [layout, setLayout] = useState<Layout>(() => {
+        const saved =
+            typeof window !== 'undefined'
+                ? window.localStorage.getItem(LAYOUT_KEY)
+                : null;
+        return saved === 'list' || saved === 'details' ? saved : 'tiles';
+    });
+    const chooseLayout = (next: Layout) => {
+        setLayout(next);
+        window.localStorage.setItem(LAYOUT_KEY, next);
+    };
     const user = rows.find((row) => row.id === selected) ?? null;
     const filtered = Boolean(
-        filters.search || filters.status || filters.role || filters.admin,
+        filters.search ||
+        filters.status ||
+        filters.role ||
+        filters.admin ||
+        filters.organization ||
+        filters.branch ||
+        filters.group,
+    );
+    const actions = (row: DirectoryUser) => (
+        <>
+            <CardAction
+                onClick={() => setSelected(row.id)}
+                label={`View details for ${row.name}`}
+            >
+                View Details
+            </CardAction>
+            {deletable(row) && (
+                <CardAction
+                    danger
+                    onClick={() => setDeleting(row)}
+                    label={`Delete ${row.name}`}
+                >
+                    Delete
+                </CardAction>
+            )}
+        </>
     );
     return (
         <PlatformShell
@@ -365,6 +562,9 @@ export default function Directory({
                     statusLabel="account statuses"
                     roles={roleOptions}
                     workspaces={workspaces}
+                    view={
+                        <LayoutMenu layout={layout} onChange={chooseLayout} />
+                    }
                 >
                     <div className="flex flex-wrap gap-3">
                         <Button
@@ -383,70 +583,165 @@ export default function Directory({
                         </Button>
                     </div>
                 </DirectoryFilters>
-                <PersonCards>
-                    {rows.map((row) => (
-                        <PersonCard
-                            key={row.id}
-                            name={row.name}
-                            avatar={row.avatar}
-                            tone={
-                                row.account_status === 'active'
-                                    ? 'ok'
-                                    : row.account_status === 'suspended'
-                                      ? 'off'
-                                      : 'wait'
-                            }
-                            status={`${roleLabel(row)} · ${words(row.account_status)}`}
-                            lines={[
-                                { label: 'Email', value: row.email },
-                                { label: 'Phone', value: row.phone || 'Not set' },
-                                { label: 'User ID', value: row.user_code ?? '—' },
-                                {
-                                    label: 'Organization',
-                                    value: row.company_name ?? 'No linked workspace',
-                                },
-                                {
-                                    label: 'Subscription',
-                                    value:
-                                        row.platform_role === 'super_admin'
-                                            ? 'Exempt'
-                                            : row.subscription_status
-                                              ? words(row.subscription_status)
-                                              : 'None',
-                                    accent: row.subscription_status === 'active',
-                                },
-                                ...(row.workspace_role
-                                    ? [{ label: 'Team', value: <TeamLine user={row} /> }]
-                                    : []),
-                                {
-                                    label: 'Last login',
-                                    value: row.last_login_at
-                                        ? timestamp(row.last_login_at)
-                                        : 'Never signed in',
-                                },
-                            ]}
-                            actions={
-                                <>
-                                    <CardAction
-                                        onClick={() => setSelected(row.id)}
-                                        label={`View details for ${row.name}`}
-                                    >
-                                        View Details
-                                    </CardAction>
-                                    {deletable(row) && (
-                                        <CardAction
-                                            danger
-                                            onClick={() => setDeleting(row)}
-                                            label={`Delete ${row.name}`}
-                                        >
-                                            Delete
-                                        </CardAction>
+                {layout === 'tiles' && (
+                    <PersonCards>
+                        {rows.map((row) => (
+                            <PersonCard
+                                key={row.id}
+                                name={row.name}
+                                avatar={row.avatar}
+                                tone={
+                                    row.account_status === 'active'
+                                        ? 'ok'
+                                        : row.account_status === 'suspended'
+                                          ? 'off'
+                                          : 'wait'
+                                }
+                                status={`${roleLabel(row)} · ${words(row.account_status)}`}
+                                lines={[
+                                    { label: 'Email', value: row.email },
+                                    {
+                                        label: 'Phone',
+                                        value: row.phone || 'Not set',
+                                    },
+                                    {
+                                        label: 'User ID',
+                                        value: row.user_code ?? '—',
+                                    },
+                                    {
+                                        label: 'Organization',
+                                        value:
+                                            row.company_name ??
+                                            'No linked workspace',
+                                    },
+                                    {
+                                        label: 'Subscription',
+                                        value: subscription(row),
+                                        accent:
+                                            row.subscription_status ===
+                                            'active',
+                                    },
+                                    ...(row.workspace_role
+                                        ? [
+                                              {
+                                                  label: 'Team',
+                                                  value: (
+                                                      <TeamLine user={row} />
+                                                  ),
+                                              },
+                                          ]
+                                        : []),
+                                    {
+                                        label: 'Last login',
+                                        value: lastLogin(row),
+                                    },
+                                ]}
+                                actions={actions(row)}
+                            />
+                        ))}
+                    </PersonCards>
+                )}
+                {layout === 'list' && rows.length > 0 && (
+                    <ul className="hq-product-list hq-user-list mt-5">
+                        {rows.map((row) => (
+                            <li
+                                key={row.id}
+                                data-active={row.account_status === 'active'}
+                            >
+                                <span
+                                    className="hq-avatar hq-user-list-avatar"
+                                    aria-hidden="true"
+                                >
+                                    {row.avatar ? (
+                                        <img src={row.avatar} alt="" />
+                                    ) : (
+                                        initials(row.name)
                                     )}
-                                </>
-                            }
-                        />
-                    ))}
-                </PersonCards>
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <strong>{row.name}</strong>
+                                    <small>
+                                        {row.email} ·{' '}
+                                        {row.company_name ??
+                                            'No linked workspace'}
+                                    </small>
+                                </div>
+                                <RoleBadge user={row} />
+                                <StatusPill value={row.account_status} />
+                                <div className="hq-product-actions">
+                                    {actions(row)}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {layout === 'details' && rows.length > 0 && (
+                    <div className="hq-table-wrap mt-5">
+                        <table className="hq-table">
+                            <thead>
+                                <tr>
+                                    {[
+                                        'Name',
+                                        'User ID',
+                                        'Role',
+                                        'Status',
+                                        'Email',
+                                        'Phone',
+                                        'Organization',
+                                        'Subscription',
+                                        'Team',
+                                        'Last login',
+                                        'Actions',
+                                    ].map((label) => (
+                                        <th key={label}>{label}</th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map((row) => (
+                                    <tr key={row.id}>
+                                        <td className="hq-name">{row.name}</td>
+                                        <td className="whitespace-nowrap">
+                                            {row.user_code ?? '—'}
+                                        </td>
+                                        <td>
+                                            <RoleBadge user={row} />
+                                        </td>
+                                        <td>
+                                            <StatusPill
+                                                value={row.account_status}
+                                            />
+                                        </td>
+                                        <td>{row.email}</td>
+                                        <td className="whitespace-nowrap">
+                                            {row.phone || 'Not set'}
+                                        </td>
+                                        <td>
+                                            {row.company_name ??
+                                                'No linked workspace'}
+                                        </td>
+                                        <td>{subscription(row)}</td>
+                                        <td>
+                                            {row.workspace_role ? (
+                                                <TeamLine user={row} />
+                                            ) : (
+                                                '—'
+                                            )}
+                                        </td>
+                                        <td className="whitespace-nowrap">
+                                            {lastLogin(row)}
+                                        </td>
+                                        <td>
+                                            <div className="hq-product-actions">
+                                                {actions(row)}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
                 {rows.length === 0 && (
                     <Empty>
                         {filtered
