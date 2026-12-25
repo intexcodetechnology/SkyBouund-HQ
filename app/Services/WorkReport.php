@@ -45,14 +45,29 @@ final class WorkReport
 
     private readonly string $to;
 
+    /** Results that mean the agent reached the customer. New and No Answer do not. */
+    public const CONTACTED = ['callback', 'follow_up', 'interested', 'change_package', 'not_interested', 'closed'];
+
+    /** Results that show interest in buying: wants it, wants another package, or has bought. */
+    public const POSITIVE = ['interested', 'change_package', 'closed'];
+
+    /** Longer periods are charted by month instead of by day. */
+    public const DAILY_TREND_DAYS = 62;
+
     /** Dates are calendar days in the workspace time zone. The period defaults to this month. */
-    public function __construct(TenantContext $context, WorkspacePreferences $preferences, ?string $from = null, ?string $to = null, private readonly ?int $agent = null)
+    public function __construct(private readonly TenantContext $context, private readonly WorkspacePreferences $preferences, ?string $from = null, ?string $to = null, private readonly ?int $agent = null)
     {
         $this->scope = $context->current();
         $this->timezone = $preferences->section($this->scope['organisation_id'], 'regional')['timezone'];
         $today = CarbonImmutable::now($this->timezone)->toDateString();
         $this->to = $to ?? max($today, $from ?? $today);
         $this->from = $from ?? CarbonImmutable::parse($this->to)->startOfMonth()->toDateString();
+    }
+
+    /** Whether the report covers the whole branch (an Admin with no agent chosen), so rows need the agent's name. */
+    public function team(): bool
+    {
+        return $this->agent === null;
     }
 
     /** @return array{from:string, to:string} */
@@ -101,7 +116,9 @@ final class WorkReport
             ->leftJoin('leads as l', fn (JoinClause $join) => $inScope($join->on('l.id', '=', 't.lead_id'), 'l'))
             ->leftJoin('customers as c', fn (JoinClause $join) => $inScope($join->on('c.id', '=', DB::raw(self::CUSTOMER_ID)), 'c'))
             ->where('e.organisation_id', $this->scope['organisation_id'])->where('e.branch_id', $this->scope['branch_id'])
-            ->when(auth()->check() && ! app(WorkspaceAuthority::class)->admin(), fn ($q) => $q->where('c.assigned_user_id', auth()->id()))
+            // Agents see work on the customers assigned to them, and keep their own work on customers
+            // since deleted (shown as "Deleted customer", with no details left to expose).
+            ->when(auth()->check() && ! app(WorkspaceAuthority::class)->admin(), fn ($q) => $q->where(fn ($own) => $own->where('c.assigned_user_id', auth()->id())->orWhereNull('c.id')))
             ->whereIn('e.action', array_keys(self::ACTIVITIES))
             ->where('e.created_at', '>=', $start)->where('e.created_at', '<', $end)
             // A spreadsheet upload is one bulk action, not hundreds of customers worked on.
@@ -174,8 +191,9 @@ final class WorkReport
             ->selectRaw("e.actor_user_id as agent, $result as result, ROW_NUMBER() OVER (PARTITION BY e.actor_user_id, e.entity_id ORDER BY e.created_at DESC, e.id DESC) as recency");
         $results = DB::query()->fromSub($latest, 'r')->where('recency', 1)->groupBy('agent', 'result')
             ->selectRaw('agent, result, COUNT(*) as total')->get()->groupBy('agent');
+        $today = CarbonImmutable::now($this->timezone)->toDateString();
         $followUps = DB::table('tasks')->where($this->scope)->whereIn('status', ['open', 'in_progress'])->groupBy('assigned_user_id')
-            ->selectRaw('assigned_user_id as agent, COUNT(*) as open_total, SUM(due_on < ?) as overdue_total', [CarbonImmutable::now($this->timezone)->toDateString()])
+            ->selectRaw('assigned_user_id as agent, COUNT(*) as open_total, SUM(due_on < ?) as overdue_total, SUM(due_on = ?) as today_total', [$today, $today])
             ->get()->keyBy('agent');
 
         $rows = [];
@@ -194,6 +212,7 @@ final class WorkReport
                 'results' => collect($this->outcomes())->map(fn ($label, $key) => (int) ($counts[$key] ?? 0))->all(),
                 'open' => (int) ($followUps[$agent->id]->open_total ?? 0),
                 'overdue' => (int) ($followUps[$agent->id]->overdue_total ?? 0),
+                'due_today' => (int) ($followUps[$agent->id]->today_total ?? 0),
             ];
         }
 
@@ -201,8 +220,89 @@ final class WorkReport
     }
 
     /**
+     * The headline numbers and rates. Contacted and positive customers are counted under the last
+     * result set in the period, so each stage of the funnel is part of the one before it.
+     *
+     * @param  array{customers:int, results:array<string, int>}  $totals
+     * @return array{worked:int, contacted:int, positive:int, closed:int, contact_rate:?float, conversion_rate:?float}
+     */
+    public function summary(array $totals): array
+    {
+        $sum = fn (array $keys): int => array_sum(array_map(fn ($key) => $totals['results'][$key] ?? 0, $keys));
+        $contacted = $sum(self::CONTACTED);
+        $closed = $totals['results']['closed'] ?? 0;
+        $rate = fn (int $part, int $whole): ?float => $whole > 0 ? round($part / $whole * 100, 1) : null;
+
+        return ['worked' => $totals['customers'], 'contacted' => $contacted, 'positive' => $sum(self::POSITIVE), 'closed' => $closed,
+            'contact_rate' => $rate($contacted, $totals['customers']), 'conversion_rate' => $rate($closed, $contacted)];
+    }
+
+    /** The same report for the period of the same length that ends the day before this one. */
+    public function previous(): self
+    {
+        $from = CarbonImmutable::parse($this->from);
+        $days = $from->diffInDays(CarbonImmutable::parse($this->to)) + 1;
+
+        return new self($this->context, $this->preferences, $from->subDays($days)->toDateString(), $from->subDay()->toDateString(), $this->agent);
+    }
+
+    /**
+     * Customers worked and customers closed on each day of the period, or each month when the
+     * period is longer than DAILY_TREND_DAYS. Days without work are included as zero.
+     *
+     * @return array{unit:'day'|'month', points:list<array{date:string, worked:int, closed:int}>}
+     */
+    public function trend(): array
+    {
+        $from = CarbonImmutable::parse($this->from);
+        $to = CarbonImmutable::parse($this->to);
+        $monthly = $from->diffInDays($to) + 1 > self::DAILY_TREND_DAYS;
+        // Audit times are UTC; shift them into the workspace zone before taking the date.
+        $offset = CarbonImmutable::parse($this->from, $this->timezone)->utcOffset();
+        $local = 'DATE_ADD(e.created_at, INTERVAL '.(int) $offset.' MINUTE)';
+        $bucket = $monthly ? "DATE_FORMAT($local, '%Y-%m-01')" : "DATE($local)";
+        $closed = "CASE WHEN e.entity_type = 'customer' AND JSON_UNQUOTE(JSON_EXTRACT(e.metadata, '$.to')) = 'closed' THEN e.entity_id END";
+        $counts = $this->events()->groupBy('bucket')
+            ->selectRaw("$bucket as bucket, COUNT(DISTINCT ".self::CUSTOMER_ID.") as worked, COUNT(DISTINCT $closed) as closed")
+            ->get()->keyBy(fn ($row) => (string) $row->bucket);
+        $points = [];
+        for ($day = $monthly ? $from->startOfMonth() : $from; $day <= $to; $day = $monthly ? $day->addMonth() : $day->addDay()) {
+            $key = $day->toDateString();
+            $points[] = ['date' => $key, 'worked' => (int) ($counts[$key]->worked ?? 0), 'closed' => (int) ($counts[$key]->closed ?? 0)];
+        }
+
+        return ['unit' => $monthly ? 'month' : 'day', 'points' => $points];
+    }
+
+    /**
+     * Open follow-ups past their due date, the most overdue first. Agents see their own;
+     * Admins see the branch's, or one agent's when the report is filtered to them.
+     *
+     * @return list<array{id:string, title:string, customer:string, assignee:string, due_on:string, days:int}>
+     */
+    public function overdue(int $limit = 8): array
+    {
+        $today = CarbonImmutable::now($this->timezone)->startOfDay();
+
+        return DB::table('tasks as t')
+            ->join('leads as l', fn (JoinClause $join) => $join->on('l.id', '=', 't.lead_id')
+                ->where('l.organisation_id', $this->scope['organisation_id'])->where('l.branch_id', $this->scope['branch_id']))
+            ->join('customers as c', fn (JoinClause $join) => $join->on('c.id', '=', 'l.customer_id')
+                ->where('c.organisation_id', $this->scope['organisation_id'])->where('c.branch_id', $this->scope['branch_id']))
+            ->join('users as u', 'u.id', '=', 't.assigned_user_id')
+            ->where('t.organisation_id', $this->scope['organisation_id'])->where('t.branch_id', $this->scope['branch_id'])
+            ->whereIn('t.status', ['open', 'in_progress'])->where('t.due_on', '<', $today->toDateString())
+            ->when($this->agent, fn (Builder $query, int $agent) => $query->where('t.assigned_user_id', $agent))
+            ->orderBy('t.due_on')->orderBy('t.id')->limit($limit)
+            ->get(['t.id', 't.title', 't.due_on', 'c.display_name as customer', 'u.name as assignee'])
+            ->map(fn ($row) => ['id' => $row->id, 'title' => $row->title, 'customer' => $row->customer, 'assignee' => $row->assignee,
+                'due_on' => CarbonImmutable::parse($row->due_on)->toDateString(),
+                'days' => (int) CarbonImmutable::parse($row->due_on, $this->timezone)->diffInDays($today)])->all();
+    }
+
+    /**
      * @param  list<array{id:int, name:string, active:bool, customers:int, results:array<string, int>, open:int, overdue:int}>  $performance
-     * @return array{customers:int, results:array<string, int>, open:int, overdue:int}
+     * @return array{customers:int, results:array<string, int>, open:int, overdue:int, due_today:int}
      */
     public function totals(array $performance): array
     {
@@ -213,6 +313,7 @@ final class WorkReport
             'results' => collect($this->outcomes())->map(fn ($label, $key) => $sum(fn ($row) => $row['results'][$key]))->all(),
             'open' => $sum(fn ($row) => $row['open']),
             'overdue' => $sum(fn ($row) => $row['overdue']),
+            'due_today' => $sum(fn ($row) => $row['due_today'] ?? 0),
         ];
     }
 
@@ -230,6 +331,7 @@ final class WorkReport
         $pdf->loadHtml(view('reports.work', [
             'branch' => DB::table('branches')->where('organisation_id', $this->scope['organisation_id'])->where('id', $this->scope['branch_id'])->value('name'),
             'agent' => $this->agent ? ($performance[0]['name'] ?? '—') : 'All agents',
+            'team' => $this->team(),
             'period' => $this->period(),
             'generated' => CarbonImmutable::now($this->timezone)->format('d M Y, H:i'),
             'timezone' => $this->timezone,

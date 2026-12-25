@@ -1,0 +1,440 @@
+/* Reports & Analytics: filter bar, headline numbers, funnel, trend chart and lists. */
+
+/* ---------- Header and filters ---------- */
+.hq-report-header .hq-report-filters {
+    margin: 0;
+}
+.hq-report-filters .hq-report-export {
+    margin-left: auto;
+}
+.hq-call-note {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-call-note svg {
+    flex: none;
+    margin-top: 2px;
+}
+
+/* ---------- Headline numbers: three per row, so six fill two rows evenly ---------- */
+.hq-report-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.hq-stat-delta {
+    margin: -2px 0 6px;
+    font-size: 12px;
+}
+.hq-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+}
+/* The arrow and the words carry the direction; color only reinforces it. */
+.hq-delta[data-tone='up'] svg {
+    color: #0aac23;
+}
+.hq-delta[data-tone='down'] svg {
+    color: #eb6263;
+}
+:root:not(.dark)[data-appearance] .hq-delta[data-tone='up'] svg {
+    color: #008a17;
+}
+:root:not(.dark)[data-appearance] .hq-delta[data-tone='down'] svg {
+    color: #d03b3c;
+}
+.hq-report-rules {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-report-rules summary {
+    cursor: pointer;
+    width: fit-content;
+    font-weight: 600;
+}
+.hq-report-rules p {
+    max-width: 80ch;
+    margin: 6px 0 0;
+    line-height: 1.55;
+}
+
+/* ---------- Two-column rows ---------- */
+.hq-report-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.hq-report-grid.is-wide {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.hq-report-grid > .hq-panel {
+    margin: 0;
+}
+
+/* ---------- Bar lists (funnel and results breakdown) ---------- */
+.hq-bar-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hq-bar-list li {
+    display: grid;
+    grid-template-columns: minmax(120px, 38%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+}
+.hq-bar-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+.hq-bar-label small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+}
+.hq-bar-track {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.hq-bar-fill {
+    height: 20px;
+    max-width: calc(100% - 48px);
+    border-radius: 0 4px 4px 0;
+    background: var(--primary);
+}
+.hq-bar-value {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+}
+
+/* ---------- Trend chart ---------- */
+.hq-trend {
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --chart-surface: var(--card);
+    position: relative;
+}
+:root:not(.dark)[data-appearance] .hq-trend {
+    --series-1: #257de0;
+    --series-2: #f47230;
+}
+.hq-trend svg {
+    display: block;
+    overflow: visible;
+}
+.hq-trend svg:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+.hq-trend-legend {
+    display: flex;
+    gap: 16px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-trend-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.hq-trend-key {
+    display: inline-block;
+    width: 14px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--series-1);
+}
+.hq-trend-key.is-closed {
+    background: var(--series-2);
+}
+.hq-trend-grid {
+    stroke: var(--border);
+    stroke-width: 1;
+}
+.hq-trend-axis {
+    font-size: 11px;
+    fill: var(--muted-foreground);
+}
+.hq-trend-line {
+    fill: none;
+    stroke: var(--series-1);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.hq-trend-line.is-closed {
+    stroke: var(--series-2);
+}
+.hq-trend-dot {
+    fill: var(--series-1);
+    stroke: var(--chart-surface);
+    stroke-width: 2;
+}
+.hq-trend-dot.is-closed {
+    fill: var(--series-2);
+}
+.hq-trend-end {
+    font-size: 12px;
+    fill: var(--muted-foreground);
+}
+.hq-trend-end-value {
+    font-weight: 700;
+    fill: var(--foreground);
+}
+.hq-trend-crosshair {
+    stroke: var(--muted-foreground);
+    stroke-width: 1;
+}
+.hq-trend-hit {
+    fill: transparent;
+    cursor: crosshair;
+}
+.hq-trend-tooltip {
+    position: absolute;
+    z-index: 2;
+    min-width: 160px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--popover, var(--card));
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+    pointer-events: none;
+    font-size: 12px;
+}
+.hq-trend-tooltip-date {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+}
+.hq-trend-tooltip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.hq-trend-tooltip-row strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+}
+.hq-trend-tooltip-row span:last-child {
+    color: var(--muted-foreground);
+}
+.hq-trend-table {
+    max-height: 320px;
+}
+
+/* ---------- Leaderboard ---------- */
+.hq-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: inherit;
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+/* ---------- Overdue follow-ups ---------- */
+/* Rows that sit beside the taller leaderboard keep their own height. */
+.hq-report-grid.is-wide {
+    align-items: start;
+}
+.hq-overdue-panel .hq-panel-heading h2 {
+    white-space: nowrap;
+}
+.hq-panel-link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--brand-text);
+}
+.hq-panel-link:hover,
+.hq-overdue-more:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.hq-overdue-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.hq-overdue-summary div {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.hq-overdue-summary dt {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+.hq-overdue-summary dd {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.hq-overdue-summary [data-tone='late'] {
+    border-color: var(--danger-border);
+    background: var(--danger-background);
+}
+.hq-overdue-summary [data-tone='late'] dd {
+    color: var(--error-text);
+}
+.hq-overdue-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hq-overdue-list li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-left: 3px solid color-mix(in srgb, var(--error-text) 55%, var(--border));
+    border-radius: 10px;
+    background: var(--muted);
+}
+.hq-overdue-list li[data-severity='high'] {
+    border-left-color: var(--error-text);
+}
+/* Days late as a small number block: easy to scan down the list. */
+.hq-overdue-days {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    padding: 4px 0;
+    border-radius: 8px;
+    background: var(--danger-background);
+    color: var(--error-text);
+    line-height: 1.1;
+}
+.hq-overdue-days strong {
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.hq-overdue-days small {
+    font-size: 10px;
+    font-weight: 600;
+}
+.hq-overdue-copy {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+}
+.hq-overdue-copy strong,
+.hq-overdue-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hq-overdue-copy strong {
+    font-size: 13px;
+}
+.hq-overdue-copy small {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-overdue-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px !important;
+}
+.hq-overdue-meta svg {
+    flex: none;
+}
+.hq-overdue-clear {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 14px;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+}
+.hq-overdue-clear svg {
+    flex: none;
+    color: var(--brand-text);
+}
+.hq-overdue-clear strong,
+.hq-overdue-clear small {
+    display: block;
+}
+.hq-overdue-clear strong {
+    font-size: 13px;
+}
+.hq-overdue-clear small {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-overdue-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand-text);
+}
+
+@media (max-width: 1100px) {
+    .hq-report-grid.is-wide {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 900px) {
+    .hq-report-grid,
+    .hq-report-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hq-report-grid {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 560px) {
+    .hq-report-stats {
+        grid-template-columns: 1fr;
+    }
+    .hq-bar-list li {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+    .hq-report-filters .hq-report-export {
+        margin-left: 0;
+    }
+}

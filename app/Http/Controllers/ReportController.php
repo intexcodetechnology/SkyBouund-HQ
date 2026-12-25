@@ -31,7 +31,8 @@ class ReportController extends Controller
     }
 
     /**
-     * Everyone, managers included, sees only their own work. Any agent value in the address is ignored.
+     * Agents see only their own work, whatever agent value the address carries. Admins see the whole
+     * branch, or one member of it when an agent is chosen.
      *
      * @param  array<string, mixed>  $filters
      */
@@ -51,13 +52,22 @@ class ReportController extends Controller
         $filters = $this->filters($request);
         $report = $this->work($request, $filters);
         $performance = $report->performance();
+        $totals = $report->totals($performance);
+        $previous = $report->previous();
+        $admin = app(WorkspaceAuthority::class)->admin($request->user());
 
         return Inertia::render('reports/index', [
             'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null],
-            'agentOptions' => app(WorkspaceAuthority::class)->admin($request->user()) ? $report->agents() : [],
+            'isAdmin' => $admin,
+            'team' => $report->team(),
+            'agentOptions' => $admin ? $report->agents() : [],
             'outcomes' => config('crm.outcomes'),
             'performance' => $performance,
-            'totals' => $report->totals($performance),
+            'totals' => $totals,
+            'summary' => $report->summary($totals),
+            'previous' => ['period' => $previous->period(), ...$previous->summary($previous->totals($previous->performance()))],
+            'trend' => $report->trend(),
+            'overdue' => $report->overdue(),
             'records' => $report->page(),
         ]);
     }
@@ -69,8 +79,24 @@ class ReportController extends Controller
         abort_if($rows->count() > self::MAX_ROWS, 422, 'Narrow the filters to export at most 10,000 work records.');
         $this->recordExport($request, 'work_csv', $report, $rows->count());
 
-        return $this->csv($this->filename('work', $report, 'csv'), ['Date', 'Customer', 'Activity', 'Previous status', 'New status'], $rows
-            ->map(fn (array $row) => [$row['local'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all());
+        return $this->csv($this->filename('work', $report, 'csv'), $this->workHeadings($report), $rows->map(fn (array $row) => $this->workRow($report, $row))->all());
+    }
+
+    /** @return list<string> */
+    private function workHeadings(WorkReport $report): array
+    {
+        return ['Date', ...($report->team() ? ['Agent'] : []), 'Customer', 'Activity', 'Previous status', 'New status'];
+    }
+
+    /**
+     * A work record as a spreadsheet row, naming the agent when the report covers the whole team.
+     *
+     * @param  array<string, mixed>  $row
+     * @return list<string>
+     */
+    private function workRow(WorkReport $report, array $row): array
+    {
+        return [$row['local'], ...($report->team() ? [$row['agent']] : []), $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''];
     }
 
     public function workExcel(Request $request): HttpResponse
@@ -79,7 +105,7 @@ class ReportController extends Controller
         $rows = $report->rows(self::MAX_ROWS + 1);
         abort_if($rows->count() > self::MAX_ROWS, 422, 'Narrow the date range to at most 10,000 records.');
         $this->recordExport($request, 'work_xlsx', $report, $rows->count());
-        $data = [['Date', 'Customer', 'Activity', 'Previous status', 'New status'], ...$rows->map(fn ($row) => [$row['local'], $row['customer'], $row['activity'], $row['from'] ?? '', $row['to'] ?? ''])->all()];
+        $data = [$this->workHeadings($report), ...$rows->map(fn (array $row) => $this->workRow($report, $row))->all()];
 
         return response(WorkbookTemplate::make($data))->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->header('Content-Disposition', 'attachment; filename="skybound-work-report.xlsx"')->header('Cache-Control', 'private, no-store');
     }
