@@ -11,7 +11,7 @@ use Symfony\Component\Process\Process;
 final class CustomerSpreadsheetReader
 {
     /** @return list<list<string>> */
-    public function read(UploadedFile $file): array
+    public function read(UploadedFile $file, bool $allowPictures = false): array
     {
         $extension = strtolower($file->getClientOriginalExtension());
         if ($extension === 'csv') {
@@ -44,7 +44,7 @@ final class CustomerSpreadsheetReader
         if ($contents === false) {
             $this->fail('The uploaded workbook could not be read. Upload it again.');
         }
-        app(CustomerWorkbookGuard::class)->validate($contents);
+        app(CustomerWorkbookGuard::class)->validate($contents, $allowPictures);
         $workbook = SimpleXLSX::parseFile($file->getRealPath());
         if (! $workbook instanceof SimpleXLSX) {
             $this->fail('The workbook could not be read. Use an unencrypted .xlsx or .xls file.');

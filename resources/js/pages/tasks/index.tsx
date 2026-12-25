@@ -16,11 +16,9 @@ export type TaskRecord = {
     lead: { customer: { display_name: string } | null };
 };
 export default function Tasks({
-    agents,
     categories,
     whatsapp,
 }: {
-    agents: { id: number; name: string }[];
     categories: string[];
     whatsapp: WhatsAppTemplate;
 }) {
@@ -36,7 +34,7 @@ export default function Tasks({
                 {can('products.manage', workspace) && (
                     <ProductQuickAdd categories={categories} />
                 )}
-                <WhatsAppTemplateCard template={whatsapp} members={agents} />
+                <WhatsAppTemplateCard template={whatsapp} />
             </div>
         </>
     );

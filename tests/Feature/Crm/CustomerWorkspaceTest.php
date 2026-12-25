@@ -380,7 +380,9 @@ it('checks duplicates inside a chosen existing list and rejects lists from other
 
 it('serializes imports on customer lists without locking branch metadata', function () {
     $queries = [];
-    DB::listen(function ($query) use (&$queries) { $queries[] = strtolower($query->sql); });
+    DB::listen(function ($query) use (&$queries) {
+        $queries[] = strtolower($query->sql);
+    });
     $file = fn () => UploadedFile::fake()->createWithContent('restricted-runtime.csv', "Customer Name,Phone Number\nTest List Import,+60125550000\n");
     $preview = $this->post('/customers/import', ['file' => $file(), 'customer_list_id' => $this->list], ['Accept' => 'application/json'])->assertCreated();
     $this->postJson('/customers/import/'.$preview->json('id').'/confirm', ['updates' => []])->assertOk()->assertJsonPath('summary.imported', 1);
@@ -473,33 +475,26 @@ it('rejects task assignment across branches and permits a valid follow up', func
     $this->assertDatabaseHas('tasks', ['id' => $id, 'status' => 'completed', 'version' => 2]);
 });
 
-it('lets managers set the branch WhatsApp template and approved editors', function () {
+it('lets every branch member edit the WhatsApp template without an editor limit', function () {
     $this->get('/tasks')->assertRedirect('/catalogue-template');
     $this->get('/catalogue-template')->assertOk()->assertInertia(fn ($page) => $page
-        ->where('whatsapp.version', null)->where('whatsapp.can_manage', true)->has('categories'));
-    $agent = User::factory()->create();
-    $outsider = User::factory()->create();
-    DB::table('branch_memberships')->insert(['user_id' => $agent->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
-    $save = ['body' => 'Hello from the branch.', 'editor_limit' => 1, 'editor_ids' => [$agent->id], 'version' => null];
-    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$agent->id, $this->actor->id]])->assertSessionHasErrors('editor_ids');
-    $this->put('/tasks/whatsapp-template', [...$save, 'editor_ids' => [$outsider->id]])->assertSessionHasErrors('editor_ids');
-    $this->assertDatabaseCount('whatsapp_templates', 0);
-    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasNoErrors();
+        ->where('whatsapp.version', null)->where('whatsapp.can_edit', true)->missing('whatsapp.editor_limit')->missing('agents')->has('categories'));
+    $this->put('/tasks/whatsapp-template', ['body' => 'Hello from the branch.', 'version' => null])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('whatsapp_templates', ['organisation_id' => $this->org, 'branch_id' => $this->branch, 'body' => 'Hello from the branch.', 'version' => 1]);
-    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
-    $this->put('/tasks/whatsapp-template', $save)->assertSessionHasErrors('version');
+    $this->put('/tasks/whatsapp-template', ['body' => 'Stale', 'version' => null])->assertSessionHasErrors('version');
     $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('whatsapp.body', 'Hello from the branch.'));
 
-    setPermissionsTeamId($this->org);
-    $agent->assignRole('agent');
-    setPermissionsTeamId(null);
-    $this->actingAs($agent);
-    $this->put('/tasks/whatsapp-template', ['body' => 'Agent wording', 'version' => 1, 'editor_limit' => 9, 'editor_ids' => []])->assertSessionHasNoErrors();
-    $this->assertDatabaseHas('whatsapp_templates', ['body' => 'Agent wording', 'editor_limit' => 1, 'version' => 2]);
-    $this->assertDatabaseHas('whatsapp_template_editors', ['user_id' => $agent->id]);
-
-    DB::table('whatsapp_template_editors')->delete();
-    $this->put('/tasks/whatsapp-template', ['body' => 'Not allowed', 'version' => 2])->assertForbidden();
+    // Any agent may edit, with no approval list and no cap on how many agents.
+    foreach (['Agent one wording', 'Agent two wording', 'Agent three wording'] as $version => $body) {
+        $agent = User::factory()->create();
+        DB::table('branch_memberships')->insert(['user_id' => $agent->id, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'active' => true]);
+        setPermissionsTeamId($this->org);
+        $agent->assignRole('agent');
+        setPermissionsTeamId(null);
+        $this->actingAs($agent)->put('/tasks/whatsapp-template', ['body' => $body, 'version' => $version + 1])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('whatsapp_templates', ['body' => $body, 'version' => $version + 2]);
+    }
+    $this->assertDatabaseCount('whatsapp_template_editors', 0);
 });
 
 it('keeps the product catalog within its organisation and rejects foreign product IDs', function () {

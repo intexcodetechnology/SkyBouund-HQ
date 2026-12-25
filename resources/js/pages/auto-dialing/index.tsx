@@ -11,6 +11,7 @@ import {
     PhoneCall,
     Pause,
     Play,
+    Share2,
     ShieldAlert,
     Snowflake,
     UserRoundSearch,
@@ -283,6 +284,65 @@ export default function AutoDialing({
     const [communicationConfirmed, setCommunicationConfirmed] = useState(false);
     useEffect(() => setCommunicationConfirmed(false), [draftKey]);
     const canSend = Boolean(selected && waPhone && !selected.do_not_call && communicationConfirmed);
+
+    // WhatsApp links can only prefill text, so the product picture is loaded ahead of
+    // time: Send copies it to the clipboard (paste it into the chat), and devices that
+    // can share files send the picture and message together.
+    const [picture, setPicture] = useState<{ url: string; file: File } | null>(null);
+    const [pictureNote, setPictureNote] = useState("");
+    const imageUrl = product?.image_url ?? null;
+    useEffect(() => {
+        setPictureNote("");
+        if (!imageUrl) {
+            setPicture(null);
+            return;
+        }
+        let live = true;
+        fetch(imageUrl, { credentials: "same-origin" })
+            .then((r) => (r.ok ? r.blob() : Promise.reject()))
+            .then((blob) => {
+                if (live)
+                    setPicture({
+                        url: imageUrl,
+                        file: new File([blob], `${product?.model_code ?? "product"}.png`, {
+                            type: "image/png",
+                        }),
+                    });
+            })
+            .catch(() => live && setPicture(null));
+        return () => {
+            live = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [imageUrl]);
+    const pictureFile = picture?.url === imageUrl ? picture.file : null;
+    const canShareFiles =
+        pictureFile !== null &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [pictureFile] });
+    function copyPicture() {
+        if (!pictureFile) return;
+        if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+            setPictureNote("Your browser cannot copy pictures. Use Download picture and attach it in WhatsApp.");
+            return;
+        }
+        navigator.clipboard
+            .write([new ClipboardItem({ "image/png": pictureFile })])
+            .then(() =>
+                setPictureNote("Picture copied. In the WhatsApp chat, press Ctrl+V (or paste) to attach it, then send."),
+            )
+            .catch(() =>
+                setPictureNote("The picture could not be copied. Use Download picture and attach it in WhatsApp."),
+            );
+    }
+    async function sharePictureAndMessage() {
+        if (!pictureFile) return;
+        try {
+            await navigator.share({ files: [pictureFile], text: message });
+        } catch {
+            // The agent closed the share sheet; nothing to do.
+        }
+    }
 
     const liveId = current === -1 ? null : customers[current]?.id;
 
@@ -562,13 +622,13 @@ export default function AutoDialing({
                                 ))}
                             </select>
                             <div className="hq-dial-product">
-                                <span aria-hidden="true">{product.name}</span>
+                                {!product.image_url && <span aria-hidden="true">{product.name}</span>}
                                 <div>
                                     {product.image_url && (
                                         <img
                                             src={product.image_url}
                                             alt={product.name}
-                                            className="mb-3 h-40 w-full rounded-lg object-contain"
+                                            className="mb-3 h-44 w-full rounded-lg bg-white object-contain"
                                         />
                                     )}
                                     <strong>{product.name}</strong>
@@ -581,19 +641,6 @@ export default function AutoDialing({
 
                     <div className="hq-dial-wa-head">
                         <h3 className="hq-dial-step">WhatsApp Message</h3>
-                        {product?.image_url && (
-                            <p>
-                                <a
-                                    href={product.image_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Open product image
-                                </a>{" "}
-                                · Attach the image manually in WhatsApp. The image remains private
-                                to your workspace.
-                            </p>
-                        )}
                         <label className="my-3 flex items-start gap-2">
                             <input
                                 type="checkbox"
@@ -634,18 +681,60 @@ export default function AutoDialing({
                         onChange={(e) => setDraft({ key: draftKey, text: e.target.value })}
                     />
 
+                    {product?.image_url && (
+                        <div className="hq-dial-attachment">
+                            <img src={product.image_url} alt="" aria-hidden="true" />
+                            <div>
+                                <strong>Product picture included</strong>
+                                <span>
+                                    {pictureFile
+                                        ? "It is copied when you press Send. Paste it into the WhatsApp chat."
+                                        : "Loading picture…"}
+                                </span>
+                                {pictureFile && (
+                                    <a
+                                        href={product.image_url}
+                                        download={`${product.model_code}.png`}
+                                    >
+                                        Download picture
+                                    </a>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     <div className="hq-dial-send">
                         {canSend ? (
-                            <Button asChild className="hq-gold-button hq-dial-btn w-full">
-                                <a
-                                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    <MessageCircle size={17} />
-                                    Send Directly to WhatsApp
-                                </a>
-                            </Button>
+                            <>
+                                <Button asChild className="hq-gold-button hq-dial-btn w-full">
+                                    <a
+                                        href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={copyPicture}
+                                    >
+                                        <MessageCircle size={17} />
+                                        {pictureFile
+                                            ? "Copy Picture & Open WhatsApp"
+                                            : "Send Directly to WhatsApp"}
+                                    </a>
+                                </Button>
+                                {canShareFiles && (
+                                    <Button
+                                        variant="outline"
+                                        className="hq-dial-btn w-full"
+                                        onClick={sharePictureAndMessage}
+                                    >
+                                        <Share2 size={17} />
+                                        Share Picture & Message
+                                    </Button>
+                                )}
+                                {pictureNote && (
+                                    <p role="status" className="hq-dial-hint text-center">
+                                        {pictureNote}
+                                    </p>
+                                )}
+                            </>
                         ) : (
                             <>
                                 <Button className="hq-gold-button hq-dial-btn w-full" disabled>
@@ -655,7 +744,9 @@ export default function AutoDialing({
                                 <p className="hq-dial-hint text-center">
                                     {selected?.do_not_call
                                         ? "This customer is marked Do Not Call."
-                                        : "Select a customer from the call queue first."}
+                                        : selected && waPhone
+                                          ? "Tick the contact permission box above first."
+                                          : "Select a customer from the call queue first."}
                                 </p>
                             </>
                         )}

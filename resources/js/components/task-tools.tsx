@@ -1,39 +1,125 @@
 import { Link, useForm } from '@inertiajs/react';
-import { MessageCircle, Package, Save, ShieldCheck, Check } from 'lucide-react';
+import {
+    Check,
+    ImageIcon,
+    ImagePlus,
+    MessageCircle,
+    Package,
+    Save,
+    X,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ProductCategoryPicker } from '@/components/product-category-picker';
+import ProductImport from '@/components/product-import';
 import { Panel, Field } from '@/components/workspace';
 
 export type WhatsAppTemplate = {
     templates?: { id: string; title: string; body: string }[];
     body: string;
-    editor_limit: number;
-    editor_ids: number[];
     version: number | null;
     updated_at: string | null;
     can_edit: boolean;
-    can_manage: boolean;
 };
 
 const BODY_LIMIT = 1000;
 
+/** A local preview URL for a chosen file, released when the file changes. */
+export function useObjectUrl(file: File | null) {
+    const [url, setUrl] = useState<string | null>(null);
+    useEffect(() => {
+        if (!file) {
+            setUrl(null);
+            return;
+        }
+        const next = URL.createObjectURL(file);
+        setUrl(next);
+        return () => URL.revokeObjectURL(next);
+    }, [file]);
+    return url;
+}
+
+export function ProductPicturePicker({
+    id,
+    file,
+    currentUrl,
+    onChange,
+    error,
+}: {
+    id: string;
+    file: File | null;
+    currentUrl?: string | null;
+    onChange: (file: File | null) => void;
+    error?: string;
+}) {
+    const preview = useObjectUrl(file) ?? currentUrl ?? null;
+    return (
+        <div className="hq-picture-picker" data-has-image={Boolean(preview)}>
+            <label htmlFor={id} className="hq-picture-drop">
+                {preview ? (
+                    <img src={preview} alt="Selected product picture" />
+                ) : (
+                    <span>
+                        <ImagePlus size={22} aria-hidden="true" />
+                        <strong>Add product picture</strong>
+                        <small>JPG, PNG or WebP, up to 5 MB</small>
+                    </span>
+                )}
+            </label>
+            <input
+                id={id}
+                className="sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                    onChange(e.target.files?.[0] ?? null);
+                    e.target.value = '';
+                }}
+            />
+            {file && (
+                <button
+                    type="button"
+                    className="hq-picture-clear"
+                    onClick={() => onChange(null)}
+                >
+                    <X size={12} /> Remove picture
+                </button>
+            )}
+            {error && (
+                <p role="alert" className="hq-error mt-1">
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+}
+
 export function ProductQuickAdd({ categories }: { categories: string[] }) {
-    const form = useForm({
+    const form = useForm<{
+        category: string;
+        name: string;
+        model_code: string;
+        monthly_price: string;
+        description: string;
+        is_active: boolean;
+        image: File | null;
+    }>({
         category: '',
         name: '',
         model_code: '',
         monthly_price: '',
         description: '',
         is_active: true,
+        image: null,
     });
     const [resets, setResets] = useState(0);
     // The system popup reports the result, with a link to the catalog.
     function submit(e: FormEvent) {
         e.preventDefault();
         form.post('/products', {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
@@ -43,16 +129,40 @@ export function ProductQuickAdd({ categories }: { categories: string[] }) {
     }
     return (
         <Panel
-            title="Add Product"
+            title="Product Catalogue"
             action={<Package size={17} className="hq-brand-text" />}
             className="hq-tool-card"
         >
-            <p className="hq-subtitle -mt-2 mb-5">
-                Add the models agents recommend during calls. Saved to the
-                organisation catalog and shown on Auto Dialing.
+            <p className="hq-subtitle -mt-2 mb-4">
+                Fill in the product details and picture. Saved products appear
+                in the Product Catalog and on Auto Dialing, where the picture
+                and details go into the WhatsApp message.
             </p>
+            <div className="hq-bulk-import">
+                <div>
+                    <strong>Many products?</strong>
+                    <span>
+                        Download the template, fill one row per product and
+                        paste each picture on its row, then import it.
+                    </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <ProductImport />
+                </div>
+            </div>
             <form onSubmit={submit} className="hq-tool-body">
                 <div className="hq-grid-form">
+                    <div className="hq-span-2">
+                        <Field name="qa_image" label="Product picture">
+                            <ProductPicturePicker
+                                key={resets}
+                                id="qa_image"
+                                file={form.data.image}
+                                onChange={(file) => form.setData('image', file)}
+                                error={form.errors.image}
+                            />
+                        </Field>
+                    </div>
                     <Field
                         name="qa_category"
                         label="Product category"
@@ -123,7 +233,7 @@ export function ProductQuickAdd({ categories }: { categories: string[] }) {
                     <div className="hq-span-2">
                         <Field
                             name="qa_description"
-                            label="Description agents can read out"
+                            label="Details sent to the customer"
                             error={form.errors.description}
                         >
                             <Textarea
@@ -156,50 +266,22 @@ export function ProductQuickAdd({ categories }: { categories: string[] }) {
 
 export function WhatsAppTemplateCard({
     template,
-    members,
 }: {
     template: WhatsAppTemplate;
-    members: { id: number; name: string }[];
 }) {
-    const form = useForm({
-        body: template.body,
-        editor_limit: template.editor_limit,
-        editor_ids: template.editor_ids,
-        version: template.version,
-    });
+    const form = useForm({ body: template.body, version: template.version });
     // Pick up the saved state (and new version) after each successful save.
     useEffect(() => {
-        const next = {
-            body: template.body,
-            editor_limit: template.editor_limit,
-            editor_ids: template.editor_ids,
-            version: template.version,
-        };
+        const next = { body: template.body, version: template.version };
         form.setDefaults(next);
         form.setData(next);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [template.version]);
 
-    const limit = Number(form.data.editor_limit) || 0;
-    const selected = form.data.editor_ids;
-    function toggle(id: number) {
-        form.setData(
-            'editor_ids',
-            selected.includes(id)
-                ? selected.filter((x) => x !== id)
-                : [...selected, id],
-        );
-    }
     function submit(e: FormEvent) {
         e.preventDefault();
-        form.transform((data) =>
-            template.can_manage
-                ? data
-                : { body: data.body, version: data.version },
-        );
         form.put('/tasks/whatsapp-template', { preserveScroll: true });
     }
-    const approved = members.filter((m) => template.editor_ids.includes(m.id));
 
     return (
         <Panel
@@ -208,8 +290,9 @@ export function WhatsAppTemplateCard({
             className="hq-tool-card"
         >
             <p className="hq-subtitle -mt-2 mb-5">
-                The official message agents send after a call. Managers decide
-                which agents may edit it.
+                The message agents send after a call. Every agent can edit it.
+                On Auto Dialing, the chosen product's picture and details are
+                added automatically.
             </p>
             <form onSubmit={submit} className="hq-tool-body">
                 <div className="hq-wa-layout">
@@ -221,7 +304,7 @@ export function WhatsAppTemplateCard({
                     >
                         <Textarea
                             id="wa_body"
-                            rows={6}
+                            rows={8}
                             required
                             maxLength={BODY_LIMIT}
                             readOnly={!template.can_edit}
@@ -230,11 +313,22 @@ export function WhatsAppTemplateCard({
                                 form.setData('body', e.target.value)
                             }
                         />
+                        <p className="hq-muted mt-2 text-xs">
+                            You can use {'{{ customer_name }}'},{' '}
+                            {'{{ product_name }}'} and {'{{ agent_name }}'}.
+                        </p>
                     </Field>
                     <div className="hq-wa-preview" aria-label="Message preview">
                         <span className="hq-wa-preview-label">Preview</span>
-                        <div className="hq-wa-bubble">
+                        <div className="hq-wa-bubble hq-wa-bubble-media">
+                            <span className="hq-wa-media" aria-hidden="true">
+                                <ImageIcon size={22} />
+                                Product picture
+                            </span>
                             {form.data.body || 'Your message appears here.'}
+                            {
+                                '\n\n📌 *Product name*\n💰 Price: RM 99.00 / month\n✨ Product details'
+                            }
                             <small>
                                 <Check size={11} />
                                 <Check size={11} className="-ml-1.5" />
@@ -244,108 +338,6 @@ export function WhatsAppTemplateCard({
                             {form.data.body.length} / {BODY_LIMIT}
                         </span>
                     </div>
-                </div>
-
-                <div className="hq-wa-access">
-                    <div className="hq-wa-access-head">
-                        <div>
-                            <strong>
-                                <ShieldCheck size={14} /> Editor access
-                            </strong>
-                            <p>
-                                Managers can always edit. Approved agents can
-                                change the wording only.
-                            </p>
-                        </div>
-                        {template.can_manage ? (
-                            <label className="hq-wa-limit">
-                                Max editors
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={20}
-                                    value={form.data.editor_limit}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'editor_limit',
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                />
-                            </label>
-                        ) : (
-                            <span className="hq-badge">
-                                {template.editor_ids.length} /{' '}
-                                {template.editor_limit} approved
-                            </span>
-                        )}
-                    </div>
-                    {template.can_manage ? (
-                        <>
-                            <div
-                                className="hq-chip-list"
-                                role="group"
-                                aria-label="Approved editors"
-                            >
-                                {members.map((member) => {
-                                    const active = selected.includes(member.id);
-                                    return (
-                                        <button
-                                            type="button"
-                                            key={member.id}
-                                            className="hq-chip"
-                                            aria-pressed={active}
-                                            disabled={
-                                                !active &&
-                                                selected.length >= limit
-                                            }
-                                            onClick={() => toggle(member.id)}
-                                        >
-                                            {active && <Check size={12} />}
-                                            {member.name}
-                                        </button>
-                                    );
-                                })}
-                                {members.length === 0 && (
-                                    <span className="hq-muted text-xs">
-                                        No active branch members.
-                                    </span>
-                                )}
-                            </div>
-                            <p
-                                className={`mt-2 text-xs ${selected.length > limit ? 'hq-error' : 'hq-muted'}`}
-                            >
-                                {selected.length} of {limit} editor slots used
-                            </p>
-                            {form.errors.editor_ids && (
-                                <p role="alert" className="hq-error mt-1">
-                                    {form.errors.editor_ids}
-                                </p>
-                            )}
-                            {form.errors.editor_limit && (
-                                <p role="alert" className="hq-error mt-1">
-                                    {form.errors.editor_limit}
-                                </p>
-                            )}
-                        </>
-                    ) : (
-                        <div className="hq-chip-list">
-                            {approved.map((member) => (
-                                <span
-                                    key={member.id}
-                                    className="hq-chip"
-                                    aria-pressed
-                                >
-                                    {member.name}
-                                </span>
-                            ))}
-                            {approved.length === 0 && (
-                                <span className="hq-muted text-xs">
-                                    No agents approved yet.
-                                </span>
-                            )}
-                        </div>
-                    )}
                 </div>
 
                 {form.errors.version && (
@@ -362,17 +354,10 @@ export function WhatsAppTemplateCard({
                     {template.can_edit ? (
                         <Button
                             className="hq-gold-button"
-                            disabled={
-                                form.processing ||
-                                (template.can_manage && selected.length > limit)
-                            }
+                            disabled={form.processing || !form.isDirty}
                         >
-                            <ShieldCheck size={14} />
-                            {form.processing
-                                ? 'Saving…'
-                                : template.can_manage
-                                  ? 'Save Template & Access'
-                                  : 'Save Template'}
+                            <Save size={14} />
+                            {form.processing ? 'Saving…' : 'Save Template'}
                         </Button>
                     ) : (
                         <span className="hq-badge">View only</span>

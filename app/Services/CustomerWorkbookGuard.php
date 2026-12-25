@@ -7,14 +7,19 @@ use Illuminate\Validation\ValidationException;
 /** Bound decompression before the XLSX reader parses any user-supplied XML. */
 final class CustomerWorkbookGuard
 {
-    public function validate(string $archive): void
+    /**
+     * With $allowPictures, embedded pictures (xl/media/*) are allowed: they are
+     * bounded separately and skip the XML scan, since raw image bytes are not markup.
+     */
+    public function validate(string $archive, bool $allowPictures = false): void
     {
         $end = strrpos($archive, "PK\x05\x06");
         if ($end === false || strlen($archive) < $end + 22) {
             $this->reject();
         }
         $directory = unpack('ventries/Vsize/Voffset', substr($archive, $end + 10, 10));
-        if ($directory['entries'] > 100 || $directory['entries'] === 0 || $end < $directory['offset'] + $directory['size'] || substr_count($archive, "PK\x03\x04") !== $directory['entries']) {
+        $media = 0;
+        if ($directory['entries'] > ($allowPictures ? 1200 : 100) || $directory['entries'] === 0 || $end < $directory['offset'] + $directory['size'] || substr_count($archive, "PK\x03\x04") !== $directory['entries']) {
             $this->reject();
         }
         $position = $directory['offset'];
@@ -48,6 +53,16 @@ final class CustomerWorkbookGuard
             $contents = $meta['method'] === 8 ? @gzinflate($compressed, 8 * 1024 * 1024) : $compressed;
             if ($contents === false || strlen($contents) !== $sizes['expanded']) {
                 $this->reject();
+            }
+            $name = substr($archive, $position + 46, $sizes['name']);
+            if ($allowPictures && preg_match('#^xl/media/[^/]+\.(?:png|jpe?g|gif|webp|bmp)$#iD', $name)) {
+                $media += strlen($contents);
+                if ($media > 48 * 1024 * 1024) {
+                    $this->reject();
+                }
+                $position += 46 + $sizes['name'] + $sizes['extra'] + $sizes['comment'];
+
+                continue;
             }
             $total += strlen($contents);
             if ($total > 8 * 1024 * 1024 || preg_match('/<!DOCTYPE|<!ENTITY|<(?:(?:\w+):)?f(?:\s|>)/i', $contents)) {

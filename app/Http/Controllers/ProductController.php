@@ -6,9 +6,11 @@ use App\Http\Requests\SaveProductRequest;
 use App\Models\ProductCategory;
 use App\Models\ProductModel;
 use App\Services\AuditLog;
+use App\Services\ProductImageStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -80,7 +82,24 @@ class ProductController extends Controller
 
     private function save(SaveProductRequest $request, ?string $id = null): RedirectResponse
     {
-        return DB::transaction(function () use ($request, $id) {
+        // The optional picture is decoded and stored before the row lock is taken.
+        $images = app(ProductImageStore::class);
+        $path = $request->hasFile('image')
+            ? $images->put($images->normaliseOrFail((string) file_get_contents($request->file('image')->getRealPath())))
+            : null;
+        try {
+            return $this->persist($request, $id, $path);
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+    }
+
+    private function persist(SaveProductRequest $request, ?string $id, ?string $path): RedirectResponse
+    {
+        return DB::transaction(function () use ($request, $id, $path) {
             $data = $request->validated();
             $product = $id ? ProductModel::query()->lockForUpdate()->findOrFail($id) : new ProductModel;
             if ($id && $product->version !== (int) $data['version']) {
@@ -92,6 +111,9 @@ class ProductController extends Controller
             $product->version = $id ? $product->version + 1 : 1;
             $product->save();
             app(AuditLog::class)->record($request->user()->id, $id ? 'product.updated' : 'product.created', 'product', $product->id);
+            if ($path) {
+                app(ProductImageStore::class)->attach($product, $path, $request->user()->id);
+            }
 
             return back()->with([
                 'success' => $id ? "{$product->name} was updated in the catalog." : "{$product->name} was added to the {$category->name} category. You can view it in the Product Catalog.",
