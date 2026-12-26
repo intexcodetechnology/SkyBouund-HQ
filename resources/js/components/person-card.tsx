@@ -46,9 +46,12 @@ export function PersonCard({
     lines,
     actions,
     menu,
+    showAvatar = true,
 }: {
     name: string;
     avatar?: string | null;
+    /** Off for cards that are not about a person, such as subscription plans. */
+    showAvatar?: boolean;
     href?: string;
     status: string;
     tone?: "ok" | "off" | "wait";
@@ -60,7 +63,7 @@ export function PersonCard({
     return (
         <li className="person-card" data-tone={tone}>
             <div className="person-card-head">
-                <CardAvatar name={name} src={avatar} />
+                {showAvatar && <CardAvatar name={name} src={avatar} />}
                 <div className="min-w-0">
                     {href ? (
                         <Link href={href} className="person-card-name">

@@ -15,14 +15,28 @@ final class BillingConfiguration
 
     public const FEATURES = ['dashboard', 'customers', 'tasks', 'agents', 'reports', 'products', 'auto-dialing', 'system-settings'];
 
+    /** Every plan the Super Admin manages on the Plans page, drafts included, in display order. */
+    public function catalogPlans(): Collection
+    {
+        // public_slot is the display order; any number of plans may be listed.
+        return Plan::whereNotNull('public_slot')->whereNull('archived_at')->orderBy('public_slot')->orderBy('name')->get();
+    }
+
+    /** The plans shown on the public Plans page: catalogue plans the Super Admin has published. */
     public function publicPlans(): Collection
     {
-        return Plan::whereIn('public_slot', [1, 2, 3])->orderBy('public_slot')->get();
+        return $this->catalogPlans()->filter(fn (Plan $plan) => $this->published($plan))->values();
     }
 
     public function isPublic(Plan $plan): bool
     {
-        return in_array($plan->public_slot, [1, 2, 3], true);
+        return $plan->public_slot !== null && $plan->archived_at === null && $this->published($plan);
+    }
+
+    /** The column defaults to published, so a plan saved without the flag (not yet re-read) counts as published. */
+    private function published(Plan $plan): bool
+    {
+        return ($plan->published ?? true) === true;
     }
 
     public function purchasableFor(?User $actor, Plan $plan): bool
@@ -54,7 +68,8 @@ final class BillingConfiguration
 
     public function standardPlan(): ?Plan
     {
-        $selected = Plan::where('public_slot', 1)->first();
+        $listed = $this->publicPlans();
+        $selected = $listed->first(fn ($p) => $this->available($p)) ?? $listed->first();
         if ($selected) {
             return $selected;
         }

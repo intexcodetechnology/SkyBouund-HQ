@@ -291,7 +291,7 @@ final class PlatformPresentation
         $config = app(BillingConfiguration::class);
         $billing = app(BillingService::class);
 
-        return Plan::where('active', true)->orderByRaw('public_slot IS NULL')->orderBy('public_slot')->orderBy('name')->get()
+        return Plan::where('active', true)->whereNull('archived_at')->orderByRaw('public_slot IS NULL')->orderBy('public_slot')->orderBy('name')->get()
             ->filter(fn ($plan) => $config->available($plan))
             ->map(fn ($plan) => ['id' => $plan->id, 'name' => $plan->name, 'limits' => $plan->limits,
                 'totals' => collect(['monthly', 'yearly'])->filter(fn ($cycle) => $config->available($plan, $cycle))

@@ -16,6 +16,7 @@ use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -35,7 +36,7 @@ final class PlatformController extends Controller
 
         return Inertia::render('platform/billing', [
             ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required', 'extra_agent_monthly_amount'])) : [], 'ready' => $configuration->ready(),
-            'plans' => in_array($section, ['Plans', 'Configuration']) ? $configuration->publicPlans() : [],
+            'plans' => in_array($section, ['Plans', 'Configuration']) ? $configuration->catalogPlans() : [],
             'organizationOptions' => $section === 'Organizations' ? DB::connection('billing')->table('organisations')->orderBy('name')->limit(1000)->get(['id', 'name']) : [],
             'systemStatus' => ['dummy_enabled' => $configuration->dummyEnabled(), 'mail_configured' => ! in_array(config('mail.default'), ['log', 'array'], true),
                 'infrastructure' => $section === 'Configuration' ? ['database' => DB::connection('billing')->getDriverName(), 'timezone' => config('app.timezone'), 'storage' => config('filesystems.default'), 'queue' => config('queue.default'), 'mailer' => config('mail.default'), 'session' => config('session.driver')] : [],
@@ -79,25 +80,95 @@ final class PlatformController extends Controller
 
     public function plan(Request $r, ?string $plan = null): RedirectResponse
     {
-        $data = $r->validate(['terms' => 'nullable|string|max:8000', 'name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'required|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1']);
+        $data = $r->validate(['terms' => 'nullable|string|max:8000', 'name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'sometimes|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1', 'display_order' => 'nullable|integer|min:1|max:65535']);
         abort_unless(collect(array_keys($data['features']))->every(fn ($key) => in_array($key, BillingConfiguration::FEATURES, true)), 422);
         abort_if($data['limits']['agents'] > $data['limits']['users'], 422, 'Agent limit cannot exceed the user limit.');
-        abort_if($data['active'] && (! (($data['features']['dashboard'] ?? false)) || (empty($data['monthly_amount']) && empty($data['yearly_amount']))), 422, 'An active plan requires dashboard access and at least one price.');
         DB::connection('billing')->transaction(function () use ($r, $plan, $data) {
             DB::connection('billing')->table('billing_settings')->insertOrIgnore(['id' => 1, 'configuration' => '{}', 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
             DB::connection('billing')->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
-            $model = $plan ? Plan::whereKey($plan)->lockForUpdate()->firstOrFail() : new Plan;
+            $model = $plan ? Plan::whereKey($plan)->whereNull('archived_at')->lockForUpdate()->firstOrFail() : new Plan;
             if ($plan) {
                 abort_unless($model->version === ($data['version'] ?? null), 409, 'The plan changed. Refresh before editing.');
             }
-            unset($data['version']);
-            $slot = $model->public_slot ?? array_search((int) $data['limits']['users'], [1 => 5, 2 => 10, 3 => 15], true);
-            abort_unless($slot, 422, 'Public packages must contain 5, 10 or 15 users including the Admin.');
-            $model->fill([...$data, 'public_slot' => $slot, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1])->save();
-            app(BillingAccess::class)->audit($r->user()->id, 'plan.saved', $model->id);
+            // Publishing is a separate action: a new plan is an unpublished draft, an edit keeps the plan's state.
+            $data['active'] ??= $plan ? $model->active : false;
+            abort_if($data['active'] && (! (($data['features']['dashboard'] ?? false)) || (empty($data['monthly_amount']) && empty($data['yearly_amount']))), 422, 'An active plan requires dashboard access and at least one price.');
+            // The display order lists the plan in the catalogue; a new plan without one goes last.
+            $slot = $data['display_order'] ?? $model->public_slot ?? ((int) Plan::whereNull('archived_at')->max('public_slot')) + 1;
+            unset($data['version'], $data['display_order']);
+            $model->fill([...$data, 'public_slot' => $slot, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1]);
+            if (! $plan) {
+                $model->published = false;
+            }
+            $model->save();
+            app(BillingAccess::class)->audit($r->user()->id, $plan ? 'plan.saved' : 'plan.created', $model->id);
         });
 
-        return back()->with('success', 'Plan saved. Existing paid and pending orders retain their price and entitlement snapshots.');
+        return back()->with('success', $plan
+            ? 'Plan saved. Existing paid and pending orders retain their price and entitlement snapshots.'
+            : 'Plan created as a draft. Press Publish to show it on the public Plans page.');
+    }
+
+    /** Shows a plan on the public Plans page, or hides it. Existing subscribers keep their terms and can still renew. */
+    public function publishPlan(Request $r, string $plan): RedirectResponse
+    {
+        $data = $r->validate(['published' => 'required|boolean', 'version' => 'required|integer|min:1']);
+        $configuration = app(BillingConfiguration::class);
+        DB::connection('billing')->transaction(function () use ($r, $plan, $data, $configuration) {
+            $db = DB::connection('billing');
+            $db->table('billing_settings')->insertOrIgnore(['id' => 1, 'configuration' => '{}', 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
+            $model = Plan::whereKey($plan)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
+            abort_unless($model->version === (int) $data['version'], 409, 'The plan changed. Refresh before publishing.');
+            $changes = ['published' => $data['published'], 'version' => $model->version + 1];
+            if ($data['published']) {
+                // Publishing approves the plan for sale, so it must be complete enough to buy.
+                $changes['active'] = true;
+                $changes['public_slot'] = $model->public_slot ?? ((int) Plan::whereNull('archived_at')->max('public_slot')) + 1;
+                if (! $configuration->available((clone $model)->fill($changes))) {
+                    throw ValidationException::withMessages(['published' => 'Add dashboard access and at least one price before publishing this plan.']);
+                }
+            }
+            // Unpublishing leaves the plan active, so subscribers who bought it can still renew on their terms.
+            $model->update($changes);
+            app(BillingAccess::class)->audit($r->user()->id, $data['published'] ? 'plan.published' : 'plan.unpublished', $model->id, metadata: ['name' => $model->name]);
+        });
+
+        if (! $data['published']) {
+            return back()->with('success', 'Plan unpublished. It no longer appears on the public Plans page; existing subscribers keep their terms.');
+        }
+
+        return back()->with('success', $configuration->ready()
+            ? 'Plan published. It now appears on the public Plans page.'
+            : 'Plan published. It will appear on the public Plans page once System Configuration is complete.');
+    }
+
+    /** Deletes a plan nobody has ordered; a plan with orders is archived so its history and renewals stay intact. */
+    public function destroyPlan(Request $r, string $plan): RedirectResponse
+    {
+        $version = (int) $r->validate(['version' => 'required|integer|min:1'])['version'];
+        $archived = DB::connection('billing')->transaction(function () use ($r, $plan, $version) {
+            $db = DB::connection('billing');
+            $db->table('billing_settings')->insertOrIgnore(['id' => 1, 'configuration' => '{}', 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
+            $model = Plan::whereKey($plan)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
+            abort_unless($model->version === $version, 409, 'The plan changed. Refresh before deleting.');
+            $used = $db->table('subscriptions')->where('plan_id', $model->id)->exists()
+                || $db->table('pending_organisation_registrations')->where('plan_id', $model->id)->exists();
+            if ($used) {
+                $model->update(['archived_at' => now(), 'public_slot' => null, 'version' => $model->version + 1]);
+                app(BillingAccess::class)->audit($r->user()->id, 'plan.archived', $model->id, metadata: ['name' => $model->name]);
+            } else {
+                $model->delete();
+                app(BillingAccess::class)->audit($r->user()->id, 'plan.deleted', $model->id, metadata: ['name' => $model->name]);
+            }
+
+            return $used;
+        });
+
+        return back()->with('success', $archived
+            ? 'This plan has existing orders, so it was archived instead of deleted. Existing subscribers keep the terms they purchased.'
+            : 'Plan deleted.');
     }
 
     public function review(Request $r, string $payment): RedirectResponse

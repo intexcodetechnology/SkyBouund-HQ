@@ -6,7 +6,11 @@ export type Plan = {
     monthly_amount: number | null;
     yearly_amount: number | null;
     active: boolean;
+    /** Shown on the public Plans page. */
+    published?: boolean;
     version: number;
+    /** Catalogue display order: lower shows first. */
+    public_slot?: number | null;
     features: Record<string, boolean>;
     limits: Record<string, number>;
 };

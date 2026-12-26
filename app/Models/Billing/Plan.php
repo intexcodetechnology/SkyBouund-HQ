@@ -2,6 +2,7 @@
 
 namespace App\Models\Billing;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,9 +14,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $monthly_amount
  * @property int|null $yearly_amount
  * @property bool $active
+ * @property bool $published Shown on the public Plans page.
  * @property int $version
  * @property array<string, bool> $features
  * @property array<string, int> $limits
+ * @property int|null $public_slot Catalogue display order; null means unlisted.
+ * @property CarbonImmutable|null $archived_at
  */
 class Plan extends Model
 {
@@ -32,6 +36,6 @@ class Plan extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['features' => 'array', 'limits' => 'array', 'active' => 'boolean', 'monthly_amount' => 'integer', 'yearly_amount' => 'integer'];
+        return ['features' => 'array', 'limits' => 'array', 'active' => 'boolean', 'published' => 'boolean', 'monthly_amount' => 'integer', 'yearly_amount' => 'integer', 'public_slot' => 'integer', 'archived_at' => 'immutable_datetime'];
     }
 }

@@ -10,14 +10,20 @@ const features = [
     'auto-dialing',
     'system-settings',
 ];
-export default function PlanEditor({ plan }: { plan?: Plan }) {
+export default function PlanEditor({
+    plan,
+    onSaved,
+}: {
+    plan?: Plan;
+    onSaved?: () => void;
+}) {
     const initial: Flat = {
+        display_order: plan?.public_slot ?? null,
         name: plan?.name || '',
         description: plan?.description || '',
         terms: plan?.terms || '',
         monthly_amount: plan?.monthly_amount ?? null,
         yearly_amount: plan?.yearly_amount ?? null,
-        active: plan?.active || false,
         version: plan?.version || 1,
         users: plan?.limits.users || 1,
         agents: plan?.limits.agents || 1,
@@ -41,6 +47,12 @@ export default function PlanEditor({ plan }: { plan?: Plan }) {
             type: 'number',
             min: 1,
         },
+        {
+            name: 'display_order',
+            label: 'Display order (lower shows first; leave empty to add at the end)',
+            type: 'number',
+            min: 1,
+        },
         ...['users', 'agents', 'branches'].map((name) => ({
             name,
             label: `Maximum ${name}`,
@@ -53,24 +65,20 @@ export default function PlanEditor({ plan }: { plan?: Plan }) {
             label: feature,
             type: 'checkbox' as const,
         })),
-        {
-            name: 'active',
-            label: 'Approve configured pricing and make this subscription package available',
-            type: 'checkbox',
-        },
     ];
     return (
         <Editor
             action={'/platform/billing/plans' + (plan ? '/' + plan.id : '')}
             initial={initial}
             fields={fields}
+            onSuccess={onSaved}
             prepare={(data) => ({
+                display_order: data.display_order,
                 name: data.name,
                 description: data.description,
                 terms: data.terms,
                 monthly_amount: data.monthly_amount,
                 yearly_amount: data.yearly_amount,
-                active: data.active,
                 version: data.version,
                 features: Object.fromEntries(
                     features.map((key) => [

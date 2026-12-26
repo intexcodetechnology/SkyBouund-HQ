@@ -112,6 +112,7 @@ export function Editor({
     submit = 'Save',
     prepare,
     disabled = false,
+    onSuccess,
 }: {
     action: string;
     initial: Flat;
@@ -119,6 +120,7 @@ export function Editor({
     submit?: string;
     prepare?: (data: Flat) => Record<string, FormDataConvertible>;
     disabled?: boolean;
+    onSuccess?: () => void;
 }) {
     const form = useForm(initial);
     const id = useId();
@@ -128,7 +130,7 @@ export function Editor({
             onSubmit={(event) => {
                 event.preventDefault();
                 form.transform((data) => (prepare ? prepare(data) : data));
-                form.post(action, { preserveScroll: true });
+                form.post(action, { preserveScroll: true, onSuccess });
             }}
         >
             {fields.map((field) => (
