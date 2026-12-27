@@ -14,6 +14,8 @@ import {
     timestamp,
     type Filters,
 } from '@/components/platform-ui';
+import { Panel } from '@/components/workspace';
+import { DirectoryFilters } from './directory-view';
 
 export type ManagementRow = {
     id: string;
@@ -63,6 +65,14 @@ function mode(row: ManagementRow) {
           ? 'Internal test'
           : 'Live / historical';
 }
+const organizationSorts: Record<string, string> = {
+    'created_at:desc': 'Newest created',
+    'created_at:asc': 'Oldest created',
+    'name:asc': 'Name A–Z',
+    'name:desc': 'Name Z–A',
+    'status:asc': 'Status A–Z',
+    'status:desc': 'Status Z–A',
+};
 export default function RecordsView(props: RecordsProps) {
     const [selected, setSelected] = useState<string | null>(null);
     const record = props.rows.find((row) => row.id === selected);
@@ -72,7 +82,7 @@ export default function RecordsView(props: RecordsProps) {
     const invoices = section === 'Invoices';
     const payments = section === 'Payments';
     const statuses = organization
-        ? ['ready', 'provisioning', 'suspended']
+        ? ['ready', 'pending', 'provisioning', 'suspended']
         : subscriptions
           ? [
                 'active',
@@ -84,60 +94,8 @@ export default function RecordsView(props: RecordsProps) {
                 'cancelled',
             ]
           : ['pending', 'paid', 'failed', 'cancelled', 'refunded'];
-    return (
+    const records = (
         <>
-            <MetricCards stats={props.stats} />
-            <FiltersToolbar
-                filters={filters}
-                showDates={!organization}
-                searchLabel={
-                    organization
-                        ? 'Search organization or subscriber'
-                        : invoices
-                          ? 'Search invoice or customer'
-                          : 'Search subscriber, organization or reference'
-                }
-                fields={[
-                    ...(payments
-                        ? [
-                              {
-                                  key: 'method',
-                                  label: 'Payment method',
-                                  options: [
-                                      {
-                                          value: 'dummy_card',
-                                          label: 'Dummy Card',
-                                      },
-                                      {
-                                          value: 'dummy_fpx',
-                                          label: 'Dummy FPX',
-                                      },
-                                  ],
-                              },
-                          ]
-                        : []),
-                    {
-                        key: 'status',
-                        label: 'Status',
-                        options: statusOptions(statuses),
-                    },
-                    ...(!organization
-                        ? [
-                              {
-                                  key: 'mode',
-                                  label: 'Payment mode',
-                                  options: [
-                                      { value: 'dummy', label: 'Dummy / Test' },
-                                      {
-                                          value: 'live',
-                                          label: 'Live / historical',
-                                      },
-                                  ],
-                              },
-                          ]
-                        : []),
-                ]}
-            />
             <div className="platform-table-wrap">
                 {props.rows.length ? (
                     <table className="platform-table">
@@ -406,6 +364,73 @@ export default function RecordsView(props: RecordsProps) {
                 hasMore={props.hasMore}
                 filters={filters}
             />
+        </>
+    );
+    return (
+        <>
+            <MetricCards stats={props.stats} />
+            {organization ? (
+                <Panel className="hq-users-panel">
+                    <DirectoryFilters
+                        filters={filters}
+                        total={props.total}
+                        statuses={statuses}
+                        statusLabel="workspace statuses"
+                        roles={null}
+                        noun="organization"
+                        searchLabel="Search organization, subscriber or email"
+                        sortOptions={organizationSorts}
+                        defaultSort="created_at:desc"
+                    />
+                    {records}
+                </Panel>
+            ) : (
+                <>
+                    <FiltersToolbar
+                        showDates
+                        filters={filters}
+                        searchLabel={
+                            invoices
+                                ? 'Search invoice or customer'
+                                : 'Search subscriber, organization or reference'
+                        }
+                        fields={[
+                            ...(payments
+                                ? [
+                                      {
+                                          key: 'method',
+                                          label: 'Payment method',
+                                          options: [
+                                              {
+                                                  value: 'dummy_card',
+                                                  label: 'Dummy Card',
+                                              },
+                                              {
+                                                  value: 'dummy_fpx',
+                                                  label: 'Dummy FPX',
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
+                            {
+                                key: 'status',
+                                label: 'Status',
+                                options: statusOptions(statuses),
+                            },
+                            {
+                                key: 'mode',
+                                label: 'Payment mode',
+                                options: [
+                                    { value: 'dummy', label: 'Dummy / Test' },
+                                    { value: 'live', label: 'Live / historical' },
+                                ],
+                            },
+                        ]}
+                    />
+                    {records}
+                </>
+            )}
             {record && (
                 <RecordDialog
                     title={
