@@ -28,15 +28,15 @@ test('profile uses authenticated data and preserves editing and settings across 
             .getByRole('navigation', { name: 'Settings', exact: true })
             .getByRole('link', { name: 'Profile', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
-    await page.getByText('Edit profile', { exact: true }).click();
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(name);
+    await page.getByRole('button', { name: 'Edit profile' }).click();
+    await expect(page.getByLabel('Full Name', { exact: true })).toHaveValue(name);
     await expect(page.getByLabel('Job Title', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(name);
+    await expect(page.locator('dl.profile-information-card')).toContainText(name);
+    await expect(page.getByLabel('Full Name', { exact: true })).toHaveCount(0);
     await expect(
         page.getByRole('button', { name: 'Delete account' }),
     ).toBeVisible();
-    await page.getByText('Edit profile', { exact: true }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
         path: 'design/previews/profile-settings-desktop.png',
