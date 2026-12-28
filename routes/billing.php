@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatf
     }
     Route::post('/users/{user}/status', [PlatformPortalController::class, 'user'])->whereNumber('user');
     Route::delete('/users/{user}', [PlatformPortalController::class, 'destroyUser'])->whereNumber('user');
+    Route::delete('/organizations/{organisation}', [PlatformPortalController::class, 'destroyOrganisation'])->whereUuid('organisation');
     Route::post('/organizations/{organisation}/seats', [PlatformPortalController::class, 'seats'])->whereUuid('organisation');
     Route::post('/users/{user}/password-reset', [PlatformPortalController::class, 'passwordReset'])->whereNumber('user')->middleware('throttle:5,1');
     Route::post('/subscriptions/{subscription}/state', [PlatformPortalController::class, 'subscription'])->whereUuid('subscription');

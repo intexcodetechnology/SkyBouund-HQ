@@ -49,9 +49,9 @@ final class PlatformPresentation
         $dateColumn = 'created_at';
         if ($section === 'Organizations') {
             $q = $db->table('organisations as o')->leftJoin('pending_organisation_registrations as r', 'r.organisation_id', '=', 'o.id')
-                ->leftJoin('users as u', 'u.id', '=', 'r.user_id')->select('o.id', 'o.name', 'o.workspace_status as status', 'o.created_at', 'u.name as subscriber', 'u.email', 'r.user_id')
+                ->leftJoin('users as u', 'u.id', '=', 'r.user_id')->where('o.workspace_status', '!=', 'deleted')->select('o.id', 'o.name', 'o.workspace_status as status', 'o.created_at', 'u.name as subscriber', 'u.email', 'r.user_id')
                 ->selectSub($db->table('subscriptions as s')->whereColumn('s.organisation_id', 'o.id')->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
-            $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count()];
+            $stats = ['Total organizations' => $db->table('organisations')->where('workspace_status', '!=', 'deleted')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count()];
         } elseif ($section === 'Subscriptions') {
             $q = $db->table('subscriptions as s')->leftJoin('users as u', 'u.id', '=', 's.buyer_id')->leftJoin('organisations as o', 'o.id', '=', 's.organisation_id')
                 ->select('s.id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 'o.name as organization', 'u.name as subscriber')
@@ -158,7 +158,7 @@ final class PlatformPresentation
     public function workspaces(): array
     {
         $db = DB::connection('billing');
-        $organisations = $db->table('organisations')->where('workspace_status', '!=', 'suspended')->orderBy('name')->limit(500)->get(['id', 'name']);
+        $organisations = $db->table('organisations')->whereNotIn('workspace_status', ['suspended', 'deleted'])->orderBy('name')->limit(500)->get(['id', 'name']);
         $branches = $db->table('branches')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'organisation_id', 'name'])->groupBy('organisation_id');
         $groups = $db->table('workspace_groups')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'branch_id', 'name'])->groupBy('branch_id');
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Download, Eye } from 'lucide-react';
+import { ArrowUpRight, Download, Eye, Trash2 } from 'lucide-react';
 import { money } from '@/components/billing-ui';
 import {
     ConfirmedEditor,
@@ -14,6 +14,7 @@ import {
     timestamp,
     type Filters,
 } from '@/components/platform-ui';
+import { DeleteOrganizationDialog } from '@/components/platform-user-dialogs';
 import { Panel } from '@/components/workspace';
 import { DirectoryFilters } from '../users';
 
@@ -75,6 +76,7 @@ const organizationSorts: Record<string, string> = {
 };
 export default function RecordsView(props: RecordsProps) {
     const [selected, setSelected] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState<ManagementRow | null>(null);
     const record = props.rows.find((row) => row.id === selected);
     const { section, filters } = props;
     const organization = section === 'Organizations';
@@ -325,6 +327,17 @@ export default function RecordsView(props: RecordsProps) {
                                             View details
                                             <ArrowUpRight size={13} />
                                         </button>
+                                        {organization && (
+                                            <button
+                                                type="button"
+                                                className="platform-row-action platform-row-delete"
+                                                onClick={() => setDeleting(row)}
+                                                aria-label={`Delete ${row.name}`}
+                                            >
+                                                <Trash2 size={13} />
+                                                Delete
+                                            </button>
+                                        )}
                                         {invoices && (
                                             <div className="platform-document-actions">
                                                 <a
@@ -430,6 +443,10 @@ export default function RecordsView(props: RecordsProps) {
                 )}
                 {records}
             </Panel>
+            <DeleteOrganizationDialog
+                organization={deleting}
+                onClose={() => setDeleting(null)}
+            />
             {record && (
                 <RecordDialog
                     title={

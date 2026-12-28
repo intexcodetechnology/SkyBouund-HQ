@@ -998,6 +998,85 @@ export function DeleteUserDialog({
     onClose: () => void;
     onDeleted: () => void;
 }) {
+    return (
+        <DeleteDialog
+            url={user && `/platform/users/${user.id}`}
+            title={`Delete ${user?.role ?? ''} account?`}
+            submit="Delete account"
+            onClose={onClose}
+            onDeleted={onDeleted}
+            notes={
+                <>
+                    <li>
+                        They lose access immediately, are removed from every
+                        workspace and can no longer sign in.
+                    </li>
+                    <li>
+                        Customers, tasks and audit history they worked on are
+                        kept. Their email can be used for a new account.
+                    </li>
+                </>
+            }
+        >
+            <strong>{user?.name}</strong> ({user?.email}) will be deleted.
+        </DeleteDialog>
+    );
+}
+
+export function DeleteOrganizationDialog({
+    organization,
+    onClose,
+}: {
+    organization: { id: string; name?: string } | null;
+    onClose: () => void;
+}) {
+    return (
+        <DeleteDialog
+            url={organization && `/platform/organizations/${organization.id}`}
+            title="Delete organization?"
+            submit="Delete organization"
+            onClose={onClose}
+            onDeleted={onClose}
+            notes={
+                <>
+                    <li>
+                        Every Admin and Agent in it loses access to the
+                        workspace immediately.
+                    </li>
+                    <li>
+                        Its subscription is cancelled now, including any paid
+                        time left. No refund is made.
+                    </li>
+                    <li>
+                        Invoices, payments, customers and user accounts are
+                        kept.
+                    </li>
+                </>
+            }
+        >
+            <strong>{organization?.name}</strong> will be deleted.
+        </DeleteDialog>
+    );
+}
+
+/** Asks for a reason, then sends the delete request. Open while `url` is set. */
+function DeleteDialog({
+    url,
+    title,
+    submit,
+    notes,
+    children,
+    onClose,
+    onDeleted,
+}: {
+    url: string | null;
+    title: string;
+    submit: string;
+    notes: ReactNode;
+    children: ReactNode;
+    onClose: () => void;
+    onDeleted: () => void;
+}) {
     const [reason, setReason] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -1009,15 +1088,15 @@ export function DeleteUserDialog({
     };
     const confirm = (event: FormEvent) => {
         event.preventDefault();
-        if (!user) return;
-        router.delete(`/platform/users/${user.id}`, {
+        if (!url) return;
+        router.delete(url, {
             data: { reason },
             preserveScroll: true,
             onStart: () => setDeleting(true),
             onFinish: () => setDeleting(false),
             onError: (errors) =>
                 setError(
-                    Object.values(errors)[0] ?? 'The account was not deleted.',
+                    Object.values(errors)[0] ?? 'Nothing was deleted.',
                 ),
             onSuccess: () => {
                 setReason('');
@@ -1028,7 +1107,7 @@ export function DeleteUserDialog({
     };
     return (
         <Dialog
-            open={user !== null}
+            open={url !== null}
             onOpenChange={(value) => {
                 if (!value) close();
             }}
@@ -1037,21 +1116,13 @@ export function DeleteUserDialog({
                 <DialogHead
                     danger
                     icon={<Trash2 size={18} />}
-                    title={`Delete ${user?.role ?? ''} account?`}
+                    title={title}
                 >
-                    <strong>{user?.name}</strong> ({user?.email}) will be
-                    deleted.
+                    {children}
                 </DialogHead>
                 <form onSubmit={confirm} className="hq-customer-form">
                     <ul className="hq-delete-notes">
-                        <li>
-                            They lose access immediately, are removed from every
-                            workspace and can no longer sign in.
-                        </li>
-                        <li>
-                            Customers, tasks and audit history they worked on
-                            are kept. Their email can be used for a new account.
-                        </li>
+                        {notes}
                         <li>
                             <strong>This cannot be undone.</strong>
                         </li>
@@ -1085,7 +1156,7 @@ export function DeleteUserDialog({
                             disabled={deleting || reason.trim() === ''}
                         >
                             <Trash2 size={14} />
-                            {deleting ? 'Deleting…' : 'Delete account'}
+                            {deleting ? 'Deleting…' : submit}
                         </Button>
                     </div>
                 </form>
