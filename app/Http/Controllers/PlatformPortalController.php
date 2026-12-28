@@ -7,6 +7,7 @@ use App\Models\Billing\Subscription;
 use App\Models\User;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
+use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
