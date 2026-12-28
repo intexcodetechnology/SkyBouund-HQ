@@ -4,7 +4,6 @@ use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Billing\PayFirstController;
 use App\Http\Controllers\Billing\PlatformController;
 use App\Http\Controllers\Billing\PublicController;
-use App\Http\Controllers\PlatformOrganisationController;
 use App\Http\Controllers\PlatformPortalController;
 use App\Http\Middleware\RequireActiveAccount;
 use App\Http\Middleware\RequireBillingOwner;
@@ -76,14 +75,9 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatf
     foreach (['organizations' => 'Organizations', 'plans' => 'Plans', 'payments' => 'Payments', 'invoices' => 'Invoices', 'configuration' => 'Configuration', 'audit' => 'Audit', 'subscriptions' => 'Subscriptions'] as $path => $section) {
         Route::get('/'.$path, [PlatformController::class, 'index'])->defaults('section', $section);
     }
-    Route::post('/users', [PlatformPortalController::class, 'storeUser'])->middleware('throttle:20,1');
     Route::post('/users/{user}/status', [PlatformPortalController::class, 'user'])->whereNumber('user');
     Route::delete('/users/{user}', [PlatformPortalController::class, 'destroyUser'])->whereNumber('user');
     Route::post('/organizations/{organisation}/seats', [PlatformPortalController::class, 'seats'])->whereUuid('organisation');
     Route::post('/users/{user}/password-reset', [PlatformPortalController::class, 'passwordReset'])->whereNumber('user')->middleware('throttle:5,1');
-    Route::post('/organizations', [PlatformOrganisationController::class, 'store']);
-    Route::get('/organizations/{organisation}/structure', [PlatformOrganisationController::class, 'structure'])->whereUuid('organisation');
-    Route::post('/organizations/{organisation}/groups', [PlatformOrganisationController::class, 'group'])->whereUuid('organisation');
-    Route::post('/organizations/{organisation}/members', [PlatformOrganisationController::class, 'member'])->whereUuid('organisation');
     Route::post('/subscriptions/{subscription}/state', [PlatformPortalController::class, 'subscription'])->whereUuid('subscription');
 });

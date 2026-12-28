@@ -17,6 +17,7 @@ import {
     UserRound,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FilterSummary } from "@/components/filter-bar";
 import { KpiCardGrid } from "@/components/kpi-card";
 import { ReportTrendChart, trendLabel, type TrendPoint } from "@/components/report-trend-chart";
 import { Button } from "@/components/ui/button";
@@ -418,7 +419,6 @@ export default function Reports({
                             ))}
                         </select>
                     )}
-                    {busy && <span className="hq-muted">Updating…</span>}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button className="hq-gold-button hq-report-export">
@@ -444,6 +444,27 @@ export default function Reports({
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
+                <FilterSummary
+                    chips={
+                        agent
+                            ? [
+                                  {
+                                      label: `Agent: ${agentName ?? "Selected agent"}`,
+                                      onRemove: () => show({ agent: "" }),
+                                  },
+                              ]
+                            : []
+                    }
+                    onClear={() => show({ agent: "" })}
+                >
+                    {busy ? (
+                        "Updating…"
+                    ) : (
+                        <>
+                            Showing <strong>{period}</strong>
+                        </>
+                    )}
+                </FilterSummary>
                 {(errors.from || errors.to) && (
                     <p className="hq-error mt-2" role="alert">
                         {errors.from || errors.to}

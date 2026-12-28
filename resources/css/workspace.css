@@ -698,8 +698,6 @@ button.hq-chip:not(:disabled):hover {
     align-items: center;
     gap: 8px;
     flex: 1 1 240px;
-    max-width: 340px;
-    border-radius: 8px;
     padding: 0 10px;
     color: var(--muted-foreground);
 }
@@ -716,6 +714,99 @@ button.hq-chip:not(:disabled):hover {
     padding: 0;
     font-size: 12px;
     outline: none;
+}
+/* A long search box fills the row. Controls after .hq-toolbar-break start
+   a second row and share its width, so neither row has empty space. */
+.hq-shell .hq-catalog-toolbar select {
+    flex: 0 1 auto;
+    max-width: 240px;
+}
+.hq-toolbar-break {
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -10px; /* cancels the bar's row gap, so the rows stay 10px apart */
+}
+.hq-shell .hq-toolbar-break ~ select,
+.hq-toolbar-break ~ .hq-date-filter {
+    flex: 1 1 150px;
+    min-width: 0;
+    max-width: none;
+}
+.hq-shell .hq-toolbar-break ~ .hq-date-filter input {
+    flex: 1;
+    min-width: 0;
+}
+.hq-toolbar-break ~ .hq-toolbar-button {
+    flex: 0 0 auto;
+}
+/* The box around a search or date field already shows the focus ring. */
+.hq-shell .hq-catalog-toolbar :is(.hq-search, .hq-date-filter) input:focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+}
+@media (max-width: 640px) {
+    .hq-shell .hq-catalog-toolbar select {
+        flex: 1 1 150px;
+        max-width: none;
+    }
+}
+.hq-shell .hq-catalog-toolbar select[data-active='true'] {
+    border-color: var(--brand-text);
+    color: var(--brand-text);
+    background: color-mix(
+        in srgb,
+        var(--brand-text) 10%,
+        var(--field-background)
+    );
+}
+.hq-filter-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 30px;
+    margin: 12px 0 14px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.hq-filter-summary > span:first-child {
+    margin-right: 6px;
+}
+.hq-filter-summary strong {
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+}
+.hq-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 11px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--brand-text);
+    background: color-mix(in srgb, var(--brand-text) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--brand-text) 35%, transparent);
+    transition:
+        background 150ms ease,
+        border-color 150ms ease;
+}
+.hq-filter-chip:hover {
+    background: color-mix(in srgb, var(--brand-text) 20%, transparent);
+    border-color: var(--brand-text);
+}
+.hq-filter-chip:focus-visible,
+.hq-filter-clear:focus-visible {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+}
+.hq-filter-clear {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 .hq-view-menu [data-active='true'] {
     color: var(--brand-text);
@@ -751,9 +842,6 @@ button.hq-chip:not(:disabled):hover {
 @media (max-width: 640px) {
     .hq-product-list li {
         flex-wrap: wrap;
-    }
-    .hq-search {
-        max-width: none;
     }
 }
 .hq-link-button {

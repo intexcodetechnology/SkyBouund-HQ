@@ -2,7 +2,6 @@
 
 namespace App\Services\Billing;
 
-use App\Models\Billing\Plan;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -262,21 +261,7 @@ final class PlatformPresentation
             'admins' => array_values($seats['admins'])];
     }
 
-    /** Plans that can be sold today, with the total payable (tax included) for each billing cycle offered. */
-    public function plans(): array
-    {
-        $config = app(BillingConfiguration::class);
-        $billing = app(BillingService::class);
-
-        return Plan::where('active', true)->orderByRaw('public_slot IS NULL')->orderBy('public_slot')->orderBy('name')->get()
-            ->filter(fn ($plan) => $config->available($plan))
-            ->map(fn ($plan) => ['id' => $plan->id, 'name' => $plan->name, 'limits' => $plan->limits,
-                'totals' => collect(['monthly', 'yearly'])->filter(fn ($cycle) => $config->available($plan, $cycle))
-                    ->mapWithKeys(fn ($cycle) => [$cycle => $billing->snapshot($plan, $cycle)['total']])->all()])
-            ->values()->all();
-    }
-
-    /** Organisations with their branches, each branch's groups, and seats, for adding Admins and granting extra seats. */
+    /** Organisations with their branches, each branch's groups, and seats, for filtering users and granting extra seats. */
     public function workspaces(): array
     {
         $db = DB::connection('billing');

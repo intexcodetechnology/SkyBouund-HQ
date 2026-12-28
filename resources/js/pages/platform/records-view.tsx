@@ -369,8 +369,8 @@ export default function RecordsView(props: RecordsProps) {
     return (
         <>
             <MetricCards stats={props.stats} />
-            {organization ? (
-                <Panel className="hq-users-panel">
+            <Panel className="hq-users-panel">
+                {organization ? (
                     <DirectoryFilters
                         filters={filters}
                         total={props.total}
@@ -382,13 +382,12 @@ export default function RecordsView(props: RecordsProps) {
                         sortOptions={organizationSorts}
                         defaultSort="created_at:desc"
                     />
-                    {records}
-                </Panel>
-            ) : (
-                <>
+                ) : (
                     <FiltersToolbar
                         showDates
                         filters={filters}
+                        total={props.total}
+                        noun={section.slice(0, -1).toLowerCase()}
                         searchLabel={
                             invoices
                                 ? 'Search invoice or customer'
@@ -428,9 +427,9 @@ export default function RecordsView(props: RecordsProps) {
                             },
                         ]}
                     />
-                    {records}
-                </>
-            )}
+                )}
+                {records}
+            </Panel>
             {record && (
                 <RecordDialog
                     title={

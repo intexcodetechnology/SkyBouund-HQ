@@ -99,6 +99,7 @@ class CustomerController extends Controller
             'filters' => [
                 'search' => $filters['search'] ?? '', 'status' => $filters['status'] ?? '', 'outcome' => $filters['outcome'] ?? '',
                 'dnc' => $filters['dnc'] ?? '', 'installed' => $filters['installed'] ?? '', 'sort' => $sort, 'list' => $list,
+                'agent' => (string) ($filters['agent'] ?? ''),
             ],
             'lists' => $lists->map(fn (CustomerList $item) => ['id' => $item->id, 'name' => $item->name, 'created_at' => $item->created_at->toIso8601String(), 'count' => $item->customers_count])->values(),
             'manual_count' => $manualCount,

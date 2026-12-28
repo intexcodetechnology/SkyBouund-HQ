@@ -5,6 +5,7 @@
     margin: 0;
 }
 .hq-report-filters .hq-report-export {
+    height: var(--control-height);
     margin-left: auto;
 }
 .hq-call-note {

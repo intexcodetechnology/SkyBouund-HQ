@@ -8,13 +8,13 @@ import {
     MessageSquareText,
     Package,
     PhoneCall,
-    Search,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import AgentRemindDialog, {
     REMINDER_TOPICS,
     type RemindTarget,
 } from "@/components/agent-remind-dialog";
+import { FilterBar, FilterSearch, FilterSummary } from "@/components/filter-bar";
 import { KpiCardGrid } from "@/components/kpi-card";
 import { Button } from "@/components/ui/button";
 import { Empty, Panel } from "@/components/workspace";
@@ -386,24 +386,31 @@ export default function AgentWork({
                 )}
 
                 {tab === "customers" && (
-                    <Panel
-                        title="Customer Database"
-                        action={
-                            <label className="relative">
-                                <Search
-                                    size={14}
-                                    className="hq-muted absolute top-1/2 left-3 -translate-y-1/2"
-                                />
-                                <input
-                                    className="hq-input pl-8"
-                                    placeholder="Search name or phone"
-                                    aria-label="Search customers"
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-                            </label>
-                        }
-                    >
+                    <Panel title="Customer Database">
+                        <FilterBar label="Filter customers">
+                            <FilterSearch
+                                label="Search customers"
+                                placeholder="Search name or phone"
+                                value={search}
+                                onChange={setSearch}
+                            />
+                        </FilterBar>
+                        <FilterSummary
+                            chips={
+                                search.trim()
+                                    ? [
+                                          {
+                                              label: `Search: “${search.trim()}”`,
+                                              onRemove: () => setSearch(""),
+                                          },
+                                      ]
+                                    : []
+                            }
+                            onClear={() => setSearch("")}
+                        >
+                            <strong>{shown.length}</strong> customer
+                            {shown.length === 1 ? "" : "s"}
+                        </FilterSummary>
                         {shown.length ? (
                             <Table
                                 head={[

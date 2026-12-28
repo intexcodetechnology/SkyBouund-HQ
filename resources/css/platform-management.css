@@ -58,54 +58,6 @@
     background: var(--primary);
     opacity: 0.7;
 }
-.platform-toolbar {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 12px;
-    background: var(--surface);
-    padding: 18px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-}
-.platform-toolbar label {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    min-width: 135px;
-    flex: 1 1 135px;
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-.platform-toolbar label > span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-.platform-toolbar .platform-search-field {
-    flex: 2 1 210px;
-}
-.platform-toolbar :is(input, select) {
-    width: 100%;
-    min-width: 0;
-    height: 39px;
-    background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 12px;
-    padding: 9px 11px;
-}
-.platform-toolbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-}
-.platform-toolbar-actions button {
-    font-size: 11px;
-    min-height: 39px;
-}
 .platform-status {
     display: inline-flex;
     align-items: center;
@@ -655,15 +607,6 @@
     .platform-metric {
         padding: 16px;
     }
-    .platform-toolbar {
-        padding: 14px;
-    }
-    .platform-toolbar-actions {
-        width: 100%;
-    }
-    .platform-toolbar-actions button {
-        flex: 1;
-    }
     .platform-pagination {
         align-items: flex-start;
         flex-direction: column;
@@ -974,6 +917,6 @@
 .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Result summary on the left, Manage seats / Add Admin on the right, directly above the table. */
+/* Result summary on the left, Manage seats on the right, directly above the table. */
 .platform-directory-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 16px; }
 .platform-directory-bar .hq-filter-summary { margin: 0; }

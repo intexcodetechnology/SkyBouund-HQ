@@ -1,5 +1,4 @@
 import { useState } from "react";
-import PlatformOrganisationTools from "@/components/platform-organisation-tools";
 import { Check, Pencil, Plus, ShieldCheck, Users } from "lucide-react";
 import { money, type Flat } from "@/components/billing-ui";
 import { Button } from "@/components/ui/button";
@@ -11,7 +10,6 @@ import PlanEditor from "./plan-editor";
 import RecordsView, { type RecordsProps } from "./records-view";
 
 type Props = {
-    organizationOptions?: {id:string;name:string}[];
     section: string;
     plans: Plan[];
     configuration: Flat;
@@ -190,10 +188,7 @@ export default function Management(props: Props) {
                     </RecordDialog>
                 </>
             ) : (
-                <>
-                    {props.section === "Organizations" && <PlatformOrganisationTools organizations={props.organizationOptions ?? []} />}
-                    <RecordsView {...(props as unknown as RecordsProps)} />
-                </>
+                <RecordsView {...(props as unknown as RecordsProps)} />
             )}
         </PlatformShell>
     );

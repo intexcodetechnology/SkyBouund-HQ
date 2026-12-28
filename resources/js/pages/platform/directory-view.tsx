@@ -9,7 +9,6 @@ import {
     Rows3,
     Search,
     SlidersHorizontal,
-    UserPlus,
     Users,
     X,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ import {
     type Filters,
 } from '@/components/platform-ui';
 import {
-    AddUserDialog,
     DeleteUserDialog,
     ManageSeatsDialog,
     RoleBadge,
@@ -33,7 +31,6 @@ import {
     roleLabel,
     words,
     type DirectoryUser,
-    type PlanOffer,
     type Workspace,
 } from '@/components/platform-user-dialogs';
 import { Button } from '@/components/ui/button';
@@ -284,7 +281,7 @@ export function DirectoryFilters({
     return (
         <div>
             <div
-                className="hq-catalog-toolbar hq-customer-filters"
+                className="hq-catalog-toolbar"
                 role="search"
                 aria-label={`Filter ${noun}s`}
             >
@@ -502,8 +499,6 @@ export default function Directory({
     filters,
     stats,
     workspaces = [],
-    plans = [],
-    billingReady = false,
 }: {
     section: string;
     rows: DirectoryUser[];
@@ -513,11 +508,8 @@ export default function Directory({
     filters: Filters;
     stats: Record<string, number>;
     workspaces?: Workspace[];
-    plans?: PlanOffer[];
-    billingReady?: boolean;
 }) {
     const [selected, setSelected] = useState<number | null>(null);
-    const [adding, setAdding] = useState(false);
     const [managingSeats, setManagingSeats] = useState(false);
     const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
     const [layout, setLayout] = useState<Layout>(() => {
@@ -563,7 +555,7 @@ export default function Directory({
     return (
         <PlatformShell
             title="User Management"
-            description="Admins and Agents across every workspace. Add Admins, grant extra paid seats and manage account access."
+            description="Admins and Agents across every workspace. Grant extra paid seats and manage account access."
         >
             <MetricCards stats={stats} />
             <Panel className="hq-users-panel">
@@ -580,18 +572,11 @@ export default function Directory({
                 >
                     <div className="flex flex-wrap gap-3">
                         <Button
-                            variant="outline"
+                            className="hq-gold-button"
                             onClick={() => setManagingSeats(true)}
                         >
                             <Armchair size={15} />
                             Manage seats
-                        </Button>
-                        <Button
-                            className="hq-gold-button"
-                            onClick={() => setAdding(true)}
-                        >
-                            <UserPlus size={15} />
-                            Add Admin
                         </Button>
                     </div>
                 </DirectoryFilters>
@@ -773,13 +758,6 @@ export default function Directory({
                 user={user}
                 onClose={() => setSelected(null)}
                 onDelete={(target) => setDeleting(target)}
-            />
-            <AddUserDialog
-                open={adding}
-                onOpenChange={setAdding}
-                workspaces={workspaces}
-                plans={plans}
-                billingReady={billingReady}
             />
             {managingSeats && (
                 <ManageSeatsDialog

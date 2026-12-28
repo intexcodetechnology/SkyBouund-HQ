@@ -4,15 +4,14 @@ import {
     Plus,
     Pencil,
     Trash2,
-    Search,
     LayoutGrid,
     List as ListIcon,
     Rows3,
     ChevronDown,
     Check,
-    SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FilterBar, FilterSearch, FilterSummary, type FilterChip } from "@/components/filter-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,6 +118,7 @@ export default function Products({
     const [removeError, setRemoveError] = useState("");
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState(filters.search);
+    const [loading, setLoading] = useState(false);
     const [layout, setLayout] = useState<Layout>(() => {
         const saved =
             typeof window !== "undefined" ? window.localStorage.getItem(LAYOUT_KEY) : null;
@@ -138,6 +138,8 @@ export default function Products({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
         });
     }
     // Search as the user types, without a request per keystroke.
@@ -154,6 +156,23 @@ export default function Products({
         setLayout(next);
         window.localStorage.setItem(LAYOUT_KEY, next);
     }
+    const chips = [
+        filters.search && {
+            label: `Search: “${filters.search}”`,
+            onRemove: () => {
+                setSearch("");
+                applyFilters({ search: "" });
+            },
+        },
+        filters.category && {
+            label: `Category: ${filters.category}`,
+            onRemove: () => applyFilters({ category: "" }),
+        },
+        filters.status && {
+            label: `Status: ${filters.status === "active" ? "Active" : "Inactive"}`,
+            onRemove: () => applyFilters({ status: "" }),
+        },
+    ].filter(Boolean) as FilterChip[];
     const filtered = filters.search !== "" || filters.category !== "" || filters.status !== "";
 
     function edit(product?: Product) {
@@ -262,24 +281,18 @@ export default function Products({
                         )
                     }
                 />
-                <div className="hq-catalog-toolbar mt-6">
-                    <span className="hq-toolbar-label">
-                        <SlidersHorizontal size={14} aria-hidden="true" />
-                        Filter
-                    </span>
-                    <label className="hq-search">
-                        <Search size={14} aria-hidden="true" />
-                        <span className="sr-only">Search products</span>
-                        <input
-                            type="search"
-                            placeholder="Search name, model code or category"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </label>
+                <FilterBar className="mt-6" label="Filter products" busy={loading}>
+                    <FilterSearch
+                        label="Search products"
+                        placeholder="Search name, model code or category"
+                        value={search}
+                        onChange={setSearch}
+                        onEnter={() => applyFilters({ search })}
+                    />
                     <select
                         aria-label="Filter by category"
                         value={filters.category}
+                        data-active={filters.category !== ""}
                         onChange={(e) => applyFilters({ category: e.target.value })}
                     >
                         <option value="">All categories</option>
@@ -292,6 +305,7 @@ export default function Products({
                     <select
                         aria-label="Filter by status"
                         value={filters.status}
+                        data-active={filters.status !== ""}
                         onChange={(e) => applyFilters({ status: e.target.value })}
                     >
                         <option value="">All statuses</option>
@@ -337,23 +351,23 @@ export default function Products({
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    {filtered && (
-                        <Button
-                            variant="ghost"
-                            className="hq-toolbar-button"
-                            onClick={() => {
-                                setSearch("");
-                                applyFilters({
-                                    search: "",
-                                    category: "",
-                                    status: "",
-                                });
-                            }}
-                        >
-                            Clear filters
-                        </Button>
+                </FilterBar>
+                <FilterSummary
+                    chips={chips}
+                    onClear={() => {
+                        setSearch("");
+                        applyFilters({ search: "", category: "", status: "" });
+                    }}
+                >
+                    {loading ? (
+                        "Updating…"
+                    ) : (
+                        <>
+                            <strong>{products.total.toLocaleString()}</strong> product
+                            {products.total === 1 ? "" : "s"}
+                        </>
                     )}
-                </div>
+                </FilterSummary>
 
                 {layout === "tiles" && (
                     <div className="hq-agent-grid mt-5">

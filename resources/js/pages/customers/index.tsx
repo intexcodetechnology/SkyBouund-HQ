@@ -1,4 +1,3 @@
-import AgentCustomerFilter from "@/components/agent-customer-filter";
 import { useWorkspaceClock } from "@/hooks/use-workspace-clock";
 import { Head, router, useForm } from "@inertiajs/react";
 import CustomerImportDialog from "@/components/customer-import-dialog";
@@ -97,6 +96,8 @@ type Filters = {
     outcome: string;
     dnc: string;
     installed: string;
+    /** The assigned agent's user id; Admins only. */
+    agent: string;
     sort: string;
     /** 'all', 'manual' (no list) or a customer list id: one upload per list. */
     list: string;
@@ -113,6 +114,7 @@ const EMPTY_FILTERS: Omit<Filters, "sort" | "list"> = {
     outcome: "",
     dnc: "",
     installed: "",
+    agent: "",
 };
 type Props = {
     catalogProducts?: {
@@ -128,6 +130,8 @@ type Props = {
     outcomes: Record<string, string>;
     lists: CustomerList[];
     manual_count: number;
+    /** Agents to filter by; empty for agents, who only see their own customers. */
+    agentOptions?: { id: number; name: string }[];
 };
 export default function Customers({
     customers,
@@ -138,6 +142,7 @@ export default function Customers({
     lists,
     manual_count,
     catalogProducts = [],
+    agentOptions = [],
 }: Props) {
     const { workspace } = useWorkspace();
     const { date: uploadedOn } = useWorkspaceClock();
@@ -216,6 +221,10 @@ export default function Customers({
         filters.installed && {
             key: "installed",
             label: filters.installed === "yes" ? "Has installation date" : "No installation date",
+        },
+        filters.agent && {
+            key: "agent",
+            label: `Agent: ${agentOptions.find((a) => String(a.id) === filters.agent)?.name ?? "Selected agent"}`,
         },
     ].filter(Boolean) as { key: keyof Filters; label: string }[];
     function clearFilters() {
@@ -298,7 +307,6 @@ export default function Customers({
     return (
         <>
             <Head title="Customer Database" />
-            <AgentCustomerFilter />
             <Panel>
                 <PageIntro
                     description="Company-owned customer records, installations and lead outcomes."
@@ -322,7 +330,7 @@ export default function Customers({
                     }
                 />
                 <div
-                    className="hq-catalog-toolbar hq-customer-filters mt-6"
+                    className="hq-catalog-toolbar mt-6"
                     role="search"
                     aria-label="Filter customers"
                 >
@@ -397,6 +405,23 @@ export default function Customers({
                             </option>
                         ))}
                     </select>
+                    {/* The remaining filters and the sort share the second row. */}
+                    <span className="hq-toolbar-break" aria-hidden="true" />
+                    {agentOptions.length > 0 && (
+                        <select
+                            aria-label="Filter by agent"
+                            value={filters.agent}
+                            data-active={filters.agent !== ""}
+                            onChange={(e) => applyFilters({ agent: e.target.value })}
+                        >
+                            <option value="">All agents</option>
+                            {agentOptions.map((a) => (
+                                <option key={a.id} value={a.id}>
+                                    {a.name}
+                                </option>
+                            ))}
+                        </select>
+                    )}
                     <select
                         aria-label="Filter Do Not Call"
                         value={filters.dnc}
