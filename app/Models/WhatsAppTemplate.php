@@ -19,7 +19,10 @@ class WhatsAppTemplate extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    public const DEFAULT_BODY = 'Hello Sir/Madam, thank you for your time today. I would like to share product information that may suit your needs.';
+    /** Filled in on Auto Dialing. Nothing else is added to the message, so the template is what the customer reads. */
+    public const VARIABLES = ['customer_name', 'product_name', 'product_price', 'product_details', 'agent_name'];
+
+    public const DEFAULT_BODY = "Hello Sir/Madam, thank you for your time today. I would like to share product information that may suit your needs.\n\n📌 *{{ product_name }}*\n💰 Price: {{ product_price }}\n✨ {{ product_details }}";
 
     protected $table = 'whatsapp_templates';
 

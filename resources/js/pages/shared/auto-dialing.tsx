@@ -1,9 +1,11 @@
 import { Head, router, usePage } from "@inertiajs/react";
 import {
     BedDouble,
+    Check,
     Clock,
     GlassWater,
     IdCard,
+    ImageIcon,
     ListOrdered,
     MessageCircle,
     Package,
@@ -102,6 +104,24 @@ const WAVE = [
     2.7, 1.9, 1.3, 2.1, 2.9, 2.3, 1.6, 1.2, 1.8, 1.4, 0.9,
 ];
 
+/** The catalogue picture of a product, or a clear note that it has none. */
+function ProductPicture({ product }: { product: Product }) {
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const url = product.image_url;
+    return (
+        <div className="hq-dial-picture">
+            {url && failedUrl !== url ? (
+                <img key={url} src={url} alt={product.name} onError={() => setFailedUrl(url)} />
+            ) : (
+                <span>
+                    <ImageIcon size={22} aria-hidden="true" />
+                    {url ? "Picture could not be loaded" : "No product picture yet"}
+                </span>
+            )}
+        </div>
+    );
+}
+
 export default function AutoDialing({
     customers,
     selected: loaded,
@@ -109,6 +129,7 @@ export default function AutoDialing({
     whatsapp,
     outcomes,
     callingPreferences,
+    askPermission = true,
 }: {
     customers: Customer[];
     selected: Customer | null;
@@ -121,6 +142,8 @@ export default function AutoDialing({
         retry_minutes: number;
         max_attempts: number;
     };
+    /** Ask to confirm contact permission before WhatsApp can be opened. */
+    askPermission?: boolean;
 }) {
     /* ---------- Open customer ---------- */
     // The queue already carries full profiles, so opening one is instant. The
@@ -258,23 +281,39 @@ export default function AutoDialing({
     const [modelId, setModelId] = useState("");
     const product = models.find((p) => p.id === modelId) ?? models[0];
 
+    // This page stays open for long shifts: pick up template edits made on
+    // Catalogue & Template when the agent comes back to this tab.
+    useEffect(() => {
+        const refresh = () =>
+            router.reload({ only: ["whatsapp"], async: true, showProgress: false });
+        window.addEventListener("focus", refresh);
+        return () => window.removeEventListener("focus", refresh);
+    }, []);
+
     // Templates from workspace settings may use {{ customer_name }} style fields.
     const { auth } = usePage<{ auth: { user: { name: string } } }>().props;
     const [templateId, setTemplateId] = useState("");
     const templateBody =
         whatsapp.templates?.find((t) => t.id === templateId)?.body ?? whatsapp.body;
-    const resolvedBody = templateBody.replace(
-        /\{\{\s*(customer_name|product_name|agent_name)\s*\}\}/g,
-        (_, key: string) =>
-            ({
+    // The message is the template and nothing else, so it matches the preview on
+    // Catalogue & Template. A details line is left out when the product has none.
+    const generated = (
+        product?.description
+            ? templateBody
+            : templateBody.replace(/^[^\p{L}\p{N}{}\n]*\{\{\s*product_details\s*\}\}[^\S\n]*\n?/gmu, "")
+    )
+        .replace(
+            /\{\{\s*(customer_name|product_name|product_price|product_details|agent_name)\s*\}\}/g,
+            (_, key: string) =>
+                ({
                 customer_name: selected?.display_name ?? "Customer",
                 product_name: product?.name ?? "Product",
+                product_price: product ? money(product) : "",
+                product_details: product?.description ?? "",
                 agent_name: auth.user.name,
-            })[key as "customer_name" | "product_name" | "agent_name"],
-    );
-    const generated = product
-        ? `${resolvedBody}\n\n📌 *${product.name}*\n💰 Price: ${money(product)}${product.description ? `\n✨ ${product.description}` : ""}`
-        : resolvedBody;
+            })[key] ?? "",
+        )
+        .trimEnd();
     // Agents may reword the message; a new customer, product or template starts
     // a fresh draft, so one customer's name is never sent to another.
     const [draft, setDraft] = useState<{ key: string; text: string } | null>(null);
@@ -283,7 +322,12 @@ export default function AutoDialing({
     const waPhone = selected?.phone.replace(/\D/g, "");
     const [communicationConfirmed, setCommunicationConfirmed] = useState(false);
     useEffect(() => setCommunicationConfirmed(false), [draftKey]);
-    const canSend = Boolean(selected && waPhone && !selected.do_not_call && communicationConfirmed);
+    const canSend = Boolean(
+        selected &&
+        waPhone &&
+        !selected.do_not_call &&
+        (communicationConfirmed || !askPermission),
+    );
 
     // WhatsApp links can only prefill text, so the product picture is loaded ahead of
     // time: Send copies it to the clipboard (paste it into the chat), and devices that
@@ -577,8 +621,8 @@ export default function AutoDialing({
                         </span>
                     </header>
                     <p className="hq-dial-intro">
-                        Choose a product category and model to auto-generate its full details into
-                        the WhatsApp message.
+                        Choose a product category and model. Its picture is attached to the WhatsApp
+                        message, and its details fill the template.
                     </p>
 
                     <h3 className="hq-dial-step">1. Choose Product Category</h3>
@@ -622,15 +666,8 @@ export default function AutoDialing({
                                 ))}
                             </select>
                             <div className="hq-dial-product">
-                                {!product.image_url && <span aria-hidden="true">{product.name}</span>}
+                                <ProductPicture product={product} />
                                 <div>
-                                    {product.image_url && (
-                                        <img
-                                            src={product.image_url}
-                                            alt={product.name}
-                                            className="mb-3 h-44 w-full rounded-lg bg-white object-contain"
-                                        />
-                                    )}
                                     <strong>{product.name}</strong>
                                     <b>{money(product)}</b>
                                     {product.description && <p>{product.description}</p>}
@@ -639,21 +676,23 @@ export default function AutoDialing({
                         </>
                     )}
 
-                    <div className="hq-dial-wa-head">
-                        <h3 className="hq-dial-step">WhatsApp Message</h3>
-                        <label className="my-3 flex items-start gap-2">
-                            <input
-                                type="checkbox"
-                                checked={communicationConfirmed}
-                                onChange={(event) =>
-                                    setCommunicationConfirmed(event.target.checked)
-                                }
-                            />
-                            I have confirmed permission to contact this customer. Opening WhatsApp
-                            prepares the message for review.
-                        </label>
-                        <small>Auto-generated</small>
-                    </div>
+                    {askPermission && (
+                        <div className="hq-dial-wa-head">
+                            <h3 className="hq-dial-step">WhatsApp Message</h3>
+                            <label className="my-3 flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={communicationConfirmed}
+                                    onChange={(event) =>
+                                        setCommunicationConfirmed(event.target.checked)
+                                    }
+                                />
+                                I have confirmed permission to contact this customer. Opening WhatsApp
+                                prepares the message for review.
+                            </label>
+                            <small>Auto-generated</small>
+                        </div>
+                    )}
                     <label htmlFor="wa-template" className="hq-dial-label">
                         Choose WhatsApp Template
                     </label>
@@ -663,7 +702,7 @@ export default function AutoDialing({
                         value={templateId}
                         onChange={(e) => setTemplateId(e.target.value)}
                     >
-                        <option value="">1. Manager / Editor Template</option>
+                        <option value="">1. WhatsApp Follow-up Template</option>
                         {whatsapp.templates?.map((t, i) => (
                             <option key={t.id} value={t.id}>
                                 {i + 2}. {t.title}
@@ -671,19 +710,35 @@ export default function AutoDialing({
                         ))}
                     </select>
                     <p className="hq-dial-hint">
-                        Agents can customise the wording in the message box below.
+                        Click the text in the preview to change the wording before sending.
                     </p>
-                    <textarea
-                        aria-label="WhatsApp message"
-                        className="hq-dial-message"
-                        rows={5}
-                        value={message}
-                        onChange={(e) => setDraft({ key: draftKey, text: e.target.value })}
-                    />
+                    {/* Laid out like the preview on Catalogue & Template: picture, then the message. */}
+                    <div className="hq-wa-preview hq-dial-preview">
+                        <span className="hq-wa-preview-label">Preview</span>
+                        <div className="hq-wa-bubble">
+                            {product && <ProductPicture product={product} />}
+                            <textarea
+                                aria-label="WhatsApp message"
+                                className="hq-dial-message"
+                                rows={7}
+                                value={message}
+                                onChange={(e) => setDraft({ key: draftKey, text: e.target.value })}
+                            />
+                            <small aria-hidden="true">
+                                <Check size={11} />
+                                <Check size={11} className="-ml-1.5" />
+                            </small>
+                        </div>
+                    </div>
 
+                    {product && !product.image_url && (
+                        <p className="hq-dial-hint mb-4">
+                            {product.name} has no picture, so only the text is sent. Add one in the
+                            Product Catalog to show it here.
+                        </p>
+                    )}
                     {product?.image_url && (
                         <div className="hq-dial-attachment">
-                            <img src={product.image_url} alt="" aria-hidden="true" />
                             <div>
                                 <strong>Product picture included</strong>
                                 <span>

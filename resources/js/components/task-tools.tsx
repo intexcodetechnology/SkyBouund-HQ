@@ -25,6 +25,8 @@ export type WhatsAppTemplate = {
 };
 
 const BODY_LIMIT = 1000;
+const PRODUCT_LINES =
+    '📌 *{{ product_name }}*\n💰 Price: {{ product_price }}\n✨ {{ product_details }}';
 
 /** A local preview URL for a chosen file, released when the file changes. */
 export function useObjectUrl(file: File | null) {
@@ -135,8 +137,8 @@ export function ProductQuickAdd({ categories }: { categories: string[] }) {
         >
             <p className="hq-subtitle -mt-2 mb-4">
                 Fill in the product details and picture. Saved products appear
-                in the Product Catalog and on Auto Dialing, where the picture
-                and details go into the WhatsApp message.
+                in the Product Catalog and on Auto Dialing, where the picture is
+                attached and the details fill the WhatsApp template.
             </p>
             <div className="hq-bulk-import">
                 <div>
@@ -278,6 +280,9 @@ export function WhatsAppTemplateCard({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [template.version]);
 
+    const withProductLines =
+        `${form.data.body.trimEnd()}\n\n${PRODUCT_LINES}`.trimStart();
+
     function submit(e: FormEvent) {
         e.preventDefault();
         form.put('/tasks/whatsapp-template', { preserveScroll: true });
@@ -291,8 +296,8 @@ export function WhatsAppTemplateCard({
         >
             <p className="hq-subtitle -mt-2 mb-5">
                 The message agents send after a call. Every agent can edit it.
-                On Auto Dialing, the chosen product's picture and details are
-                added automatically.
+                Customers receive exactly what you write here, together with the
+                picture of the chosen product.
             </p>
             <form onSubmit={submit} className="hq-tool-body">
                 <div className="hq-wa-layout">
@@ -315,25 +320,48 @@ export function WhatsAppTemplateCard({
                         />
                         <p className="hq-muted mt-2 text-xs">
                             You can use {'{{ customer_name }}'},{' '}
-                            {'{{ product_name }}'} and {'{{ agent_name }}'}.
+                            {'{{ product_name }}'}, {'{{ product_price }}'},{' '}
+                            {'{{ product_details }}'} and {'{{ agent_name }}'}.
+                            They are filled in on Auto Dialing.
                         </p>
+                        {template.can_edit &&
+                            !form.data.body.includes('product_price') && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="mt-3"
+                                    disabled={
+                                        withProductLines.length > BODY_LIMIT
+                                    }
+                                    onClick={() =>
+                                        form.setData('body', withProductLines)
+                                    }
+                                >
+                                    <Package size={14} aria-hidden="true" />
+                                    Insert product name, price and details
+                                </Button>
+                            )}
                     </Field>
                     <div className="hq-wa-preview" aria-label="Message preview">
                         <span className="hq-wa-preview-label">Preview</span>
-                        <div className="hq-wa-bubble hq-wa-bubble-media">
-                            <span className="hq-wa-media" aria-hidden="true">
-                                <ImageIcon size={22} />
-                                Product picture
-                            </span>
-                            {form.data.body || 'Your message appears here.'}
-                            {
-                                '\n\n📌 *Product name*\n💰 Price: RM 99.00 / month\n✨ Product details'
-                            }
-                            <small>
-                                <Check size={11} />
-                                <Check size={11} className="-ml-1.5" />
-                            </small>
-                        </div>
+                        {form.data.body.trim() ? (
+                            <div className="hq-wa-bubble hq-wa-bubble-media">
+                                <span className="hq-wa-media" aria-hidden="true">
+                                    <ImageIcon size={22} />
+                                    Product picture
+                                </span>
+                                {form.data.body}
+                                <small>
+                                    <Check size={11} />
+                                    <Check size={11} className="-ml-1.5" />
+                                </small>
+                            </div>
+                        ) : (
+                            <p className="hq-wa-empty">
+                                Write a message template to see the preview.
+                            </p>
+                        )}
                         <span className="hq-wa-count">
                             {form.data.body.length} / {BODY_LIMIT}
                         </span>

@@ -8,7 +8,7 @@ Branch creation uses the existing privileged provisioning connection and subscri
 
 Product management reuses the existing catalog, permissions, version checks and customer product text fields. The additive `2026_12_15_000001_add_product_contract_duration.php` migration adds one nullable product contract-duration field. Active products are offered in the customer form and the selected default duration can be edited by the user.
 
-Branch WhatsApp templates accept only customer_name, product_name and agent_name variables. The calling workspace resolves them for manual review and handoff; there is no automated sending. Existing branch follow-up templates remain available.
+Branch WhatsApp templates accept only customer_name, product_name, product_price, product_details and agent_name variables. The calling workspace resolves them for manual review and handoff; there is no automated sending. Existing branch follow-up templates remain available.
 
 Regional preferences are shared with authenticated workspace pages. The shared workspace clock formats timestamps in the selected timezone, while date-only values retain their calendar date and database timestamps remain UTC. Billing dates, customer upload dates and Account Settings last-login use this formatter.
 

@@ -482,7 +482,10 @@ it('lets every branch member edit the WhatsApp template without an editor limit'
     $this->put('/tasks/whatsapp-template', ['body' => 'Hello from the branch.', 'version' => null])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('whatsapp_templates', ['organisation_id' => $this->org, 'branch_id' => $this->branch, 'body' => 'Hello from the branch.', 'version' => 1]);
     $this->put('/tasks/whatsapp-template', ['body' => 'Stale', 'version' => null])->assertSessionHasErrors('version');
-    $this->get('/auto-dialing')->assertOk()->assertInertia(fn ($page) => $page->where('whatsapp.body', 'Hello from the branch.'));
+    // Both pages show the same saved template.
+    foreach (['/auto-dialing', '/catalogue-template'] as $path) {
+        $this->get($path)->assertOk()->assertInertia(fn ($page) => $page->where('whatsapp.body', 'Hello from the branch.')->where('whatsapp.version', 1));
+    }
 
     // Any agent may edit, with no approval list and no cap on how many agents.
     foreach (['Agent one wording', 'Agent two wording', 'Agent three wording'] as $version => $body) {
