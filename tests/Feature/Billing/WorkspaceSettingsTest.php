@@ -91,7 +91,7 @@ it('stores only validated private workspace logos behind authorized access', fun
 it('connects products and scoped templates to customer and calling workspaces and never enables unfinished delivery', function () {
     $this->post('/products', ['name' => 'TEST Catalog Product', 'model_code' => 'TEST_MODEL', 'category' => 'TEST Category', 'monthly_price' => 0, 'contract_months' => 24, 'is_active' => true])->assertRedirect();
     $this->get('/customers')->assertInertia(fn ($page) => $page->where('catalogProducts.0.name', 'TEST Catalog Product')->where('catalogProducts.0.contract_months', 24));
-    $this->post('/system-settings/whatsapp', ['revision' => 0, 'title' => 'TEST Introduction', 'category' => 'introduction', 'body' => 'Hi {{customer_name}} from {{agent_name}}, here is {{product_name}}.'])->assertRedirect();
+    $this->post('/system-settings/whatsapp', ['revision' => 0, 'title' => 'TEST Introduction', 'category' => 'introduction', 'body' => 'Hi {{customer_name}} from {{agent_name}}, here is {{product_name}} at {{ product_price }}: {{ product_details }}'])->assertRedirect();
     $this->get('/auto-dialing')->assertInertia(fn ($page) => $page->where('whatsapp.templates.0.title', 'TEST Introduction'));
     $this->post('/system-settings/whatsapp', ['revision' => 1, 'title' => 'Invalid', 'category' => 'introduction', 'body' => '{{private_secret}}'])->assertSessionHasErrors('body');
     $this->post('/system-settings/whatsapp', ['revision' => 1, 'id' => (string) Str::uuid(), 'title' => 'Foreign', 'category' => 'introduction', 'body' => 'TEST'])->assertNotFound();

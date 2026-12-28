@@ -9,6 +9,7 @@ import {
     Rows3,
     ChevronDown,
     Check,
+    ImagePlus,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FilterBar, FilterSearch, FilterSummary, type FilterChip } from "@/components/filter-bar";
@@ -213,27 +214,9 @@ export default function Products({
     }
     function actions(product: Product, compact = false) {
         if (!manage) return null;
+        const imageLabel = product.image_url ? "Change image" : "Upload image";
         return (
             <div className="hq-product-actions">
-                <label className="cursor-pointer text-xs">
-                    Upload image
-                    <input
-                        className="sr-only"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        aria-label={`Image for ${product.name}`}
-                        onChange={(event) => {
-                            const image = event.target.files?.[0];
-                            if (image)
-                                router.post(
-                                    `/products/${product.id}/image`,
-                                    { image },
-                                    { forceFormData: true, preserveScroll: true },
-                                );
-                            event.target.value = "";
-                        }}
-                    />
-                </label>
                 <Button
                     size="sm"
                     className="hq-edit-button"
@@ -242,6 +225,28 @@ export default function Products({
                 >
                     <Pencil size={13} />
                     {!compact && "Edit Product"}
+                </Button>
+                <Button asChild size="sm" variant="outline" className="hq-image-button">
+                    <label title={imageLabel}>
+                        <ImagePlus size={13} aria-hidden="true" />
+                        {!compact && imageLabel}
+                        <input
+                            className="sr-only"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            aria-label={`Image for ${product.name}`}
+                            onChange={(event) => {
+                                const image = event.target.files?.[0];
+                                if (image)
+                                    router.post(
+                                        `/products/${product.id}/image`,
+                                        { image },
+                                        { forceFormData: true, preserveScroll: true },
+                                    );
+                                event.target.value = "";
+                            }}
+                        />
+                    </label>
                 </Button>
                 <Button
                     size="sm"

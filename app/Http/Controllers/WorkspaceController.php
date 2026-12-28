@@ -115,7 +115,8 @@ class WorkspaceController extends Controller
     {
         abort_unless($request->user()->can('customers.view'), 403);
         $selected = null;
-        if ($request->filled('customer')) {
+        // Refreshing only the message template is not another view of the customer.
+        if ($request->filled('customer') && $request->header('X-Inertia-Partial-Data') !== 'whatsapp') {
             $request->validate(['customer' => ['uuid']]);
             $selected = Customer::with(['installations', 'leads'])->findOrFail($request->string('customer')->toString());
             app(AuditLog::class)->record($request->user()->id, 'customer.viewed', 'customer', $selected->id);

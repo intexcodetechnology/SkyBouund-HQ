@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProductModel;
+use App\Models\WhatsAppTemplate;
 use App\Services\Billing\BillingAccess;
 use App\Services\Tenancy\TenantContext;
 use App\Services\WorkspacePreferences;
@@ -73,8 +74,8 @@ final class WorkspaceSettingsController extends Controller
         }
         if ($section === 'whatsapp' && preg_match_all('/\{\{\s*([^{}]+)\s*\}\}/', $validated['body'], $matches)) {
             foreach ($matches[1] as $variable) {
-                if (! in_array(trim($variable), ['customer_name', 'product_name', 'agent_name'], true)) {
-                    throw ValidationException::withMessages(['body' => 'Use only {{customer_name}}, {{product_name}} and {{agent_name}} variables.']);
+                if (! in_array(trim($variable), WhatsAppTemplate::VARIABLES, true)) {
+                    throw ValidationException::withMessages(['body' => 'Use only these variables: {{'.implode('}}, {{', WhatsAppTemplate::VARIABLES).'}}.']);
                 }
             }
         }

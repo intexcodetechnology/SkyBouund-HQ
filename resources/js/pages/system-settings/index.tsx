@@ -563,6 +563,8 @@ function SettingsView({
                                             <p>
                                                 Variables: {'{{customer_name}}'}
                                                 , {'{{product_name}}'},{' '}
+                                                {'{{product_price}}'},{' '}
+                                                {'{{product_details}}'},{' '}
                                                 {'{{agent_name}}'}
                                             </p>
                                             <button
