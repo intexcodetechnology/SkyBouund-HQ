@@ -107,7 +107,6 @@ export default function PlansView({
                                     },
                                     { label: "Branches", value: plan.limits.branches },
                                     { label: "Features", value: `${features} of ${Object.keys(plan.features).length || 8}` },
-                                    { label: "Display order", value: plan.public_slot ?? "—" },
                                 ]}
                                 actions={
                                     <>

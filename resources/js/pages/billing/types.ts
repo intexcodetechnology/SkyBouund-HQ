@@ -9,8 +9,6 @@ export type Plan = {
     /** Shown on the public Plans page. */
     published?: boolean;
     version: number;
-    /** Catalogue display order: lower shows first. */
-    public_slot?: number | null;
     features: Record<string, boolean>;
     limits: Record<string, number>;
 };

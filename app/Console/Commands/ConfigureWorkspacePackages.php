@@ -27,16 +27,11 @@ final class ConfigureWorkspacePackages extends Command
             $settings = $db->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
             $config = json_decode($settings->configuration, true);
             $base = app(BillingConfiguration::class)->standardPlan();
-            foreach ([5, 10, 15] as $index => $users) {
+            foreach ([5, 10, 15] as $users) {
                 $name = 'SkyBound HQ — '.$users.' Users';
-                $slot = $index + 1;
-                $plan = Plan::where('public_slot', $slot)->first();
-                if ($plan && ($plan->limits['users'] ?? null) !== $users) {
-                    $plan->update(['public_slot' => null]);
-                    $plan = null;
-                }
-                $plan ??= new Plan;
-                $plan->fill(['name' => $name, 'description' => '1 Admin + '.($users - 1).' Agents. Monthly workspace subscription.', 'public_slot' => $slot, 'monthly_amount' => $rate * $users, 'yearly_amount' => null, 'currency' => 'MYR', 'features' => $base?->features ?? array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => $users, 'agents' => $users - 1, 'branches' => $base?->limits['branches'] ?? 1], 'active' => true, 'version' => ($plan->exists ? $plan->version + 1 : 1)])->save();
+                // Update this package where it exists; other plans are never changed.
+                $plan = Plan::whereNull('archived_at')->where('name', $name)->where('limits->users', $users)->orderBy('id')->first() ?? new Plan;
+                $plan->fill(['name' => $name, 'description' => '1 Admin + '.($users - 1).' Agents. Monthly workspace subscription.', 'monthly_amount' => $rate * $users, 'yearly_amount' => null, 'currency' => 'MYR', 'features' => $base?->features ?? array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => $users, 'agents' => $users - 1, 'branches' => $base?->limits['branches'] ?? 1], 'active' => true, 'version' => ($plan->exists ? $plan->version + 1 : 1)])->save();
             }
             $config['extra_agent_monthly_amount'] = $rate;
             $config['extra_agent_billing'] = 'prorated_to_renewal';

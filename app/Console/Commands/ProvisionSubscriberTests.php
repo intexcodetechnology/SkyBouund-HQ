@@ -31,7 +31,8 @@ final class ProvisionSubscriberTests extends Command
             $db = DB::connection('billing');
             $plan = Plan::unguarded(fn () => Plan::firstOrCreate(['id' => '9b000000-0000-4000-8000-000000000001'], [
                 'name' => 'INTERNAL TEST — not for sale', 'description' => 'Development/staging entitlement only. No payment, tax or invoice.',
-                'active' => false, 'monthly_amount' => null, 'yearly_amount' => null,
+                // Archived and unpublished: kept off the Plans catalogue and the public Plans page.
+                'active' => false, 'published' => false, 'archived_at' => now(), 'monthly_amount' => null, 'yearly_amount' => null,
                 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 5, 'agents' => 3, 'branches' => 2],
             ]));
             foreach ([true, false] as $active) {

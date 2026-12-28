@@ -27,7 +27,7 @@ beforeEach(function () {
         'terms_content' => 'TEST terms', 'privacy_content' => 'TEST privacy', 'policies_approved' => true, 'policy_version' => 'test-v1'];
     DB::table('billing_settings')->insert(['id' => 1, 'configuration' => json_encode($this->config), 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
     $this->plan = Plan::create(['name' => 'TEST Standard', 'monthly_amount' => 12345, 'yearly_amount' => 120000,
-        'public_slot' => 1, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 3, 'agents' => 2, 'branches' => 2]]);
+        'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 3, 'agents' => 2, 'branches' => 2]]);
     (new WorkspacePermissionSeeder)->run();
     $this->details = ['name' => 'Test Subscriber', 'email' => 'payfirst@example.test', 'company' => 'TEST organization', 'phone' => '0123456789'];
     $this->start = function () {
@@ -207,7 +207,7 @@ it('disables the dummy gateway and its entitlements in production even when the 
 });
 
 it('retains one public package and one administrator while preserving archived offers', function () {
-    Plan::create(['name' => 'Historical offer', 'monthly_amount' => 9999, 'active' => true, 'features' => ['dashboard' => true], 'limits' => ['users' => 1, 'agents' => 1, 'branches' => 1]]);
+    Plan::create(['name' => 'Historical offer', 'monthly_amount' => 9999, 'active' => true, 'archived_at' => now(), 'features' => ['dashboard' => true], 'limits' => ['users' => 1, 'agents' => 1, 'branches' => 1]]);
     $this->get('/plans')->assertOk()->assertInertia(fn ($p) => $p->has('plans', 1)->where('plans.0.id', $this->plan->id));
     $admin = User::factory()->create(['platform_role' => 'super_admin']);
     $this->assertDatabaseCount('subscription_plans', 2);

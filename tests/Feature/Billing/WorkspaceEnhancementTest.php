@@ -38,15 +38,18 @@ beforeEach(function () {
     setPermissionsTeamId($this->org);
     $this->owner->assignRole('organization_admin');
     setPermissionsTeamId(null);
-    $this->plan = Plan::create(['name' => 'TEST Legacy', 'monthly_amount' => 12000, 'public_slot' => 1, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+    $this->plan = Plan::create(['name' => 'TEST Legacy', 'monthly_amount' => 12000, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
     $this->sub = Subscription::create(['buyer_id' => $this->owner->id, 'organisation_id' => $this->org, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'entitlement_source' => 'internal_test', 'period_start' => now()->subDays(15), 'period_end' => now()->addDays(15), 'snapshot' => ['name' => 'TEST Legacy', 'currency' => 'MYR', 'subtotal' => 12000, 'tax' => 0, 'total' => 12000, 'features' => $this->plan->features, 'limits' => $this->plan->limits, 'terms' => 'TEST', 'test_document' => true], 'billing_details' => ['name' => $this->owner->name, 'email' => $this->owner->email, 'company' => 'TEST Workspace']]);
 });
 it('configures three database-priced packages without changing agreed snapshots', function () {
     $snapshot = $this->sub->snapshot;
+    // The command sets up its three packages and leaves every other plan exactly as it was.
+    $before = $this->plan->fresh()->getAttributes();
     $this->artisan('skybound:configure-packages', ['--unit-price' => 12000])->assertSuccessful();
-    $plans = app(BillingConfiguration::class)->publicPlans();
+    $plans = app(BillingConfiguration::class)->publicPlans()->filter(fn ($p) => str_starts_with($p->name, 'SkyBound HQ — '))->values();
     expect($plans)->toHaveCount(3);
     expect($plans->pluck('monthly_amount')->all())->toBe([60000, 120000, 180000]);
+    expect($this->plan->fresh()->getAttributes())->toEqual($before);
     expect($this->sub->fresh()->snapshot)->toEqual($snapshot);
     foreach ($plans as $plan) {
         $this->get('/checkout/start?plan_id='.$plan->id.'&cycle=monthly')->assertRedirect('/checkout');

@@ -18,7 +18,6 @@ export default function PlanEditor({
     onSaved?: () => void;
 }) {
     const initial: Flat = {
-        display_order: plan?.public_slot ?? null,
         name: plan?.name || '',
         description: plan?.description || '',
         terms: plan?.terms || '',
@@ -47,12 +46,6 @@ export default function PlanEditor({
             type: 'number',
             min: 1,
         },
-        {
-            name: 'display_order',
-            label: 'Display order (lower shows first; leave empty to add at the end)',
-            type: 'number',
-            min: 1,
-        },
         ...['users', 'agents', 'branches'].map((name) => ({
             name,
             label: `Maximum ${name}`,
@@ -73,7 +66,6 @@ export default function PlanEditor({
             fields={fields}
             onSuccess={onSaved}
             prepare={(data) => ({
-                display_order: data.display_order,
                 name: data.name,
                 description: data.description,
                 terms: data.terms,

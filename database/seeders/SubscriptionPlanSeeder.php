@@ -27,19 +27,15 @@ final class SubscriptionPlanSeeder extends Seeder
 
         DB::connection('billing')->transaction(function () {
             foreach (self::PACKAGES as $users => $id) {
-                $slot = (int) array_search($users, array_keys(self::PACKAGES), true) + 1;
                 $name = 'SkyBound HQ — '.$users.' Users';
-                $occupied = Plan::where('public_slot', $slot)->lockForUpdate()->first();
                 $plan = Plan::whereKey($id)->lockForUpdate()->first();
-                if (! $plan && $occupied && (int) ($occupied->limits['users'] ?? 0) === $users) {
-                    $plan = $occupied;
-                }
                 $plan ??= Plan::where('name', $name)->where('limits->users', $users)
                     ->orderBy('id')->lockForUpdate()->first();
-
-                // Retain historical offers and their foreign keys instead of deleting them.
-                if ($occupied && (! $plan || $occupied->id !== $plan->id)) {
-                    $occupied->update(['public_slot' => null]);
+                // A package renamed on the Plans page: reuse it when it is the only catalogue plan with this
+                // user count, so seeding again never adds a second one. Other plans are never changed.
+                if (! $plan) {
+                    $same = Plan::whereNull('archived_at')->where('limits->users', $users)->lockForUpdate()->get();
+                    $plan = $same->count() === 1 ? $same->first() : null;
                 }
                 if (! $plan) {
                     $plan = new Plan;
@@ -54,7 +50,6 @@ final class SubscriptionPlanSeeder extends Seeder
                     'features' => array_fill_keys(BillingConfiguration::FEATURES, true),
                     'limits' => ['users' => $users, 'agents' => $users - 1, 'branches' => 2],
                     'active' => true,
-                    'public_slot' => $slot,
                     'terms' => 'TEST ONLY — simulated payments; no real money is charged. Not an approved live subscription offer.',
                 ];
                 // MySQL reorders JSON object keys. Compare their values before filling

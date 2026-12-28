@@ -21,9 +21,9 @@ beforeEach(function () {
 
 it('seeds the three complete packages through the team entry point and is idempotent', function () {
     $this->seed(DatabaseSeeder::class);
-    $first = Plan::orderBy('public_slot')->get()->map->getAttributes()->all();
+    $first = Plan::orderBy('id')->get()->map->getAttributes()->all();
     $this->seed(DatabaseSeeder::class);
-    expect(Plan::orderBy('public_slot')->get()->map->getAttributes()->all())->toEqual($first);
+    expect(Plan::orderBy('id')->get()->map->getAttributes()->all())->toEqual($first);
     expect(Plan::count())->toBe(3);
     foreach (app(BillingConfiguration::class)->publicPlans() as $index => $plan) {
         $users = [5, 10, 15][$index];
@@ -47,20 +47,40 @@ it('reuses existing package identities and preserves historical orders and docum
     $user = User::factory()->create();
     $org = (string) Str::uuid();
     DB::table('organisations')->insert(['id' => $org, 'name' => 'TEST preservation workspace']);
-    $legacy = Plan::create(['name' => 'Historical offer', 'monthly_amount' => 1234, 'public_slot' => 1, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
-    $existing = Plan::create(['name' => 'SkyBound HQ — 10 Users', 'monthly_amount' => 1000, 'public_slot' => 2, 'active' => true, 'features' => [], 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 1]]);
+    $legacy = Plan::create(['name' => 'Historical offer', 'monthly_amount' => 1234, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+    $existing = Plan::create(['name' => 'SkyBound HQ — 10 Users', 'monthly_amount' => 1000, 'active' => true, 'features' => [], 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 1]]);
     $subscription = Subscription::create(['buyer_id' => $user->id, 'organisation_id' => $org, 'plan_id' => $legacy->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'snapshot' => ['name' => 'Historical offer', 'subtotal' => 1234, 'limits' => $legacy->limits], 'billing_details' => ['company' => 'TEST only']]);
     $payment = Payment::create(['subscription_id' => $subscription->id, 'provider' => 'dummy', 'status' => 'paid', 'amount' => 1234, 'currency' => 'MYR', 'submitted_reference' => 'TEST seeder preservation']);
     $invoice = Invoice::create(['number' => 'TEST-SEED-1', 'organisation_id' => $org, 'subscription_id' => $subscription->id, 'payment_id' => $payment->id, 'document' => ['test_document' => true, 'total' => 1234], 'issued_at' => now()]);
+    $legacyBefore = $legacy->fresh()->getAttributes();
     $before = [$user->fresh()->getAttributes(), $subscription->fresh()->getAttributes(), $payment->fresh()->getAttributes(), $invoice->fresh()->getAttributes()];
     $this->seed(SubscriptionPlanSeeder::class);
     $this->seed(SubscriptionPlanSeeder::class);
     expect([$user->fresh()->getAttributes(), $subscription->fresh()->getAttributes(), $payment->fresh()->getAttributes(), $invoice->fresh()->getAttributes()])->toEqual($before);
-    expect($legacy->fresh()->public_slot)->toBeNull()
-        ->and($legacy->fresh()->monthly_amount)->toBe(1234)
-        ->and(Plan::where('public_slot', 2)->sole()->id)->toBe($existing->id)
-        ->and(Plan::where('public_slot', 2)->sole()->monthly_amount)->toBe(120000)
+    // Other plans are left exactly as they were; the matching package keeps its ID and gets the package values.
+    expect($legacy->fresh()->getAttributes())->toEqual($legacyBefore)
+        ->and($existing->fresh()->monthly_amount)->toBe(120000)
+        ->and(Plan::where('limits->users', 10)->sole()->id)->toBe($existing->id)
         ->and(Plan::count())->toBe(4);
+});
+
+it('reuses a renamed package instead of adding a second one, and never changes the Super Admin plans', function () {
+    $this->seed(SubscriptionPlanSeeder::class);
+    // The 10-user package replaced on the Plans page by a renamed plan with a new ID.
+    Plan::whereKey(SubscriptionPlanSeeder::PACKAGES[10])->delete();
+    $renamed = Plan::create(['name' => '10 Users', 'monthly_amount' => 120000, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 2]]);
+    $custom = Plan::create(['name' => 'TEST Custom', 'monthly_amount' => 50000, 'active' => true, 'features' => array_fill_keys(BillingConfiguration::FEATURES, true), 'limits' => ['users' => 7, 'agents' => 6, 'branches' => 1]]);
+    $customBefore = $custom->fresh()->getAttributes();
+
+    $this->seed(SubscriptionPlanSeeder::class);
+
+    expect(Plan::where('limits->users', 10)->sole()->id)->toBe($renamed->id)
+        ->and($renamed->fresh()->name)->toBe('SkyBound HQ — 10 Users')
+        ->and($custom->fresh()->getAttributes())->toEqual($customBefore)
+        ->and(Plan::count())->toBe(4)
+        // Cheapest first: the RM500 custom plan, then the 5-, 10- and 15-user packages.
+        ->and(app(BillingConfiguration::class)->catalogPlans()->pluck('name')->all())
+        ->toBe(['TEST Custom', 'SkyBound HQ — 5 Users', 'SkyBound HQ — 10 Users', 'SkyBound HQ — 15 Users']);
 });
 
 it('shows test packages before billing setup without bypassing checkout readiness', function () {

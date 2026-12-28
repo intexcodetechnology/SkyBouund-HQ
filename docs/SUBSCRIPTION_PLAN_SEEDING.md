@@ -29,10 +29,12 @@ The existing dummy gateway controls payment mode; no payment-mode column or new
 table is needed. Plan terms explicitly identify the packages as test offers.
 
 New installations use fixed package UUIDs. Existing matching packages keep their
-IDs so subscription foreign keys remain intact. Incompatible historical offers
-are removed from their public slot but retained with their original price and
-records. Repeating the seeder does not create duplicates or increment versions
-when the package values have not changed. Orders, entitlement/price snapshots,
+IDs so subscription foreign keys remain intact. A package renamed on the Plans
+page is reused when it is the only catalogue plan with that user count. Other
+plans, including ones the Super Admin created, are never changed. Plans are
+listed cheapest first, so there is no display order to set. Repeating the seeder
+does not create duplicates or increment versions when the package values have
+not changed. Orders, entitlement/price snapshots,
 payments, invoices, billing configuration and users are never seeded or rewritten.
 
 Public cards load from `subscription_plans`. Local test cards are visible before

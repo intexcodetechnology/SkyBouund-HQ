@@ -23,7 +23,7 @@ beforeEach(function () {
     $this->branch = (string) Str::uuid();
     DB::table('organisations')->insert(['id' => $this->org, 'name' => 'TEST Users Workspace', 'workspace_status' => 'ready', 'created_at' => now(), 'updated_at' => now()]);
     DB::table('branches')->insert(['id' => $this->branch, 'organisation_id' => $this->org, 'name' => 'Headquarters', 'created_at' => now(), 'updated_at' => now()]);
-    $plan = Plan::create(['name' => 'TEST Users Plan', 'public_slot' => 1, 'active' => false, 'features' => ['dashboard' => true], 'limits' => ['users' => 4, 'agents' => 2, 'branches' => 1]]);
+    $plan = Plan::create(['name' => 'TEST Users Plan', 'active' => false, 'features' => ['dashboard' => true], 'limits' => ['users' => 4, 'agents' => 2, 'branches' => 1]]);
     $reg = Registration::create(['user_id' => $this->subscriber->id, 'plan_id' => $plan->id, 'cycle' => 'monthly', 'company_name' => 'TEST Users Workspace', 'organisation_id' => $this->org, 'legal_acceptance' => []]);
     Subscription::create(['buyer_id' => $this->subscriber->id, 'registration_id' => $reg->id, 'organisation_id' => $this->org, 'plan_id' => $plan->id, 'cycle' => 'monthly', 'status' => 'active', 'payment_mode' => 'dummy', 'entitlement_source' => 'internal_test',
         'snapshot' => ['name' => $plan->name, 'features' => ['dashboard' => true], 'limits' => ['users' => 4, 'agents' => 2, 'branches' => 1]], 'billing_details' => [], 'period_start' => now()->subDay(), 'period_end' => now()->addMonth()]);
@@ -113,7 +113,7 @@ describe('plans chosen while adding an admin', function () {
             'invoice_prefix' => 'TEST', 'payment_instructions' => 'TEST ONLY', 'tax_mode' => 'none',
             'terms_content' => 'TEST terms', 'privacy_content' => 'TEST privacy', 'policies_approved' => true, 'policy_version' => 'test-v1',
         ]), 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
-        $this->paidPlan = Plan::create(['name' => 'TEST Ten Users', 'public_slot' => 2, 'active' => true, 'monthly_amount' => 120000, 'features' => ['dashboard' => true], 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 1]]);
+        $this->paidPlan = Plan::create(['name' => 'TEST Ten Users', 'active' => true, 'monthly_amount' => 120000, 'features' => ['dashboard' => true], 'limits' => ['users' => 10, 'agents' => 9, 'branches' => 1]]);
         $this->admin = ['name' => 'TEST Payer', 'email' => 'payer@example.test', 'password' => 'Str0ng-Password!', 'password_confirmation' => 'Str0ng-Password!'];
         $this->payment = ['plan_id' => $this->paidPlan->id, 'cycle' => 'monthly', 'amount' => 120000, 'reference' => 'TEST-REF-1'];
         $this->existing = ['workspace' => 'existing', 'organisation_id' => $this->org, 'branch_id' => $this->branch];

@@ -80,7 +80,7 @@ final class PlatformController extends Controller
 
     public function plan(Request $r, ?string $plan = null): RedirectResponse
     {
-        $data = $r->validate(['terms' => 'nullable|string|max:8000', 'name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'sometimes|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1', 'display_order' => 'nullable|integer|min:1|max:65535']);
+        $data = $r->validate(['terms' => 'nullable|string|max:8000', 'name' => 'required|string|max:120', 'description' => 'nullable|string|max:3000', 'monthly_amount' => 'nullable|integer|min:1|max:1000000000', 'yearly_amount' => 'nullable|integer|min:1|max:1000000000', 'active' => 'sometimes|boolean', 'features' => 'required|array', 'features.*' => 'boolean', 'limits' => 'required|array:users,agents,branches', 'limits.users' => 'required|integer|min:1|max:1000000', 'limits.agents' => 'required|integer|min:1|max:1000000', 'limits.branches' => 'required|integer|min:1|max:100000', 'version' => 'nullable|integer|min:1']);
         abort_unless(collect(array_keys($data['features']))->every(fn ($key) => in_array($key, BillingConfiguration::FEATURES, true)), 422);
         abort_if($data['limits']['agents'] > $data['limits']['users'], 422, 'Agent limit cannot exceed the user limit.');
         DB::connection('billing')->transaction(function () use ($r, $plan, $data) {
@@ -93,10 +93,8 @@ final class PlatformController extends Controller
             // Publishing is a separate action: a new plan is an unpublished draft, an edit keeps the plan's state.
             $data['active'] ??= $plan ? $model->active : false;
             abort_if($data['active'] && (! (($data['features']['dashboard'] ?? false)) || (empty($data['monthly_amount']) && empty($data['yearly_amount']))), 422, 'An active plan requires dashboard access and at least one price.');
-            // The display order lists the plan in the catalogue; a new plan without one goes last.
-            $slot = $data['display_order'] ?? $model->public_slot ?? ((int) Plan::whereNull('archived_at')->max('public_slot')) + 1;
-            unset($data['version'], $data['display_order']);
-            $model->fill([...$data, 'public_slot' => $slot, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1]);
+            unset($data['version']);
+            $model->fill([...$data, 'currency' => 'MYR', 'version' => $plan ? $model->version + 1 : 1]);
             if (! $plan) {
                 $model->published = false;
             }
@@ -124,7 +122,6 @@ final class PlatformController extends Controller
             if ($data['published']) {
                 // Publishing approves the plan for sale, so it must be complete enough to buy.
                 $changes['active'] = true;
-                $changes['public_slot'] = $model->public_slot ?? ((int) Plan::whereNull('archived_at')->max('public_slot')) + 1;
                 if (! $configuration->available((clone $model)->fill($changes))) {
                     throw ValidationException::withMessages(['published' => 'Add dashboard access and at least one price before publishing this plan.']);
                 }
@@ -156,7 +153,7 @@ final class PlatformController extends Controller
             $used = $db->table('subscriptions')->where('plan_id', $model->id)->exists()
                 || $db->table('pending_organisation_registrations')->where('plan_id', $model->id)->exists();
             if ($used) {
-                $model->update(['archived_at' => now(), 'public_slot' => null, 'version' => $model->version + 1]);
+                $model->update(['archived_at' => now(), 'published' => false, 'version' => $model->version + 1]);
                 app(BillingAccess::class)->audit($r->user()->id, 'plan.archived', $model->id, metadata: ['name' => $model->name]);
             } else {
                 $model->delete();

@@ -22,7 +22,7 @@ beforeEach(function () {
         'terms_content' => 'TEST terms', 'privacy_content' => 'TEST privacy', 'policies_approved' => true, 'policy_version' => 'test-v1',
     ]), 'next_invoice_number' => 1, 'created_at' => now(), 'updated_at' => now()]);
     $this->plan = Plan::create(['name' => 'TEST Dual Gateway Plan', 'monthly_amount' => 12345, 'yearly_amount' => 120000,
-        'public_slot' => 1, 'active' => true, 'features' => ['dashboard' => true], 'limits' => ['users' => 3, 'agents' => 2, 'branches' => 2]]);
+        'active' => true, 'features' => ['dashboard' => true], 'limits' => ['users' => 3, 'agents' => 2, 'branches' => 2]]);
     $this->checkout = function ($cycle = 'monthly') {
         $order = app(PayFirstService::class)->create($this->plan, $cycle, ['name' => 'TEST payer', 'email' => 'dual-'.Str::random(8).'@example.test', 'company' => 'TEST workspace']);
         $this->withSession(['pay_first_checkout' => $order->id]);

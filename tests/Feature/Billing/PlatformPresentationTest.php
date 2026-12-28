@@ -20,7 +20,7 @@ beforeEach(function () {
     $this->branch = (string) Str::uuid();
     DB::table('organisations')->insert(['id' => $this->org, 'name' => 'TEST Presentation Workspace', 'workspace_status' => 'ready', 'created_at' => now(), 'updated_at' => now()]);
     DB::table('branches')->insert(['id' => $this->branch, 'organisation_id' => $this->org, 'name' => 'Headquarters', 'created_at' => now(), 'updated_at' => now()]);
-    $this->plan = Plan::create(['name' => 'TEST Presentation Plan', 'public_slot' => 1, 'active' => false, 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
+    $this->plan = Plan::create(['name' => 'TEST Presentation Plan', 'active' => false, 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]]);
     $reg = Registration::create(['user_id' => $this->subscriber->id, 'plan_id' => $this->plan->id, 'cycle' => 'monthly', 'company_name' => 'TEST Presentation Workspace', 'organisation_id' => $this->org, 'legal_acceptance' => []]);
     $snapshot = ['name' => $this->plan->name, 'currency' => 'MYR', 'total' => 12345, 'subtotal' => 12345, 'tax' => 0, 'tax_mode' => 'none', 'features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1], 'issuer' => ['issuer_name' => 'TEST issuer', 'issuer_address' => 'TEST address', 'issuer_registration' => 'TEST ONLY']];
     $billing = ['name' => $this->subscriber->name, 'company' => 'TEST Presentation Workspace', 'email' => $this->subscriber->email, 'address' => '', 'registration_number' => ''];
