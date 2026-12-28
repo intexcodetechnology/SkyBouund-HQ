@@ -2,9 +2,12 @@
 import type { ComponentProps } from 'react';
 import AutoDialing from '../shared/auto-dialing';
 
-/** Agents open WhatsApp without the contact permission checkbox; Do Not Call still blocks it. */
+/**
+ * Agents see their calling progress, and open WhatsApp without the contact permission checkbox;
+ * Do Not Call still blocks it.
+ */
 export default function AgentAutoDialing(
     props: ComponentProps<typeof AutoDialing>,
 ) {
-    return <AutoDialing {...props} askPermission={false} />;
+    return <AutoDialing {...props} askPermission={false} showCallStats />;
 }

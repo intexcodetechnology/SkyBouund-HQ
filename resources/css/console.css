@@ -684,6 +684,54 @@
  * Maklumat Customer / Cadangan Produk). Theme tokens only.
  * ============================================================== */
 
+.hq-dial-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0 0 20px;
+}
+.hq-dial-stats > div {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+}
+.hq-dial-stats dt {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+}
+.hq-dial-stats dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin-top: 2px;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+.hq-dial-stats small {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+}
+.hq-dial-stats [data-stat='answered'] :is(dt, dd),
+.hq-dial-stats [data-stat='remaining'] dd {
+    color: var(--brand-text);
+}
+.hq-dial-stats [data-stat='missed'] dt,
+.hq-dial-stats [data-stat='missed'] dd {
+    color: var(--error-text);
+}
+@media (max-width: 640px) {
+    .hq-dial-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
 .hq-dial-grid {
     display: grid;
     gap: 20px;
