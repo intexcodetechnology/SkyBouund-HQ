@@ -51,7 +51,6 @@ const adminPaths = [
     '/platform/invoices',
     '/platform/users',
     '/platform/configuration',
-    '/platform/audit',
     '/settings/profile',
     '/settings/security',
     '/settings/appearance',
@@ -191,7 +190,7 @@ test('authenticated portals share Manrope and one type scale, including overlays
             await page.keyboard.press('Escape');
         }
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(admin ? '/platform/audit' : '/reports');
+        await page.goto(admin ? '/platform/payments' : '/reports');
         expect(
             await page.evaluate(
                 () => document.documentElement.scrollWidth <= innerWidth,
@@ -238,41 +237,4 @@ test('public and pre-login screens retain their existing Raleway typography', as
         );
     }
 });
-
-test('grid-based audit history uses the same readable table typography', async ({
-    page,
-}) => {
-    await signIn(page, true);
-    await page.goto('/platform/audit');
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('.platform-audit-labels')).toHaveCSS(
-        'font-size',
-        '12px',
-    );
-    await expect(page.locator('.platform-audit-labels')).toHaveCSS(
-        'font-weight',
-        '700',
-    );
-    const row = page.locator('.platform-audit-record').first();
-    await expect(row.locator('time').first()).toHaveCSS('font-size', '14px');
-    await row.locator('summary').first().click();
-    const json = row.locator('.platform-audit-json');
-    if (await json.count()) {
-        await json.locator('summary').click();
-        await expect(json.locator('pre')).toHaveCSS('font-size', '14px');
-        expect(
-            await json
-                .locator('pre')
-                .evaluate((el) => getComputedStyle(el).fontFamily),
-        ).toContain('Manrope Variable');
-    }
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(
-        await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-    ).toBe(true);
-    await page.screenshot({
-        path: 'design/previews/typography-admin-audit-mobile.png',
-    });
 });

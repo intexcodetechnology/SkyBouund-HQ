@@ -12,7 +12,7 @@ import {
 } from "@/components/dashboard-parts";
 import { Button } from "@/components/ui/button";
 import { Panel, Empty } from "@/components/workspace";
-import type { TaskRecord } from "@/pages/tasks";
+import type { TaskRecord } from "@/pages/shared/catalogue-template";
 
 /** Admin dashboard: the team's results, and follow-up on reminders sent to agents. */
 export default function AdminDashboard({
@@ -118,7 +118,7 @@ function SentReminders({ reminders }: { reminders: SentReminder[] }) {
                 <span className="hq-reminder-tally">
                     <b>{open.length}</b> open
                     {overdue > 0 && (
-                        <span className="text-[var(--error-text)]">
+                        <span className="text-(--error-text)">
                             {" "}
                             · <b>{overdue}</b> overdue
                         </span>
@@ -152,7 +152,7 @@ function SentReminders({ reminders }: { reminders: SentReminder[] }) {
                                             n.due_on && (
                                                 <span
                                                     className={
-                                                        late ? "text-[var(--error-text)]" : ""
+                                                        late ? "text-(--error-text)" : ""
                                                     }
                                                 >
                                                     {" "}

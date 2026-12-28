@@ -79,6 +79,36 @@ export const configurationFields: Field[] = [
         type: "checkbox",
     },
     {
+        name: "region_timezone",
+        label: "Default time zone",
+        type: "select",
+        // Filled with every time zone the server accepts (configuration-view.tsx).
+        options: [],
+    },
+    {
+        name: "region_date_format",
+        label: "Default date format",
+        type: "select",
+        options: [
+            { value: "DD/MM/YYYY", label: "DD/MM/YYYY (28/12/2026)" },
+            { value: "MM/DD/YYYY", label: "MM/DD/YYYY (12/28/2026)" },
+            { value: "YYYY-MM-DD", label: "YYYY-MM-DD (2026-12-28)" },
+        ],
+    },
+    {
+        name: "region_time_format",
+        label: "Default time format",
+        type: "select",
+        options: [
+            { value: "24", label: "24-hour (14:30)" },
+            { value: "12", label: "12-hour (2:30 PM)" },
+        ],
+    },
+    {
+        name: "region_phone_country_code",
+        label: "Default phone country code (digits only, e.g. 60 for Malaysia)",
+    },
+    {
         name: "phone_required",
         label: "Require phone number during registration",
         type: "checkbox",

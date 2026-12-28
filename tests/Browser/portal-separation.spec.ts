@@ -32,7 +32,6 @@ test('owner and subscribers use separate portals, navigation and access boundari
         ['Subscription Plans', 'plans'],
         ['Payments', 'payments'],
         ['Invoices', 'invoices'],
-        ['Audit Logs', 'audit'],
         ['System Configuration', 'configuration'],
     ] as const) {
         await nav.getByRole('link', { name, exact: true }).click();

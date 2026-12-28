@@ -32,8 +32,13 @@ void createInertiaApp({
                     return [AppearanceLayout, RecoveryLayout];
                 }
                 return [AppearanceLayout, AuthLayout];
-            case name.startsWith("platform/"):
-                return [AppearanceLayout, AppLayout];
+            case name.startsWith("super-admin/"):
+                return name === "super-admin/profile"
+                    ? [AppearanceLayout, AppLayout, SettingsLayout]
+                    : [AppearanceLayout, AppLayout];
+            // Each role's My Profile page is the shared settings/profile page.
+            case name === "admin/profile":
+            case name === "agent/profile":
             case name.startsWith("settings/"):
                 return [AppearanceLayout, AppLayout, SettingsLayout];
             default:

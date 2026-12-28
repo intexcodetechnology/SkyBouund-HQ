@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

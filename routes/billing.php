@@ -72,7 +72,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class, RequirePlatf
     Route::get('/', [PlatformPortalController::class, 'overview'])->withoutMiddleware('password.confirm')->name('platform.dashboard');
     Route::redirect('/subscribers', '/platform/users');
     Route::get('/users', [PlatformPortalController::class, 'directory'])->defaults('section', 'Users');
-    foreach (['organizations' => 'Organizations', 'plans' => 'Plans', 'payments' => 'Payments', 'invoices' => 'Invoices', 'configuration' => 'Configuration', 'audit' => 'Audit', 'subscriptions' => 'Subscriptions'] as $path => $section) {
+    foreach (['organizations' => 'Organizations', 'plans' => 'Plans', 'payments' => 'Payments', 'invoices' => 'Invoices', 'configuration' => 'Configuration', 'subscriptions' => 'Subscriptions'] as $path => $section) {
         Route::get('/'.$path, [PlatformController::class, 'index'])->defaults('section', $section);
     }
     Route::post('/users/{user}/status', [PlatformPortalController::class, 'user'])->whereNumber('user');

@@ -56,7 +56,7 @@ class ReportController extends Controller
         $previous = $report->previous();
         $admin = app(WorkspaceAuthority::class)->admin($request->user());
 
-        return Inertia::render('reports/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('reports', ['admin']), [
             'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null],
             'isAdmin' => $admin,
             'team' => $report->team(),

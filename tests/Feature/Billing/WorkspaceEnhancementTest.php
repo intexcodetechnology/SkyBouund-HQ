@@ -308,13 +308,13 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     DB::table('leads')->insert(['id' => $lead, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'customer_id' => $customer, 'action_status' => 'no_answer', 'version' => 1, 'created_at' => now()->subDays(5), 'updated_at' => now()->subDays(5)]);
     DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'lead_id' => $lead, 'assigned_user_id' => $agent->id, 'title' => 'TEST call back', 'due_on' => now()->subDays(2)->toDateString(), 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
 
-    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('agents/show')
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('admin/agent-detail')
         ->where('agent.agent_code', 'AG-WORK')
         ->where('stats.customers', 1)->where('stats.calling', 1)->where('stats.overdue', 1)
         ->where('calling.0.waiting_days', 5)
         ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
     $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/admin')->missing('managerReminders')->has('sentReminders'));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('admin/dashboard')->missing('managerReminders')->has('sentReminders'));
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
     $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
@@ -323,7 +323,7 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     $this->actingAs($agent)->get('/agents/'.$agent->id)->assertForbidden();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'x'])->assertForbidden();
     // Admins and agents get separate dashboards, each with only its own data.
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/agent')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('agent/dashboard')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
     $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
     expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
     $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));

@@ -2,12 +2,17 @@
 
 namespace App\Services;
 
+use App\Services\Billing\BillingConfiguration;
+
 /**
  * Converts common spreadsheet variations into the values the customer rules accept.
  * Only unambiguous conversions are made; anything else is left for validation to report.
  */
 final class CustomerImportNormalizer
 {
+    /** Country code added to local numbers, read once per import from the platform's regional settings. */
+    private ?string $countryCode = null;
+
     /** Extra header names (compared after lowercasing and removing punctuation/spaces). */
     private const HEADER_ALIASES = [
         'display_name' => ['name', 'customer', 'customername', 'fullname', 'clientname', 'client', 'nama', 'namapelanggan', 'pelanggan'],
@@ -121,7 +126,7 @@ final class CustomerImportNormalizer
             return $value;
         }
         $digits = preg_replace('/\D/', '', $value);
-        $country = (string) config('crm.import_default_country_code', '60');
+        $country = $this->countryCode ??= app(BillingConfiguration::class)->regional()['phone_country_code'];
         $candidate = match (true) {
             str_starts_with($value, '+') => '+'.$digits,
             str_starts_with($digits, '00') => '+'.substr($digits, 2),

@@ -24,7 +24,7 @@ final class PlatformPortalController extends Controller
         $db = DB::connection('billing');
         app(BillingAccess::class)->audit($request->user()->id, 'platform.overview_viewed');
 
-        return Inertia::render('platform/overview', ['metrics' => [
+        return Inertia::render('super-admin/overview', ['metrics' => [
             'subscribers' => $db->table('pending_organisation_registrations')->count(),
             'organizations' => $db->table('organisations')->count(),
             'active_subscriptions' => Subscription::where('status', 'active')->where('period_start', '<=', now())->where('period_end', '>', now())->whereExists(fn ($q) => $q->selectRaw('1')->from('payment_transactions')->whereColumn('payment_transactions.subscription_id', 'subscriptions.id')->where('payment_transactions.status', 'paid'))->count(),

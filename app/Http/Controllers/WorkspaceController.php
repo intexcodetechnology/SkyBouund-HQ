@@ -49,9 +49,9 @@ class WorkspaceController extends Controller
             ],
         ];
 
-        // Admins and agents have separate dashboards (pages/dashboard/admin.tsx and agent.tsx), each sent only its own data.
+        // Admins and agents have separate dashboards (pages/admin/dashboard.tsx and pages/agent/dashboard.tsx), each sent only its own data.
         if (app(WorkspaceAuthority::class)->admin($user)) {
-            return Inertia::render('dashboard/admin', [
+            return Inertia::render('admin/dashboard', [
                 ...$shared,
                 'metrics' => fn () => [
                     'customers' => Customer::count(), 'closed' => Lead::whereHas('customer')->where('action_status', 'closed')->count(),
@@ -70,7 +70,7 @@ class WorkspaceController extends Controller
             ]);
         }
 
-        return Inertia::render('dashboard/agent', [
+        return Inertia::render('agent/dashboard', [
             ...$shared,
             'metrics' => fn () => [
                 'customers' => Customer::count(),
@@ -108,7 +108,7 @@ class WorkspaceController extends Controller
 
         app(AuditLog::class)->record($request->user()->id, 'directory.viewed', 'agent', metadata: ['count' => $agents->count()]);
 
-        return Inertia::render('agents/index', ['agents' => $agents]);
+        return Inertia::render('admin/agent-management', ['agents' => $agents]);
     }
 
     public function dialer(Request $request): Response
@@ -121,7 +121,7 @@ class WorkspaceController extends Controller
             app(AuditLog::class)->record($request->user()->id, 'customer.viewed', 'customer', $selected->id);
         }
 
-        return Inertia::render('auto-dialing/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('auto-dialing', ['agent']), [
             // Full profiles, so the console can switch customer without waiting for the server.
             // Closures are skipped by the background "selected" visit that records each view.
             'customers' => function () use ($request) {

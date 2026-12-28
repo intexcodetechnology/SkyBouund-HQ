@@ -10,12 +10,13 @@ import {
     MessageCircle,
     Workflow,
     Activity,
+    Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform-ui";
 import type { Flat } from "@/components/billing-ui";
 import { configurationFields } from "./configuration-fields";
-import "../../../css/workspace-settings.css";
+import "../../../../css/workspace-settings.css";
 
 export type SystemStatus = {
     infrastructure?: Record<string, string>;
@@ -29,11 +30,18 @@ export default function Configuration({
     configuration,
     systemStatus,
     ready,
+    timezones = [],
 }: {
     configuration: Flat;
     systemStatus: SystemStatus;
     ready: boolean;
+    timezones?: string[];
 }) {
+    const fields = configurationFields.map((field) =>
+        field.name === "region_timezone"
+            ? { ...field, options: timezones.map((zone) => ({ value: zone, label: zone.replaceAll("_", " ") })) }
+            : field,
+    );
     const initial = Object.fromEntries(
         configurationFields.map((field) => [
             field.name,
@@ -55,12 +63,26 @@ export default function Configuration({
                 "payment_instructions",
                 "extra_agent_monthly_amount",
             ],
+            Icon: Settings2,
+        },
+        {
+            title: "Regional settings",
+            description:
+                "Platform defaults for time zone, date and time display and phone numbers. New workspaces, and workspaces that have not set their own regional settings, use these. Currency is fixed to MYR.",
+            keys: [
+                "region_timezone",
+                "region_date_format",
+                "region_time_format",
+                "region_phone_country_code",
+            ],
+            Icon: Globe,
         },
         {
             title: "Tax configuration",
             description:
                 "Apply only an explicitly configured tax policy. No default tax rate is assumed.",
             keys: ["tax_mode", "tax_basis_points", "tax_label", "issuer_tax_id"],
+            Icon: Settings2,
         },
         {
             title: "Policies & subscription terms",
@@ -80,6 +102,7 @@ export default function Configuration({
                 "privacy_url",
                 "policies_approved",
             ],
+            Icon: Settings2,
         },
     ];
     return (
@@ -169,11 +192,11 @@ export default function Configuration({
                                     <h2>{group.title}</h2>
                                     <p>{group.description}</p>
                                 </div>
-                                <Settings2 size={17} className="hq-brand-text" />
+                                <group.Icon size={17} className="hq-brand-text" />
                             </div>
                             <div className="platform-config-fields">
                                 {group.keys.map((key) => {
-                                    const field = configurationFields.find((f) => f.name === key)!;
+                                    const field = fields.find((f) => f.name === key)!;
                                     return (
                                         <label
                                             key={key}

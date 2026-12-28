@@ -7,8 +7,6 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /** Read-only presentation queries. Authorization remains on the existing platform routes. */
@@ -40,111 +38,6 @@ final class PlatformPresentation
         }
 
         return $filters;
-    }
-
-    private function options(): array
-    {
-        $db = DB::connection('billing');
-
-        return ['actors' => $db->table('users')->orderBy('name')->limit(500)->get(['id', 'name']),
-            'organizations' => $db->table('organisations')->orderBy('name')->limit(500)->get(['id', 'name'])];
-    }
-
-    public function redact(mixed $value, string $key = ''): mixed
-    {
-        if (preg_match('/password|token|secret|credential|authorization|cookie|session|(^|[_-])ic($|[_-]|number|no)|nric|passport|identity|national|email|phone|address|api.?key|bank.?account/i', $key)) {
-            return '[redacted]';
-        }
-        if (is_object($value)) {
-            $value = (array) $value;
-        }
-        if (is_array($value)) {
-            $result = [];
-            foreach ($value as $k => $v) {
-                $result[$k] = $this->redact($v, (string) $k);
-            }
-
-            return $result;
-        }
-        if (is_numeric($value) && preg_match('/^\d{9,16}$/', (string) $value)) {
-            return '[redacted personal identifier]';
-        }
-        if (! is_string($value)) {
-            return $value;
-        }
-        $value = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[redacted email]', $value);
-        $value = preg_replace('/\b\d{6}[- ]?\d{2}[- ]?\d{4}\b|\+?\b\d{9,16}\b/', '[redacted personal identifier]', $value);
-        $value = preg_replace('~(Bearer\s+\S+|(?:password|token|secret|api[_-]?key)\s*[:=]\s*\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|/onboarding/[a-f0-9-]+/\S+|[A-Za-z0-9_-]{32,})~i', '[redacted token]', $value);
-
-        return mb_substr($value, 0, 3000);
-    }
-
-    private function auditQuery(string $source)
-    {
-        $crm = $source === 'crm';
-        $q = DB::connection($crm ? config('database.default') : 'billing')->table(($crm ? 'audit_events' : 'billing_audit_logs').' as a')
-            ->leftJoin('users as u', 'u.id', '=', $crm ? 'a.actor_user_id' : 'a.actor_id')
-            ->leftJoin('organisations as o', 'o.id', '=', 'a.organisation_id');
-
-        return $q->select('a.id', 'a.action', 'a.entity_id', 'a.organisation_id', 'a.metadata', 'a.created_at', 'u.name as actor_name', 'o.name as organization_name')
-            ->selectRaw(($crm ? 'a.actor_user_id' : 'a.actor_id').' as actor_id')
-            ->selectRaw($crm ? 'a.entity_type as resource' : "SUBSTRING_INDEX(a.action, '.', 1) as resource")
-            ->selectRaw("CASE WHEN a.action LIKE '%fail%' OR a.action LIKE '%reject%' THEN 'failed' WHEN a.action LIKE '%pending%' THEN 'pending' WHEN a.action LIKE '%suspend%' THEN 'suspended' ELSE 'recorded' END as status");
-    }
-
-    public function audit(Request $request): array
-    {
-        $f = $this->filters($request);
-        $cursor = null;
-        if (! empty($f['cursor'])) {
-            $cursor = json_decode(base64_decode($f['cursor'], true) ?: '', true);
-            abort_unless(is_array($cursor) && isset($cursor['time'], $cursor['source'], $cursor['id']) && in_array($cursor['source'], ['billing', 'crm'], true)
-                && is_string($cursor['time']) && (is_string($cursor['id']) || is_int($cursor['id']))
-                && Validator::make($cursor, ['time' => 'required|date_format:Y-m-d H:i:s'])->passes()
-                && ($cursor['source'] === 'billing' ? ctype_digit((string) $cursor['id']) : Str::isUuid($cursor['id'])), 422);
-        }
-        $records = collect();
-        $total = 0;
-        $events = collect();
-        foreach (['billing', 'crm'] as $source) {
-            $base = $this->auditQuery($source);
-            $events = $events->merge((clone $base)->reorder()->select('a.action')->distinct()->limit(200)->pluck('a.action'));
-            $q = $base->when($f['event'] ?? null, fn ($q, $v) => $q->where('a.action', $v))
-                ->when($f['actor'] ?? null, fn ($q, $v) => $v === 'system' ? $q->whereNull($source === 'crm' ? 'a.actor_user_id' : 'a.actor_id') : $q->where($source === 'crm' ? 'a.actor_user_id' : 'a.actor_id', $v))
-                ->when($f['organization'] ?? null, fn ($q, $v) => $q->where('a.organisation_id', $v))
-                ->when($f['from'] ?? null, fn ($q, $v) => $q->where('a.created_at', '>=', $this->dateBoundary($v)))
-                ->when($f['to'] ?? null, fn ($q, $v) => $q->where('a.created_at', '<=', $this->dateBoundary($v, true)));
-            if (! empty($f['search'])) {
-                $term = '%'.addcslashes($f['search'], '%_\\').'%';
-                $q->where(fn ($q) => $q->where('a.action', 'like', $term)->orWhere('u.name', 'like', $term)->orWhere('o.name', 'like', $term)->orWhere('a.entity_id', 'like', $term));
-            }
-            $wrapped = $q->getConnection()->query()->fromSub($q, 'audit')->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v));
-            $total += (clone $wrapped)->count();
-            if ($cursor) {
-                $wrapped->where(function ($q) use ($cursor, $source) {
-                    $q->where('created_at', '<', $cursor['time'])->orWhere(function ($q) use ($cursor, $source) {
-                        $q->where('created_at', $cursor['time']);
-                        if ($source === $cursor['source']) {
-                            $q->where('id', '<', $cursor['id']);
-                        } elseif ($source > $cursor['source']) {
-                            $q->whereRaw('1 = 0');
-                        }
-                    });
-                });
-            }
-            $records = $records->merge($wrapped->orderByDesc('created_at')->orderByDesc('id')->limit(31)->get()->map(function ($row) use ($source) {
-                $row->source = $source;
-                $row->metadata = $this->redact(json_decode($row->metadata ?? '{}', true));
-
-                return $row;
-            }));
-        }
-        $sorted = $records->sortByDesc(fn ($r) => $r->created_at.'|'.$r->source.'|'.($r->source === 'billing' ? str_pad((string) $r->id, 20, '0', STR_PAD_LEFT) : $r->id))->values();
-        $page = $sorted->take(30)->values();
-        $last = $page->last();
-
-        return ['rows' => $page, 'filters' => $f, 'total' => $total, 'options' => [...$this->options(), 'events' => $events->unique()->sort()->values()],
-            'nextCursor' => $sorted->count() > 30 && $last ? base64_encode(json_encode(['time' => $last->created_at, 'source' => $last->source, 'id' => $last->id])) : null];
     }
 
     public function management(Request $request, string $section): array
