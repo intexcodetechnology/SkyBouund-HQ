@@ -284,7 +284,8 @@ it('limits each admin to the agents who report to them', function () {
     $this->post('/agents/'.$theirs->id.'/status', ['status' => 'suspended'])->assertNotFound();
     $this->post('/agents/'.$theirs->id.'/password-reset')->assertNotFound();
     $this->get('/customers?agent='.$theirs->id)->assertForbidden();
-    $this->get('/customers?agent='.$mine->id)->assertInertia(fn ($p) => $p->where('filters.agent', (string) $mine->id));
+    $this->get('/customers?agent='.$mine->id)->assertInertia(fn ($p) => $p->where('filters.agent', (string) $mine->id)
+        ->where('agentOptions', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$this->owner->id, $mine->id, $nested->id, $loose->id])->sort()->values()->all()));
     $this->getJson('/agents/'.$nested->id.'/customers')->assertOk();
     $this->patch('/agents/'.$nested->id, ['name' => 'TEST Nested', 'manager_user_id' => $theirs->id])->assertSessionHasErrors('manager_user_id');
     $this->patch('/agents/'.$mine->id, ['name' => 'TEST Mine', 'manager_user_id' => $nested->id])->assertSessionHasErrors('manager_user_id');

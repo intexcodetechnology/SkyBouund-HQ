@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Billing\Payment;
 use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
@@ -42,8 +43,9 @@ beforeEach(function () {
 it('shows total admin and total agent cards with workspace roles', function () {
     ($this->member)(User::factory()->create(), 'branch_admin');
     $this->get('/platform/users?role=admin')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 2)->where('rows.0.workspace_role', 'admin')->where('rows.1.workspace_role', 'admin'));
-    $this->get('/platform/users?role=manager')->assertSessionHasErrors('role');
-    $this->get('/platform/users')->assertOk()->assertInertia(fn ($page) => $page
+    $this->get('/platform/users?role=manager')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 0));
+    $this->get('/platform/users?role=unknown')->assertSessionHasErrors('role');
+    $this->get('/platform/users')->assertOk()->assertInertia(fn ($page) => $page->component('super-admin/users')
         ->where('stats.Total admins', 2)->where('stats.Total agents', 1)->missing('stats.Total Users')
         ->where('workspaces.0.id', $this->org)->where('workspaces.0.branches.0.id', $this->branch)
         ->where('workspaces.0.seats.plan_users', 4)->where('workspaces.0.seats.used', 3)->where('workspaces.0.seats.limit', 4));
@@ -168,6 +170,35 @@ it('deletes an agent account without losing its history', function () {
     expect(User::where('email', $email)->exists())->toBeFalse();
     $this->actingAs($agent)->get('/settings/profile')->assertRedirect('/login');
     $this->assertGuest();
+});
+
+it('deletes an organization, ends its access and keeps its billing history', function () {
+    $url = '/platform/organizations/'.$this->org;
+    $this->delete($url)->assertSessionHasErrors('reason');
+    $subscription = Subscription::where('organisation_id', $this->org)->firstOrFail();
+    $payment = Payment::create(['subscription_id' => $subscription->id, 'provider' => 'manual', 'status' => 'pending', 'amount' => 100, 'currency' => 'MYR', 'submitted_reference' => 'TEST-PENDING']);
+    $this->delete($url, ['reason' => 'TEST'])->assertSessionHasErrors('reason');
+    expect($subscription->fresh()->status)->toBe('active');
+    $payment->update(['status' => 'paid']);
+
+    $this->delete($url, ['reason' => 'TEST closed'])->assertSessionHasNoErrors()->assertSessionHas('success');
+    expect($subscription->fresh()->status)->toBe('cancelled')->and($payment->fresh()->status)->toBe('paid');
+    $this->assertDatabaseHas('organisations', ['id' => $this->org, 'workspace_status' => 'deleted']);
+    $this->assertDatabaseMissing('branch_memberships', ['organisation_id' => $this->org, 'active' => true]);
+    $this->assertDatabaseHas('billing_audit_logs', ['action' => 'platform.organisation_deleted', 'entity_id' => $this->org]);
+    $this->get('/platform/organizations')->assertInertia(fn ($page) => $page->has('rows', 0)->where('stats.Total organizations', 0));
+    $this->get('/platform/users')->assertOk()->assertInertia(fn ($page) => $page->has('workspaces', 0));
+
+    // It cannot be deleted twice, reopened or given seats, and its owner's account can now be deleted.
+    $this->delete($url, ['reason' => 'TEST'])->assertNotFound();
+    $this->post('/platform/billing/organisations/'.$this->org, ['status' => 'ready', 'reason' => 'TEST'])->assertNotFound();
+    $this->post($url.'/seats', ['extra_user_seats' => 0, 'reason' => 'TEST'])->assertNotFound();
+    $this->actingAs($this->subscriber)->get('/dashboard')->assertRedirect('/billing/checkout');
+    expect($this->get('/billing/checkout')->status())->toBeLessThan(500)->and($this->get('/billing')->status())->toBeLessThan(500);
+    $this->actingAs($this->agent)->get('/dashboard')->assertForbidden();
+    $this->delete($url, ['reason' => 'attempt'])->assertForbidden();
+    $this->actingAs($this->owner)->delete('/platform/users/'.$this->subscriber->id, ['reason' => 'TEST'])->assertSessionHasNoErrors();
+    expect($this->subscriber->fresh()->account_status)->toBe('deleted');
 });
 
 it('protects the super admin, workspace owner and accounts without a workspace role', function () {

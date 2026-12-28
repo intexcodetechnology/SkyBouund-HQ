@@ -23,9 +23,10 @@ it('gives the owner a paid-exempt portal without granting customer CRM access', 
     $this->get('/billing')->assertRedirect('/platform');
     $this->get('/billing/checkout')->assertRedirect('/platform');
     $this->get('/customers')->assertForbidden();
-    foreach (['plans', 'organizations', 'payments', 'subscriptions', 'invoices', 'configuration', 'audit', 'users', 'subscribers'] as $page) {
+    foreach (['plans', 'organizations', 'payments', 'subscriptions', 'invoices', 'configuration', 'users'] as $page) {
         $this->get('/platform/'.$page)->assertOk();
     }
+    $this->get('/platform/subscribers')->assertRedirect('/platform/users');
     $this->assertDatabaseCount('subscriptions', 0);
     $this->assertDatabaseCount('payment_transactions', 0);
     $this->assertDatabaseHas('billing_audit_logs', ['actor_id' => $this->owner->id, 'action' => 'platform.overview_viewed']);

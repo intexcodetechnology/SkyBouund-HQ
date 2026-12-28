@@ -122,7 +122,7 @@ final class PlatformController extends Controller
         $data = $r->validate(['status' => 'required|in:ready,suspended', 'reason' => 'required|string|max:2000']);
         DB::connection('billing')->transaction(function () use ($r, $organisation, $data) {
             $db = DB::connection('billing');
-            $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
             abort_unless($org !== null, 404);
             $db->table('organisations')->where('id', $organisation)->update(['workspace_status' => $data['status'], 'updated_at' => now()]);
             app(BillingAccess::class)->audit($r->user()->id, 'organisation.'.$data['status'], $organisation, $organisation, ['reason' => $data['reason']]);

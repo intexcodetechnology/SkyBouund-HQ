@@ -157,6 +157,12 @@
     min-height: 34px;
     font-size: 11px;
 }
+.platform-row-action:has(+ .platform-row-delete) {
+    margin-right: 16px;
+}
+.platform-row-delete {
+    color: var(--error-text);
+}
 .platform-mode {
     font-size: 9px;
     display: inline-block;

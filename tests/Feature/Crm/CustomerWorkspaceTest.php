@@ -477,7 +477,7 @@ it('rejects task assignment across branches and permits a valid follow up', func
 
 it('lets every branch member edit the WhatsApp template without an editor limit', function () {
     $this->get('/tasks')->assertRedirect('/catalogue-template');
-    $this->get('/catalogue-template')->assertOk()->assertInertia(fn ($page) => $page
+    $this->get('/catalogue-template')->assertOk()->assertInertia(fn ($page) => $page->component('shared/catalogue-template')
         ->where('whatsapp.version', null)->where('whatsapp.can_edit', true)->missing('whatsapp.editor_limit')->missing('agents')->has('categories'));
     $this->put('/tasks/whatsapp-template', ['body' => 'Hello from the branch.', 'version' => null])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('whatsapp_templates', ['organisation_id' => $this->org, 'branch_id' => $this->branch, 'body' => 'Hello from the branch.', 'version' => 1]);
@@ -492,6 +492,7 @@ it('lets every branch member edit the WhatsApp template without an editor limit'
         $agent->assignRole('agent');
         setPermissionsTeamId(null);
         $this->actingAs($agent)->put('/tasks/whatsapp-template', ['body' => $body, 'version' => $version + 1])->assertSessionHasNoErrors();
+        $this->get('/catalogue-template')->assertOk()->assertInertia(fn ($page) => $page->component('agent/catalogue-template'));
         $this->assertDatabaseHas('whatsapp_templates', ['body' => $body, 'version' => $version + 2]);
     }
     $this->assertDatabaseCount('whatsapp_template_editors', 0);

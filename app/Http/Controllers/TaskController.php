@@ -26,7 +26,7 @@ class TaskController extends Controller
     {
         abort_unless($request->user()->can('tasks.view'), 403);
 
-        return Inertia::render('tasks/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('catalogue-template', ['agent']), [
             'categories' => $request->user()->can('products.manage') ? ProductCategory::orderBy('name')->pluck('name') : [],
             'whatsapp' => WhatsAppTemplate::payloadFor($request->user()),
         ]);

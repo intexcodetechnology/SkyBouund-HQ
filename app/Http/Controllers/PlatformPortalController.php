@@ -26,7 +26,7 @@ final class PlatformPortalController extends Controller
 
         return Inertia::render('super-admin/overview', ['metrics' => [
             'subscribers' => $db->table('pending_organisation_registrations')->count(),
-            'organizations' => $db->table('organisations')->count(),
+            'organizations' => $db->table('organisations')->where('workspace_status', '!=', 'deleted')->count(),
             'active_subscriptions' => Subscription::where('status', 'active')->where('period_start', '<=', now())->where('period_end', '>', now())->whereExists(fn ($q) => $q->selectRaw('1')->from('payment_transactions')->whereColumn('payment_transactions.subscription_id', 'subscriptions.id')->where('payment_transactions.status', 'paid'))->count(),
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
@@ -66,7 +66,7 @@ final class PlatformPortalController extends Controller
         $data = app(PlatformPresentation::class)->directory($request, $section);
         app(BillingAccess::class)->audit($request->user()->id, 'platform.directory_viewed', metadata: ['section' => $section, 'count' => count($data['rows'])]);
 
-        return Inertia::render('platform/directory', ['section' => $section, ...$data,
+        return Inertia::render('super-admin/users', ['section' => $section, ...$data,
             'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : []]);
     }
 
@@ -79,7 +79,7 @@ final class PlatformPortalController extends Controller
         $data = $request->validate(['admin_user_id' => 'nullable|integer', 'extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
         $message = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
             $db = DB::connection('billing');
-            $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
             abort_unless($org, 404);
             $capacity = app(AgentCapacity::class);
             $current = app(BillingAccess::class)->current($organisation);
@@ -123,7 +123,8 @@ final class PlatformPortalController extends Controller
             $roles = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')
                 ->where('m.model_id', $target->id)->where('m.model_type', $target->getMorphClass())->pluck('r.name');
             abort_unless($roles->intersect(array_merge(...array_values(PlatformPresentation::WORKSPACE_ROLES)))->isNotEmpty(), 422, 'Only Admin, Manager and Agent accounts can be deleted.');
-            if ($db->table('pending_organisation_registrations')->where('user_id', $target->id)->exists()) {
+            if ($db->table('pending_organisation_registrations as r')->leftJoin('organisations as o', 'o.id', '=', 'r.organisation_id')->where('r.user_id', $target->id)
+                ->where(fn ($q) => $q->whereNull('o.id')->orWhere('o.workspace_status', '!=', 'deleted'))->exists()) {
                 throw ValidationException::withMessages(['reason' => 'This Admin owns the workspace subscription. Cancel or transfer the subscription before deleting the owner.']);
             }
             $organisations = $db->table('branch_memberships')->where('user_id', $target->id)->distinct()->pluck('organisation_id');
@@ -139,6 +140,36 @@ final class PlatformPortalController extends Controller
         });
 
         return back()->with('flash_title', 'Account deleted')->with('success', "{$name} has been deleted and can no longer sign in.");
+    }
+
+    /**
+     * Delete an organisation. Invoices, payments, CRM and audit records keep foreign keys to it, so
+     * the row is retained as a closed workspace that nobody can open, renew or reactivate.
+     */
+    public function destroyOrganisation(Request $request, string $organisation): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|max:2000']);
+        $name = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
+            $db = DB::connection('billing');
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
+            abort_unless($org !== null, 404);
+            $orders = Subscription::where('organisation_id', $organisation)->lockForUpdate()->pluck('id');
+            $unsettled = fn () => Payment::whereIn('subscription_id', $orders)->whereIn('status', ['pending', 'processing']);
+            if ($unsettled()->where('provider', '!=', 'dummy')->exists()) {
+                throw ValidationException::withMessages(['reason' => 'This organization has a payment waiting for review. Approve or reject it on the Payments page first.']);
+            }
+            $unsettled()->update(['status' => 'cancelled']);
+            Subscription::whereIn('id', $orders)->whereIn('status', ['active', 'past_due', 'suspended', 'pending_payment', 'pending_registration', 'pending_verification'])->update(['status' => 'cancelled']);
+            foreach (['branch_memberships', 'organisation_members'] as $table) {
+                $db->table($table)->where('organisation_id', $organisation)->update(['active' => false, 'updated_at' => now()]);
+            }
+            $db->table('organisations')->where('id', $organisation)->update(['workspace_status' => 'deleted', 'updated_at' => now()]);
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.organisation_deleted', $organisation, $organisation, ['name' => $org->name, 'reason' => $data['reason']]);
+
+            return $org->name;
+        });
+
+        return back()->with('flash_title', 'Organization deleted')->with('success', "{$name} has been deleted. Its members can no longer open the workspace.");
     }
 
     public function user(Request $request, int $user): RedirectResponse
