@@ -15,7 +15,7 @@ import {
     type Filters,
 } from '@/components/platform-ui';
 import { Panel } from '@/components/workspace';
-import { DirectoryFilters } from './directory-view';
+import { DirectoryFilters } from '../users';
 
 export type ManagementRow = {
     id: string;

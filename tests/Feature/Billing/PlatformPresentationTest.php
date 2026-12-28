@@ -30,26 +30,8 @@ beforeEach(function () {
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()]);
 });
 
-it('masks sensitive CRM and billing metadata before it reaches the browser', function () {
-    DB::table('audit_events')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'actor_user_id' => $this->subscriber->id, 'action' => 'customer.updated', 'entity_type' => 'customer', 'entity_id' => (string) Str::uuid(), 'metadata' => json_encode(['password' => 'never-show-this-secret', 'icNumber' => '901010101234', 'nested' => ['access_token' => 'private-access-token'], 'count' => 3]), 'created_at' => now(), 'updated_at' => now()]);
-    $this->get('/platform/audit?event=customer.updated')->assertOk()->assertDontSee('never-show-this-secret')->assertDontSee('901010101234')->assertDontSee('private-access-token')->assertInertia(fn ($page) => $page
-        ->component('platform/billing')->has('rows', 1)->where('rows.0.source', 'crm')
-        ->where('rows.0.metadata.password', '[redacted]')->where('rows.0.metadata.icNumber', '[redacted]')->where('rows.0.metadata.nested.access_token', '[redacted]')->where('rows.0.metadata.count', 3));
-});
-
-it('paginates tied audit timestamps across both sources without duplicate or missing events', function () {
-    $time = now()->subMinute()->startOfSecond();
-    foreach (range(1, 35) as $i) {
-        DB::table('billing_audit_logs')->insert(['actor_id' => $this->owner->id, 'organisation_id' => $this->org, 'action' => 'customer.updated', 'entity_id' => 'billing-'.$i, 'metadata' => '{}', 'created_at' => $time]);
-    }
-    DB::table('audit_events')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'actor_user_id' => $this->subscriber->id, 'action' => 'customer.updated', 'entity_type' => 'customer', 'entity_id' => 'crm-event', 'metadata' => '{}', 'created_at' => $time, 'updated_at' => $time]);
-    $response = $this->get('/platform/audit?event=customer.updated')->assertOk()->assertInertia(fn ($page) => $page->has('rows', 30)->where('total', 36));
-    $first = collect($response->inertiaProps('rows'))->pluck('entity_id')->all();
-    $cursor = $response->inertiaProps('nextCursor');
-    expect($cursor)->toBeString();
-    $response = $this->get('/platform/audit?event=customer.updated&cursor='.urlencode($cursor))->assertOk()->assertInertia(fn ($page) => $page->has('rows', 6)->where('nextCursor', null));
-    $second = collect($response->inertiaProps('rows'))->pluck('entity_id')->all();
-    expect(array_intersect($first, $second))->toBe([])->and(count(array_unique([...$first, ...$second])))->toBe(36);
+it('no longer serves the removed Audit Logs page', function () {
+    $this->get('/platform/audit')->assertNotFound();
 });
 
 it('supports real directory sorting role filtering and account status filtering', function () {
@@ -80,12 +62,10 @@ it('uses actual overview trends and never includes simulated receipts in real fu
 it('rejects malformed filters and withholds secret configuration values', function () {
     DB::table('billing_settings')->insert(['id' => 1, 'configuration' => json_encode(['issuer_name' => 'TEST issuer', 'gateway_secret' => 'never-expose-gateway-secret']), 'created_at' => now(), 'updated_at' => now()]);
     $this->get('/platform/configuration')->assertOk()->assertDontSee('never-expose-gateway-secret');
-    $cursor = base64_encode(json_encode(['time' => [], 'source' => 'crm', 'id' => 'bad']));
-    $this->get('/platform/audit?cursor='.urlencode($cursor))->assertStatus(422);
     $this->get('/platform/payments?sort=unsafe-column')->assertSessionHasErrors('sort');
-    $this->get('/platform/audit?from=2026-12-15&to=2026-12-01')->assertSessionHasErrors('to');
+    $this->get('/platform/payments?from=2026-12-15&to=2026-12-01')->assertSessionHasErrors('to');
     $this->actingAs($this->subscriber);
-    foreach (['audit', 'payments', 'invoices', 'plans', 'configuration', 'users', 'organizations', 'subscriptions'] as $path) {
+    foreach (['payments', 'invoices', 'plans', 'configuration', 'users', 'organizations', 'subscriptions'] as $path) {
         $this->get('/platform/'.$path)->assertForbidden();
     }
 });
@@ -119,4 +99,14 @@ it('creates an organization together with its branch and group', function () {
     }
     $this->get($url.'?status=pending&sort=name&direction=asc')->assertInertia(fn ($page) => $page->has('rows', 2)->where('rows.0.name', 'TEST Branched'));
     $this->get($url.'?search=Single')->assertInertia(fn ($page) => $page->has('rows', 1)->where('total', 1));
+});
+
+it('saves platform regional settings that workspaces and customer imports start from', function () {
+    $this->get('/platform/configuration')->assertOk()->assertInertia(fn ($page) => $page->component('super-admin/configuration')
+        ->where('configuration.region_timezone', 'Asia/Kuala_Lumpur')->where('configuration.region_phone_country_code', '60')->has('timezones'));
+    $this->post('/platform/billing/configuration', ['policies_approved' => false, 'phone_required' => false, 'region_phone_country_code' => '0065'])->assertSessionHasErrors('region_phone_country_code');
+    $this->post('/platform/billing/configuration', ['policies_approved' => false, 'phone_required' => false, 'region_timezone' => 'Asia/Singapore',
+        'region_date_format' => 'YYYY-MM-DD', 'region_time_format' => '12', 'region_phone_country_code' => '65'])->assertRedirect();
+    expect(app(\App\Services\WorkspacePreferences::class)->section($this->org, 'regional'))->toMatchArray(['timezone' => 'Asia/Singapore', 'date_format' => 'YYYY-MM-DD', 'time_format' => '12'])
+        ->and(app(\App\Services\CustomerImportNormalizer::class)->phone('9123 4567'))->toBe('+6591234567');
 });

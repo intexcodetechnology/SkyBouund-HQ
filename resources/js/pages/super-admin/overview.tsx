@@ -278,10 +278,6 @@ export default function Overview({
                             <h2>Recent platform activities</h2>
                             <p>The latest recorded administrative events</p>
                         </div>
-                        <Link href="/platform/audit">
-                            View audit log
-                            <ArrowRight size={13} />
-                        </Link>
                     </div>
                     {recentAudit.length ? (
                         <ul className="platform-recent">
@@ -329,11 +325,6 @@ export default function Overview({
                             href: "/platform/payments",
                             label: "Payments",
                             icon: CreditCard,
-                        },
-                        {
-                            href: "/platform/audit",
-                            label: "Audit Logs",
-                            icon: Activity,
                         },
                     ].map((item) => (
                         <Link key={item.href} href={item.href} className="platform-shortcut">

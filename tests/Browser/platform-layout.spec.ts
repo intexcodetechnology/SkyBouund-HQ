@@ -10,7 +10,6 @@ const pages = [
     ['/platform/payments', 'Payments & Invoices'],
     ['/platform/invoices', 'Payments & Invoices'],
     ['/platform/configuration', 'System Configuration / Workspace Settings'],
-    ['/platform/audit', 'Audit Logs'],
 ];
 
 test('Super Admin management has one full-width sidebar while personal settings contain Profile, Security and Appearance', async ({

@@ -93,7 +93,7 @@ class CustomerController extends Controller
             ->paginate(15)->withQueryString();
         app(AuditLog::class)->record($request->user()->id, 'customer.list_viewed', 'customer', metadata: ['count' => $customers->count()]);
 
-        return Inertia::render('customers/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('customers', ['agent']), [
             'customers' => $customers,
             'agentOptions' => $admin ? DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', app(TenantContext::class)->current()['organisation_id'])->where('m.branch_id', app(TenantContext::class)->current()['branch_id'])->get(['u.id', 'u.name']) : [],
             'filters' => [

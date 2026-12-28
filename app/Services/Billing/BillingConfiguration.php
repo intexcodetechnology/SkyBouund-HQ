@@ -11,7 +11,18 @@ use Illuminate\Support\Facades\DB;
 final class BillingConfiguration
 {
     /** Settings used until the Super Admin saves their own. Amounts are in sen. */
-    public const DEFAULTS = ['extra_agent_monthly_amount' => 12000, 'extra_agent_billing' => 'prorated_to_renewal'];
+    public const DEFAULTS = ['extra_agent_monthly_amount' => 12000, 'extra_agent_billing' => 'prorated_to_renewal', ...self::REGIONAL_DEFAULTS];
+
+    /** Platform regional defaults (System Configuration > Regional settings). Workspaces start from these until they set their own. */
+    public const REGIONAL_DEFAULTS = ['region_timezone' => 'Asia/Kuala_Lumpur', 'region_date_format' => 'DD/MM/YYYY', 'region_time_format' => '24', 'region_phone_country_code' => '60'];
+
+    /** @return array{timezone: string, date_format: string, time_format: string, phone_country_code: string} */
+    public function regional(): array
+    {
+        $saved = $this->get();
+
+        return collect(self::REGIONAL_DEFAULTS)->mapWithKeys(fn ($default, $key) => [substr($key, 7) => (string) ($saved[$key] ?? $default)])->all();
+    }
 
     public const FEATURES = ['dashboard', 'customers', 'tasks', 'agents', 'reports', 'products', 'auto-dialing', 'system-settings'];
 

@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import '../../css/customer-import.css';
 import '../../css/customer-dialogs.css';
-import type { CustomerList } from '@/pages/customers/index';
+import type { CustomerList } from '@/pages/shared/customers';
 
 function fileSize(bytes: number): string {
     return bytes < 1024 * 1024

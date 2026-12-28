@@ -44,7 +44,7 @@ class ProductController extends Controller
             ->orderBy('id')
             ->paginate(15)->withQueryString();
 
-        return Inertia::render('products/index', [
+        return Inertia::render('shared/products', [
             'products' => $products,
             'categories' => ProductCategory::orderBy('name')->pluck('name'),
             'filters' => ['search' => $filters['search'] ?? '', 'category' => $filters['category'] ?? '', 'status' => $filters['status'] ?? '', 'sort' => $sort],

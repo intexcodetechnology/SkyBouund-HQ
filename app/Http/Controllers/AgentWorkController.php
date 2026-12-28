@@ -115,7 +115,7 @@ final class AgentWorkController extends Controller
             $reminders->where('status', 'open')->filter(fn ($n) => $n['due_on'] && $n['due_on'] < $today->format('Y-m-d'))->count() ? ['topic' => 'other', 'title' => 'Your reminders are past due', 'detail' => 'The agent has not marked them done.'] : null,
         ]));
 
-        return Inertia::render('agents/show', [
+        return Inertia::render('admin/agent-detail', [
             'agent' => $profile,
             'stats' => [
                 'customers' => $customers->count(),

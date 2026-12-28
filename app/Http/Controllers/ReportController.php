@@ -52,7 +52,7 @@ class ReportController extends Controller
         $report = $this->work($request, $filters);
         $performance = $report->performance();
 
-        return Inertia::render('reports/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('reports', ['admin']), [
             'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null],
             'agentOptions' => app(WorkspaceAuthority::class)->admin($request->user()) ? $report->agents() : [],
             'outcomes' => config('crm.outcomes'),

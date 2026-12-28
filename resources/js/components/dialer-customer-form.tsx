@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { ArrowRight, Save } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import type { Customer } from '@/pages/customers';
+import type { Customer } from '@/pages/shared/customers';
 
 const CONTRACTS = [
     { months: '84', label: '7 years' },

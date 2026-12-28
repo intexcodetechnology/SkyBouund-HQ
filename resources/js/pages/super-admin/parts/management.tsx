@@ -5,7 +5,6 @@ import { money, type Flat } from "@/components/billing-ui";
 import { Button } from "@/components/ui/button";
 import { PlatformShell, RecordDialog, StatusBadge, type Filters } from "@/components/platform-ui";
 import type { Plan } from "@/pages/billing/types";
-import AuditLog, { type AuditProps } from "./audit-log";
 import Configuration, { type SystemStatus } from "./configuration-view";
 import PlanEditor from "./plan-editor";
 import RecordsView, { type RecordsProps } from "./records-view";
@@ -17,9 +16,9 @@ type Props = {
     configuration: Flat;
     ready: boolean;
     systemStatus: SystemStatus;
+    timezones?: string[];
     filters: Filters;
-} & Partial<Omit<RecordsProps, "section" | "filters">> &
-    Partial<Omit<AuditProps, "rows" | "filters">>;
+} & Partial<Omit<RecordsProps, "section" | "filters">>;
 const featureNames: Record<string, string> = {
     dashboard: "Workspace Dashboard",
     customers: "Customer Database & CRM",
@@ -31,7 +30,6 @@ const featureNames: Record<string, string> = {
     "system-settings": "Workspace Settings",
 };
 const descriptions: Record<string, string> = {
-    Audit: "Explore recorded platform and CRM activity, with clear context, secure metadata and a chronological event timeline.",
     Plans: "Configure monthly packages for 5, 10 and 15 users, including the Admin.",
     Configuration:
         "Manage approved billing and policy details, and review the platform’s operational configuration.",
@@ -49,13 +47,11 @@ export default function Management(props: Props) {
     const [selectedPlan, setSelectedPlan] = useState<string>();
     const plan = props.plans.find((p) => p.id === selectedPlan) ?? props.plans[0];
     const title =
-        props.section === "Audit"
-            ? "Audit Logs"
-            : props.section === "Plans"
-              ? "Subscription Plans"
-              : props.section === "Configuration"
-                ? "System Configuration"
-                : props.section;
+        props.section === "Plans"
+            ? "Subscription Plans"
+            : props.section === "Configuration"
+              ? "System Configuration"
+              : props.section;
     return (
         <PlatformShell
             title={title}
@@ -72,13 +68,12 @@ export default function Management(props: Props) {
                 ) : undefined
             }
         >
-            {props.section === "Audit" ? (
-                <AuditLog {...(props as unknown as AuditProps)} />
-            ) : props.section === "Configuration" ? (
+            {props.section === "Configuration" ? (
                 <Configuration
                     configuration={props.configuration}
                     systemStatus={props.systemStatus}
                     ready={props.ready}
+                    timezones={props.timezones}
                 />
             ) : props.section === "Plans" ? (
                 <>

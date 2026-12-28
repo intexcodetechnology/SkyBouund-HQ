@@ -1,0 +1,264 @@
+/* Agent dashboard (pages/dashboard/agent.tsx): figures, auto-dial hero, status summary, reminders. */
+
+.adb-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--brand-text);
+}
+.adb-line i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted-foreground);
+}
+.adb-line[data-connected='true'] i {
+    background: #16a34a;
+}
+
+/* ---------- Key figures */
+.adb-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.adb-kpi {
+    display: grid;
+    gap: 4px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: var(--panel-shadow);
+    color: var(--foreground);
+    text-decoration: none;
+    transition:
+        border-color 160ms ease,
+        transform 160ms ease;
+}
+a.adb-kpi:hover {
+    border-color: var(--primary);
+    transform: translateY(-1px);
+}
+a.adb-kpi:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.adb-kpi-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.adb-kpi-value {
+    margin-top: 6px;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.adb-kpi-value[data-accent='true'],
+.adb-kpi-note[data-accent='true'] {
+    color: var(--brand-text);
+}
+.adb-kpi-note {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+}
+.adb-kpi-note[data-accent='true'] {
+    font-weight: 600;
+}
+
+/* ---------- Auto-dial hero beside the status summary */
+.adb-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 24px;
+    margin-bottom: 24px;
+}
+.adb-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
+    min-height: 320px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background:
+        radial-gradient(ellipse at 85% 25%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 55%),
+        linear-gradient(110deg, var(--card) 30%, color-mix(in srgb, var(--primary) 42%, var(--card)));
+    overflow: hidden;
+}
+.adb-hero-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--brand-text);
+}
+.adb-hero-badge i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #38bdf8;
+}
+.adb-hero h2 {
+    margin: 14px 0 10px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+.adb-hero p {
+    max-width: 560px;
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+.adb-hero-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-top: auto;
+    padding-top: 28px;
+}
+.adb-hero-foot span {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+}
+.adb-hero-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 24px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #fde68a, #eab308 55%, #ca8a04);
+    color: #3b2a00;
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 10px 24px color-mix(in srgb, #eab308 30%, transparent);
+    transition: transform 140ms ease, filter 140ms ease;
+}
+.adb-hero-button:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+.adb-hero-button:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 3px;
+}
+
+.adb-summary {
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: var(--panel-shadow);
+}
+.adb-summary header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+}
+.adb-summary h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+}
+.adb-summary ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.adb-summary li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 9px 9px 10px;
+    border-radius: 8px;
+    background: var(--muted);
+    font-size: 14px;
+}
+.adb-summary li b {
+    min-width: 34px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.adb-summary li b[data-closed='true'] {
+    color: var(--brand-text);
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.adb-summary-link {
+    align-self: center;
+    margin-top: auto;
+    padding-top: 16px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--brand-text);
+    text-decoration: none;
+}
+.adb-summary-link:hover {
+    text-decoration: underline;
+}
+
+/* Spacing between the reminder panels. */
+.adb-tasks {
+    margin-top: 24px;
+}
+.adb-note {
+    max-width: 360px;
+    color: var(--muted-foreground);
+}
+
+@media (max-width: 1200px) {
+    .adb-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 1000px) {
+    .adb-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .adb-hero {
+        min-height: 0;
+    }
+}
+@media (max-width: 560px) {
+    .adb-kpis {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .adb-kpi,
+    .adb-hero-button {
+        transition: none;
+    }
+}

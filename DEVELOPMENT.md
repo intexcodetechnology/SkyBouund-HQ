@@ -13,7 +13,7 @@ The Task Management page was also renamed Catalogue & Template and moved to `/ca
 
 # Update — 14 December 2026: Task Management page
 
-The Task Management page (`/tasks`, resources/js/pages/tasks/index.tsx) now holds two tools only. Both save to MySQL.
+The Task Management page (`/tasks`, resources/js/pages/shared/catalogue-template.tsx) now holds two tools only. Both save to MySQL.
 
 - **Removed:** the task table (list, assignee, due date, progress dropdown) and the Assign Task button/dialog. TaskController@index no longer loads tasks, leads or statuses, and no longer writes the `task.list_viewed` audit event. The backend routes `POST /tasks` (create) and `PATCH /tasks/{task}` (status) are kept and still tested, but no screen calls them now. Due tasks still appear on the dashboard, read-only. Each dashboard reminder's "View Customer" button opens Customer Database searched for that customer, where progress is tracked through the lead Action Status.
 - **Add Product** (`ProductQuickAdd`, resources/js/components/task-tools.tsx): shown only with `products.manage`. Posts to `POST /products`, the same ProductController@store used by the Product Catalog page. Writes `product_models` and creates the `product_categories` row if the category is new. Audited as a normal product save.
@@ -58,7 +58,7 @@ Runtime account retains read-only membership/permission metadata and SELECT/INSE
 
 Mutation actions own explicit transactions inside the tenant request boundary. A rollback regression test found that Laravel can render validation exceptions as redirects inside the request pipeline, so a request-level transaction alone can commit partial changes. Explicit action transactions fix this; HTTP error responses are also rethrown to roll back the outer transaction. IC is excluded from flashed validation input. Audit metadata stores field names/statuses/counts, not raw sensitive values.
 
-Key source groups: app/Http/Controllers/{Customer,Task,Product,Workspace,Report}Controller.php; app/Http/Requests/Save*Request.php; app/Models and app/Policies; app/Services/CustomerService.php, AuditLog.php and Tenancy; resources/js/components/workspace.tsx; resources/js/layouts/app-layout.tsx; resources/css/workspace.css; resources/js/pages/{dashboard,customers,tasks,products,agents,reports,auto-dialing,system-settings}; config/crm.php, permission.php; routes/web.php; README.md and the three architecture references. Provision existing-member roles via skybound:grant-role with an administrative connection. Default seeder creates role metadata, not fake users/customers.
+Key source groups: app/Http/Controllers/{Customer,Task,Product,Workspace,Report}Controller.php; app/Http/Requests/Save*Request.php; app/Models and app/Policies; app/Services/CustomerService.php, AuditLog.php and Tenancy; resources/js/components/workspace.tsx; resources/js/layouts/app-layout.tsx; resources/css/workspace.css; resources/js/pages/{super-admin,admin,agent,shared,system-settings} (one folder per role; shared/ holds pages Admins and Agents both open); config/crm.php, permission.php; routes/web.php; README.md and the three architecture references. Provision existing-member roles via skybound:grant-role with an administrative connection. Default seeder creates role metadata, not fake users/customers.
 
 ## Verification
 

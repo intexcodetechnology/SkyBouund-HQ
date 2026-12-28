@@ -21,9 +21,9 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { DialerCustomerForm } from "@/components/dialer-customer-form";
 import { Panel, Empty } from "@/components/workspace";
-import type { Customer } from "@/pages/customers";
+import type { Customer } from "@/pages/shared/customers";
 import type { WhatsAppTemplate } from "@/components/task-tools";
-import type { Product } from "@/pages/products";
+import type { Product } from "@/pages/shared/products";
 
 /** Seconds the dialer waits on each customer before moving on. */
 const RING_DEFAULT = 30;

@@ -1,4 +1,4 @@
-import { ChartPie, Building2, CreditCard, ShieldCheck, Headset, ListChecks, ContactRound, UsersRound, FileChartColumn, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { ChartPie, Building2, CreditCard, Headset, ListChecks, ContactRound, UsersRound, FileChartColumn, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 
 export type NavigationItem = {
     title: string;
@@ -26,7 +26,6 @@ export const platformNavigation: NavigationItem[] = [
     { title: 'Subscriptions & Plans', url: '/platform/subscriptions', activeUrls: ['/platform/plans'], icon: ListChecks, permission: '' },
     { title: 'Payments & Invoices', url: '/platform/payments', activeUrls: ['/platform/invoices'], icon: CreditCard, permission: '' },
     { title: 'System Configuration / Workspace Settings', url: '/platform/configuration', icon: SlidersHorizontal, permission: '', wrapLabel: true },
-    { title: 'Audit Logs', url: '/platform/audit', icon: ShieldCheck, permission: '' },
 ];
 export function navigationForRole(role?: string): NavigationItem[] {
     switch (role) {

@@ -28,14 +28,14 @@ final class PlatformPortalController extends Controller
         $db = DB::connection('billing');
         app(BillingAccess::class)->audit($request->user()->id, 'platform.overview_viewed');
 
-        return Inertia::render('platform/overview', ['metrics' => [
+        return Inertia::render('super-admin/overview', ['metrics' => [
             'subscribers' => $db->table('pending_organisation_registrations')->count(),
             'organizations' => $db->table('organisations')->count(),
             'active_subscriptions' => Subscription::where('status', 'active')->where('period_start', '<=', now())->where('period_end', '>', now())->whereExists(fn ($q) => $q->selectRaw('1')->from('payment_transactions')->whereColumn('payment_transactions.subscription_id', 'subscriptions.id')->where('payment_transactions.status', 'paid'))->count(),
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
             'test_receipts_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->sum('amount'),
-'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
+            'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
             'successful_payments' => Payment::where('status', 'paid')->count(),
             'monthly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfMonth())->where('verified_at', '<', now()->startOfMonth()->addMonth())->sum('amount'),
             'yearly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfYear())->where('verified_at', '<', now()->startOfYear()->addYear())->sum('amount'),
@@ -70,7 +70,7 @@ final class PlatformPortalController extends Controller
         $data = app(PlatformPresentation::class)->directory($request, $section);
         app(BillingAccess::class)->audit($request->user()->id, 'platform.directory_viewed', metadata: ['section' => $section, 'count' => count($data['rows'])]);
 
-        return Inertia::render('platform/directory', ['section' => $section, ...$data,
+        return Inertia::render('super-admin/users', ['section' => $section, ...$data,
             'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : [],
             'plans' => $section === 'Users' ? app(PlatformPresentation::class)->plans() : [],
             'billingReady' => app(BillingConfiguration::class)->ready()]);
