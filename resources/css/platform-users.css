@@ -7,6 +7,13 @@
 .hq-users-table td {
     vertical-align: middle;
 }
+.hq-users-table td > :is(.hq-team-link, .hq-cell-sub):first-child,
+.hq-users-table .hq-product-actions {
+    margin-top: 0;
+}
+.hq-users-table .hq-product-actions {
+    flex-wrap: nowrap;
+}
 .hq-user-cell {
     display: flex;
     align-items: center;

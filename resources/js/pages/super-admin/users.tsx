@@ -674,7 +674,7 @@ export default function Directory({
                 )}
                 {layout === 'details' && rows.length > 0 && (
                     <div className="hq-table-wrap mt-5">
-                        <table className="hq-table">
+                        <table className="hq-table hq-users-table">
                             <thead>
                                 <tr>
                                     {[
@@ -697,7 +697,11 @@ export default function Directory({
                             <tbody>
                                 {rows.map((row) => (
                                     <tr key={row.id}>
-                                        <td className="hq-name">{row.name}</td>
+                                        <td className="min-w-44">
+                                            <span className="hq-name">
+                                                {row.name}
+                                            </span>
+                                        </td>
                                         <td className="whitespace-nowrap">
                                             {row.user_code ?? '—'}
                                         </td>
@@ -713,7 +717,7 @@ export default function Directory({
                                         <td className="whitespace-nowrap">
                                             {row.phone || 'Not set'}
                                         </td>
-                                        <td>
+                                        <td className="min-w-56">
                                             {row.company_name ??
                                                 'No linked workspace'}
                                         </td>
