@@ -673,6 +673,21 @@ button.hq-chip:not(:disabled):hover {
 .hq-delete-button:hover {
     background: color-mix(in srgb, var(--destructive) 85%, #000) !important;
 }
+/* Product template: blue downloads, green imports. */
+.hq-template-download {
+    --template-fill: #1d63c4;
+}
+.hq-template-import {
+    --template-fill: #15803d;
+}
+:is(.hq-template-download, .hq-template-import) {
+    background: var(--template-fill) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+:is(.hq-template-download, .hq-template-import):hover {
+    background: color-mix(in srgb, var(--template-fill) 82%, #000) !important;
+}
 .hq-catalog-toolbar {
     --control-height: 40px;
     display: flex;

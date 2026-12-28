@@ -41,7 +41,6 @@ final class PlatformPortalController extends Controller
             'users' => $db->table('users')->where('account_status', '!=', 'deleted')->count(),
             'expired_subscriptions' => Subscription::where('status', 'expired')->count(),
         ], 'subscriptionStatuses' => Subscription::select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
-            'recentAudit' => $db->table('billing_audit_logs as a')->leftJoin('users as u', 'u.id', '=', 'a.actor_id')->latest('a.id')->limit(6)->get(['a.id', 'a.action', 'a.actor_id', 'a.created_at', 'u.name as actor_name']),
             'trends' => $this->trends(),
         ]);
     }
