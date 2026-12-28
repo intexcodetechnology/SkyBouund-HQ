@@ -1,6 +1,7 @@
-import { Head, router, useForm } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import ProductImport from "@/components/product-import";
 import {
+    ArrowLeft,
     Plus,
     Pencil,
     Trash2,
@@ -112,6 +113,7 @@ export default function Products({
     filters: Filters;
 }) {
     const { workspace } = useWorkspace();
+    const { auth } = usePage<{ auth: { portalRole?: string } }>().props;
     const manage = can("products.manage", workspace);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
@@ -269,9 +271,25 @@ export default function Products({
     return (
         <>
             <Head title="Product Catalog" />
-            {manage && (
-                <div className="mb-4 flex flex-wrap gap-3">
-                    <ProductImport />
+            {(auth.portalRole === "agent" || manage) && (
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                    {auth.portalRole === "agent" && (
+                        <Button asChild size="sm" variant="ghost" className="group -ml-2.5">
+                            <Link href="/catalogue-template">
+                                <ArrowLeft
+                                    size={14}
+                                    aria-hidden="true"
+                                    className="transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
+                                />
+                                Back to Catalogue &amp; Templates
+                            </Link>
+                        </Button>
+                    )}
+                    {manage && (
+                        <div className="ml-auto flex flex-wrap justify-end gap-3">
+                            <ProductImport />
+                        </div>
+                    )}
                 </div>
             )}
             <Panel>

@@ -265,7 +265,6 @@
         .subscriber-billing-transaction-name strong,
         .subscriber-billing-amount,
         .subscriber-billing-method strong,
-        .platform-recent strong,
         td strong,
         td .platform-record-id
     ) {
@@ -275,9 +274,6 @@
     font-size: var(--font-size-table-heading) !important;
     font-weight: var(--font-weight-bold) !important;
     letter-spacing: 0.035em !important;
-}
-:root[data-theme-scope='authenticated'] .platform-recent time {
-    font-size: var(--font-size-description) !important;
 }
 
 @layer base {

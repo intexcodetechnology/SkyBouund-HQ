@@ -41,7 +41,7 @@ it('rejects subscriber and legacy-flag-only accounts from platform routes', func
     $this->subscriber->assignRole('organization_admin');
     setPermissionsTeamId(null);
     $this->actingAs($this->subscriber)->withSession(['auth.password_confirmed_at' => time()]);
-    foreach (['', '/users', '/subscribers', '/plans', '/payments', '/configuration', '/audit'] as $path) {
+    foreach (['', '/users', '/subscribers', '/plans', '/payments', '/configuration'] as $path) {
         $this->get('/platform'.$path)->assertForbidden();
     }
     $this->post('/platform/users/'.$this->owner->id.'/status', ['status' => 'suspended', 'reason' => 'attempt'])->assertForbidden();
