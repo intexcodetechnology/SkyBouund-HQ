@@ -109,6 +109,7 @@ export default function AutoDialing({
     whatsapp,
     outcomes,
     callingPreferences,
+    askPermission = true,
 }: {
     customers: Customer[];
     selected: Customer | null;
@@ -121,6 +122,8 @@ export default function AutoDialing({
         retry_minutes: number;
         max_attempts: number;
     };
+    /** Ask to confirm contact permission before WhatsApp can be opened. */
+    askPermission?: boolean;
 }) {
     /* ---------- Open customer ---------- */
     // The queue already carries full profiles, so opening one is instant. The
@@ -283,7 +286,12 @@ export default function AutoDialing({
     const waPhone = selected?.phone.replace(/\D/g, "");
     const [communicationConfirmed, setCommunicationConfirmed] = useState(false);
     useEffect(() => setCommunicationConfirmed(false), [draftKey]);
-    const canSend = Boolean(selected && waPhone && !selected.do_not_call && communicationConfirmed);
+    const canSend = Boolean(
+        selected &&
+        waPhone &&
+        !selected.do_not_call &&
+        (communicationConfirmed || !askPermission),
+    );
 
     // WhatsApp links can only prefill text, so the product picture is loaded ahead of
     // time: Send copies it to the clipboard (paste it into the chat), and devices that
@@ -639,21 +647,23 @@ export default function AutoDialing({
                         </>
                     )}
 
-                    <div className="hq-dial-wa-head">
-                        <h3 className="hq-dial-step">WhatsApp Message</h3>
-                        <label className="my-3 flex items-start gap-2">
-                            <input
-                                type="checkbox"
-                                checked={communicationConfirmed}
-                                onChange={(event) =>
-                                    setCommunicationConfirmed(event.target.checked)
-                                }
-                            />
-                            I have confirmed permission to contact this customer. Opening WhatsApp
-                            prepares the message for review.
-                        </label>
-                        <small>Auto-generated</small>
-                    </div>
+                    {askPermission && (
+                        <div className="hq-dial-wa-head">
+                            <h3 className="hq-dial-step">WhatsApp Message</h3>
+                            <label className="my-3 flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={communicationConfirmed}
+                                    onChange={(event) =>
+                                        setCommunicationConfirmed(event.target.checked)
+                                    }
+                                />
+                                I have confirmed permission to contact this customer. Opening WhatsApp
+                                prepares the message for review.
+                            </label>
+                            <small>Auto-generated</small>
+                        </div>
+                    )}
                     <label htmlFor="wa-template" className="hq-dial-label">
                         Choose WhatsApp Template
                     </label>
