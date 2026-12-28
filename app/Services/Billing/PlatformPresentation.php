@@ -159,7 +159,7 @@ final class PlatformPresentation
             $q = $db->table('organisations as o')->leftJoin('pending_organisation_registrations as r', 'r.organisation_id', '=', 'o.id')
                 ->leftJoin('users as u', 'u.id', '=', 'r.user_id')->select('o.id', 'o.name', 'o.workspace_status as status', 'o.created_at', 'u.name as subscriber', 'u.email', 'r.user_id')
                 ->selectSub($db->table('subscriptions as s')->whereColumn('s.organisation_id', 'o.id')->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
-            $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count(), 'Suspended workspaces' => $db->table('organisations')->where('workspace_status', 'suspended')->count()];
+            $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count()];
         } elseif ($section === 'Subscriptions') {
             $q = $db->table('subscriptions as s')->leftJoin('users as u', 'u.id', '=', 's.buyer_id')->leftJoin('organisations as o', 'o.id', '=', 's.organisation_id')
                 ->select('s.id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 'o.name as organization', 'u.name as subscriber')

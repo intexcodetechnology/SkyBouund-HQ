@@ -426,3 +426,41 @@
 .hq-users-panel .hq-toolbar-break ~ .hq-toolbar-button {
     flex: 0 0 auto;
 }
+
+/* ---------- Organizations page ---------- */
+.hq-org-steps,
+.hq-org-assign {
+    display: grid;
+    gap: 14px;
+}
+.hq-org-steps > *,
+.hq-org-assign > *,
+.hq-org-assign .hq-field,
+.hq-org-assign select {
+    min-width: 0;
+    max-width: 100%;
+}
+.hq-org-steps input:disabled,
+.hq-org-assign select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.hq-org-hint {
+    margin-top: 10px;
+}
+.hq-org-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}
+@media (min-width: 1024px) {
+    .hq-org-steps {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .hq-org-assign {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+}

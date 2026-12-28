@@ -124,7 +124,7 @@ const roleOptions: Record<string, string> = {
     admin: 'Admin',
     agent: 'Agent',
 };
-const sortOptions: Record<string, string> = {
+const accountSorts: Record<string, string> = {
     'name:asc': 'Name A–Z',
     'name:desc': 'Name Z–A',
     'created_at:desc': 'Newest registered',
@@ -163,13 +163,17 @@ function TeamLine({ user }: { user: DirectoryUser }) {
 }
 
 /** Filter bar in the same design as the workspace Customer Database filters. */
-function DirectoryFilters({
+export function DirectoryFilters({
     filters,
     total,
     statuses,
     statusLabel,
     roles,
-    workspaces,
+    workspaces = [],
+    noun = 'account',
+    searchLabel = 'Search name, email or organization',
+    sortOptions = accountSorts,
+    defaultSort = 'name:asc',
     view,
     children,
 }: {
@@ -178,7 +182,12 @@ function DirectoryFilters({
     statuses: string[];
     statusLabel: string;
     roles: Record<string, string> | null;
-    workspaces: Workspace[];
+    workspaces?: Workspace[];
+    noun?: string;
+    searchLabel?: string;
+    sortOptions?: Record<string, string>;
+    /** The order the server uses when no sort is chosen. */
+    defaultSort?: string;
     /** The layout menu, shown at the end of the filter bar. */
     view?: ReactNode;
     children?: ReactNode;
@@ -222,7 +231,9 @@ function DirectoryFilters({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.search]);
 
-    const sort = `${current('sort') || 'name'}:${current('direction') || 'asc'}`;
+    const [defaultField, defaultDirection] = defaultSort.split(':');
+    const sort = `${current('sort') || defaultField}:${current('direction') || defaultDirection}`;
+    const teams = workspaces.filter((w) => w.seats.admins.length > 0);
     const adminName =
         workspaces
             .flatMap((w) => w.seats.admins)
@@ -275,7 +286,7 @@ function DirectoryFilters({
             <div
                 className="hq-catalog-toolbar hq-customer-filters"
                 role="search"
-                aria-label="Filter accounts"
+                aria-label={`Filter ${noun}s`}
             >
                 <span className="hq-toolbar-label">
                     <SlidersHorizontal size={14} aria-hidden="true" />
@@ -283,10 +294,10 @@ function DirectoryFilters({
                 </span>
                 <label className="hq-search">
                     <Search size={14} aria-hidden="true" />
-                    <span className="sr-only">Search accounts</span>
+                    <span className="sr-only">Search {noun}s</span>
                     <input
                         type="search"
-                        placeholder="Search name, email or organization"
+                        placeholder={searchLabel}
                         value={search}
                         onChange={(e) => {
                             typed.current = true;
@@ -406,8 +417,8 @@ function DirectoryFilters({
                     </>
                 )}
                 <select
-                    aria-label="Sort accounts"
-                    value={sortOptions[sort] ? sort : 'name:asc'}
+                    aria-label={`Sort ${noun}s`}
+                    value={sortOptions[sort] ? sort : defaultSort}
                     onChange={(e) => {
                         const [field, direction] = e.target.value.split(':');
                         apply({ sort: field, direction });
@@ -429,7 +440,8 @@ function DirectoryFilters({
                         ) : (
                             <>
                                 <strong>{total.toLocaleString()}</strong>{' '}
-                                account{total === 1 ? '' : 's'}
+                                {noun}
+                                {total === 1 ? '' : 's'}
                             </>
                         )}
                     </span>

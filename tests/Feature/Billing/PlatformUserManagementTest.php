@@ -68,6 +68,22 @@ it('lets the super admin add an admin to a workspace branch', function () {
     $this->get('/platform/users?search=new-admin')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.workspace_role', 'admin'));
 });
 
+it('adds an admin to a group of the chosen branch only', function () {
+    Notification::fake();
+    $branch = (string) Str::uuid();
+    DB::table('branches')->insert(['id' => $branch, 'organisation_id' => $this->org, 'name' => 'TEST Second Branch', 'created_at' => now(), 'updated_at' => now()]);
+    [$group, $other] = [(string) Str::uuid(), (string) Str::uuid()];
+    foreach ([$group => $this->branch, $other => $branch] as $id => $of) {
+        DB::table('workspace_groups')->insert(['id' => $id, 'organisation_id' => $this->org, 'branch_id' => $of, 'name' => 'TEST Group', 'created_at' => now(), 'updated_at' => now()]);
+    }
+    $this->get('/platform/users')->assertInertia(fn ($page) => $page->where('workspaces.0.branches.0.groups', [['id' => $group, 'name' => 'TEST Group']]));
+    $new = ['name' => 'TEST Grouped', 'email' => 'grouped@example.test', 'workspace' => 'existing', 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'password' => 'Str0ng-Password!', 'password_confirmation' => 'Str0ng-Password!'];
+    $this->post('/platform/users', [...$new, 'group_id' => $other])->assertSessionHasErrors('group_id');
+    $this->assertDatabaseMissing('users', ['email' => 'grouped@example.test']);
+    $this->post('/platform/users', [...$new, 'group_id' => $group])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('branch_memberships', ['user_id' => User::where('email', 'grouped@example.test')->value('id'), 'branch_id' => $this->branch, 'group_id' => $group]);
+});
+
 it('rejects invalid additions and enforces the plan user limit plus extra seats', function () {
     $valid = ['name' => 'TEST Admin', 'email' => 'admin@example.test', 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'password' => 'Str0ng-Password!', 'password_confirmation' => 'Str0ng-Password!'];
     $this->post('/platform/users', [...$valid, 'email' => $this->agent->email])->assertSessionHasErrors('email');

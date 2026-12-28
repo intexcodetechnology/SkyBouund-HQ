@@ -772,7 +772,6 @@ export function AddUserDialog({
                                             )}
                                         </button>
                                     </div>
-                                </Field>
                                 <Field
                                     name="password_confirmation"
                                     label="Confirm password"
@@ -842,7 +841,26 @@ export function AddUserDialog({
                                 {form.processing ? 'Adding…' : 'Add Admin'}
                             </Button>
                         </div>
-                    </form>
+                    </div>
+                    <div className="hq-form-footer">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={form.processing}
+                            onClick={() => close(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            className="hq-gold-button"
+                            disabled={form.processing || full}
+                        >
+                            <UserPlus size={14} />
+                            {form.processing ? 'Adding…' : 'Add Admin'}
+                        </Button>
+                    </div>
+                </form>
                 )}
             </DialogContent>
         </Dialog>

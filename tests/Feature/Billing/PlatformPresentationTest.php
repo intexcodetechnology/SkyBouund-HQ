@@ -102,3 +102,21 @@ it('shows the plan in use even when a renewal checkout or extra-agent order is n
     $this->subscription->update(['status' => 'suspended']);
     $this->get('/platform/users?role=subscriber')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.subscription_id', $this->subscription->id)->where('rows.0.subscription_status', 'suspended'));
 });
+
+it('creates an organization together with its branch and group', function () {
+    $url = '/platform/organizations';
+    $this->post($url, ['name' => 'TEST Empty'])->assertSessionHasErrors(['has_branch', 'group_name']);
+    $this->post($url, ['name' => 'TEST Empty', 'has_branch' => '1', 'group_name' => 'TEST Group'])->assertSessionHasErrors('branch_name');
+    $this->assertDatabaseMissing('organisations', ['name' => 'TEST Empty']);
+
+    $this->post($url, ['name' => 'TEST Branched', 'has_branch' => '1', 'branch_name' => 'TEST Penang', 'group_name' => 'TEST Group'])->assertSessionHasNoErrors()->assertSessionHas('success');
+    $this->post($url, ['name' => 'TEST Single', 'has_branch' => '0', 'branch_name' => 'ignored', 'group_name' => 'TEST Group'])->assertSessionHasNoErrors();
+    foreach (['TEST Branched' => 'TEST Penang', 'TEST Single' => 'Headquarters'] as $name => $branch) {
+        $org = DB::table('organisations')->where('name', $name)->value('id');
+        $branches = DB::table('branches')->where('organisation_id', $org)->get();
+        expect($branches->pluck('name')->all())->toBe([$branch]);
+        $this->assertDatabaseHas('workspace_groups', ['organisation_id' => $org, 'branch_id' => $branches[0]->id, 'name' => 'TEST Group']);
+    }
+    $this->get($url.'?status=pending&sort=name&direction=asc')->assertInertia(fn ($page) => $page->has('rows', 2)->where('rows.0.name', 'TEST Branched'));
+    $this->get($url.'?search=Single')->assertInertia(fn ($page) => $page->has('rows', 1)->where('total', 1));
+});
