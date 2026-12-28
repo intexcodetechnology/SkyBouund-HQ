@@ -21,7 +21,6 @@ type Props = {
         yearly_verified_minor: number;
         monthly_test_minor: number;
         yearly_test_minor: number;
-        profit_minor: null | number;
     };
     trends: Trend[];
     subscriptionStatuses: Record<string, number>;
@@ -64,80 +63,22 @@ export default function Overview({
                     {
                         label: "Total subscribers",
                         value: metrics.subscribers,
-                        description: "Registered subscriber accounts",
-                    },
-                    {
-                        label: "Cancelled subscriptions",
-                        value: metrics.cancelled_subscriptions,
-                        description: "Cancelled base subscriptions",
-                    },
-                    {
-                        label: "Successful payments",
-                        value: metrics.successful_payments,
-                        description: "Paid transactions, including marked simulations",
-                    },
-                    {
-                        label: "Monthly verified receipts",
-                        value: money(metrics.monthly_verified_minor),
-                        description: "Current calendar month, excludes simulations",
-                    },
-                    {
-                        label: "Yearly verified receipts",
-                        value: money(metrics.yearly_verified_minor),
-                        description: "Current calendar year, excludes simulations",
-                    },
-                    {
-                        label: "Monthly simulated receipts",
-                        value: money(metrics.monthly_test_minor),
-                        description: "TEST only, no real funds",
-                    },
-                    {
-                        label: "Yearly simulated receipts",
-                        value: money(metrics.yearly_test_minor),
-                        description: "TEST only, no real funds",
-                    },
-                    {
-                        label: "Profit",
-                        value:
-                            metrics.profit_minor === null
-                                ? "Unavailable"
-                                : money(metrics.profit_minor),
-                        description: "Requires valid expense data",
+                        description: `${metrics.organizations} organizations · ${metrics.users} users`,
                     },
                     {
                         label: "Active subscriptions",
                         value: metrics.active_subscriptions,
-                        description: "Currently entitled subscriptions",
+                        description: `${metrics.expired_subscriptions} expired · ${metrics.cancelled_subscriptions} cancelled`,
                     },
                     {
-                        label: "Expired subscriptions",
-                        value: metrics.expired_subscriptions,
-                        description: "Subscriptions past paid period",
+                        label: "Received this month",
+                        value: money(metrics.monthly_verified_minor),
+                        description: "Real payments only",
                     },
                     {
                         label: "Pending payments",
                         value: metrics.pending_payments,
-                        description: "Payments awaiting confirmation",
-                    },
-                    {
-                        label: "Total organizations",
-                        value: metrics.organizations,
-                        description: "Provisioned organizations",
-                    },
-                    {
-                        label: "Registered users",
-                        value: metrics.users,
-                        description: "Accounts registered on platform",
-                    },
-                    {
-                        label: "Verified receipts · MYR",
-                        value: money(metrics.revenue_minor),
-                        description: "Verified live payments",
-                    },
-                    {
-                        label: "Simulated receipts · MYR",
-                        value: money(metrics.test_receipts_minor),
-                        description: "Test payments · no real funds",
+                        description: `${metrics.successful_payments} successful, including tests`,
                     },
                 ]}
             />
@@ -261,16 +202,36 @@ export default function Overview({
                             <span key={t.month}>{t.month}</span>
                         ))}
                     </div>
-                    <div className="platform-chart-legend">
-                        <span>
-                            <i />
-                            Verified real receipts
-                        </span>
-                        <span>
-                            <i className="is-test" />
-                            Simulated · no real funds
-                        </span>
-                    </div>
+                    <table className="platform-receipts">
+                        <thead>
+                            <tr>
+                                <th scope="col">Receipts</th>
+                                <th scope="col">This month</th>
+                                <th scope="col">This year</th>
+                                <th scope="col">All time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">
+                                    <i aria-hidden="true" />
+                                    Real
+                                </th>
+                                <td>{money(metrics.monthly_verified_minor)}</td>
+                                <td>{money(metrics.yearly_verified_minor)}</td>
+                                <td>{money(metrics.revenue_minor)}</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <i className="is-test" aria-hidden="true" />
+                                    Test
+                                </th>
+                                <td>{money(metrics.monthly_test_minor)}</td>
+                                <td>{money(metrics.yearly_test_minor)}</td>
+                                <td>{money(metrics.test_receipts_minor)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
                 <section className="platform-section animated-card" data-platform-reveal>
                     <div className="platform-section-heading">

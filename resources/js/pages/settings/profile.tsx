@@ -5,6 +5,7 @@ import {
     Building2,
     ChevronDown,
     MapPin,
+    Pencil,
     Phone,
 } from 'lucide-react';
 import AvatarPicker, { type AvatarPreset } from '@/components/avatar-picker';
@@ -12,34 +13,47 @@ import ChangeEmailForm from '@/components/change-email-form';
 import ProfileAvatar from '@/components/profile-avatar';
 import UpdatePasswordForm from '@/components/update-password-form';
 import { Form, Head, usePage } from '@inertiajs/react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
+import { edit as editSecurity } from '@/routes/security';
 import type { Auth } from '@/types';
 import { send } from '@/routes/verification';
 
 type PageProps = {
-    auth: Auth;
+    auth: Auth & { portalRole?: string };
 };
 
 const statusMessages: Record<string, string> = {
     'email-changed': 'Your email address has been changed.',
     'email-link-invalid':
-        'This confirmation link is no longer valid. Request a new one below.',
+        'This confirmation link is no longer valid. Request a new one from Change email.',
     'email-taken':
         'That email address is now used by another account. Choose a different one.',
 };
 
-const detailFields = [
+/** Personal Information, in order. The card and its edit form both use this list. */
+const personalFields = [
+    {
+        name: 'name',
+        label: 'Full Name',
+        icon: UserRound,
+        max: 255,
+        autoComplete: 'name',
+        placeholder: 'Full name',
+    },
+    { name: 'email', label: 'Email', icon: Mail },
     {
         name: 'job_title',
         label: 'Job Title',
+        icon: BriefcaseBusiness,
         max: 100,
         autoComplete: 'organization-title',
         placeholder: 'e.g. Sales Manager',
@@ -47,6 +61,7 @@ const detailFields = [
     {
         name: 'department',
         label: 'Department',
+        icon: Building2,
         max: 100,
         autoComplete: 'off',
         placeholder: 'e.g. Sales',
@@ -54,6 +69,7 @@ const detailFields = [
     {
         name: 'phone',
         label: 'Phone',
+        icon: Phone,
         max: 30,
         autoComplete: 'tel',
         placeholder: 'e.g. +60 12-345 6789',
@@ -61,6 +77,7 @@ const detailFields = [
     {
         name: 'location',
         label: 'Location',
+        icon: MapPin,
         max: 150,
         autoComplete: 'off',
         placeholder: 'e.g. Kuala Lumpur',
@@ -79,29 +96,21 @@ export default function Profile({
     avatarPresets: AvatarPreset[];
 }) {
     const { auth } = usePage<PageProps>().props;
+    // Super Admins change their email and password under Security. That page needs a
+    // verified email, so an unverified address can still be corrected here.
+    const superAdmin = auth.portalRole === 'super_admin';
+    const showEmail = !superAdmin || !auth.user.email_verified_at;
 
-    const optional = (value: unknown) =>
-        typeof value === 'string' && value.trim() ? value : '—';
-    const information = [
-        { label: 'Full Name', value: auth.user.name, icon: UserRound },
-        { label: 'Email', value: auth.user.email, icon: Mail },
-        {
-            label: 'Job Title',
-            value: optional(auth.user.job_title),
-            icon: BriefcaseBusiness,
-        },
-        {
-            label: 'Department',
-            value: optional(auth.user.department),
-            icon: Building2,
-        },
-        { label: 'Phone', value: optional(auth.user.phone), icon: Phone },
-        {
-            label: 'Location',
-            value: optional(auth.user.location),
-            icon: MapPin,
-        },
-    ];
+    const [editing, setEditing] = useState(false);
+    const editButton = useRef<HTMLButtonElement>(null);
+    // Closing drops unsaved input and returns keyboard focus to the Edit button.
+    const closeEditor = () => {
+        flushSync(() => setEditing(false));
+        editButton.current?.focus({ preventScroll: true });
+    };
+
+    const value = (name: (typeof personalFields)[number]['name']) =>
+        String(auth.user[name] ?? '').trim();
     return (
         <>
             <Head title="Profile settings" />
@@ -121,147 +130,184 @@ export default function Profile({
                     />
                     <AvatarPicker presets={avatarPresets} />
                 </div>
-                <h3>Personal Information</h3>
-                <dl className="profile-information-card animated-card">
-                    {information.map((field) => (
-                        <div key={field.label}>
-                            <field.icon size={20} aria-hidden="true" />
-                            <div>
-                                <dt>{field.label}</dt>
-                                <dd>{field.value}</dd>
-                            </div>
-                        </div>
-                    ))}
-                </dl>
-            </div>
-            <details className="settings-edit-card">
-                <summary>
-                    Edit profile <ChevronDown size={18} aria-hidden="true" />
-                </summary>
-                <div className="space-y-6">
-                    <Heading
-                        variant="small"
-                        title="Edit personal information"
-                        description="Update your name, job and contact details"
-                    />
-
+                <div className="profile-information-heading">
+                    <h3>Personal Information</h3>
+                    {!editing && (
+                        <Button
+                            ref={editButton}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditing(true)}
+                        >
+                            <Pencil aria-hidden="true" /> Edit profile
+                        </Button>
+                    )}
+                </div>
+                {editing ? (
                     <Form
                         {...ProfileController.update.form()}
                         options={{
                             preserveScroll: true,
                         }}
-                        className="space-y-6"
+                        onSuccess={closeEditor}
+                        className="profile-information-card profile-edit-card"
                     >
                         {({ processing, errors }) => (
                             <>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="name">Name</Label>
+                                {personalFields.map((field) => (
+                                    <div key={field.name}>
+                                        <field.icon
+                                            size={20}
+                                            aria-hidden="true"
+                                        />
+                                        {field.name === 'email' ? (
+                                            <div>
+                                                <span className="profile-edit-label">
+                                                    {field.label}
+                                                </span>
+                                                <p>{value('email')}</p>
+                                                <small>
+                                                    {showEmail ? (
+                                                        'To change it, use Change email below.'
+                                                    ) : (
+                                                        <>
+                                                            To change it, go to{' '}
+                                                            <Link
+                                                                href={editSecurity()}
+                                                                className="underline underline-offset-4"
+                                                            >
+                                                                Security
+                                                            </Link>
+                                                            .
+                                                        </>
+                                                    )}
+                                                </small>
+                                            </div>
+                                        ) : (
+                                            <div>
+                                                <Label
+                                                    htmlFor={field.name}
+                                                    className="profile-edit-label"
+                                                >
+                                                    {field.label}
+                                                </Label>
+                                                <Input
+                                                    id={field.name}
+                                                    name={field.name}
+                                                    type={
+                                                        field.name === 'phone'
+                                                            ? 'tel'
+                                                            : 'text'
+                                                    }
+                                                    defaultValue={value(
+                                                        field.name,
+                                                    )}
+                                                    required={
+                                                        field.name === 'name'
+                                                    }
+                                                    autoFocus={
+                                                        field.name === 'name'
+                                                    }
+                                                    maxLength={field.max}
+                                                    autoComplete={
+                                                        field.autoComplete
+                                                    }
+                                                    placeholder={
+                                                        field.placeholder
+                                                    }
+                                                />
+                                                <InputError
+                                                    className="mt-2"
+                                                    message={errors[field.name]}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
 
-                                    <Input
-                                        id="name"
-                                        className="mt-1 block w-full"
-                                        defaultValue={auth.user.name}
-                                        name="name"
-                                        required
-                                        autoComplete="name"
-                                        placeholder="Full name"
-                                    />
-
-                                    <InputError
-                                        className="mt-2"
-                                        message={errors.name}
-                                    />
-                                </div>
-
-                                <div className="grid gap-6 sm:grid-cols-2">
-                                    {detailFields.map((field) => (
-                                        <div
-                                            key={field.name}
-                                            className="grid content-start gap-2"
-                                        >
-                                            <Label htmlFor={field.name}>
-                                                {field.label}
-                                            </Label>
-                                            <Input
-                                                id={field.name}
-                                                name={field.name}
-                                                type={
-                                                    field.name === 'phone'
-                                                        ? 'tel'
-                                                        : 'text'
-                                                }
-                                                defaultValue={String(
-                                                    auth.user[field.name] ?? '',
-                                                )}
-                                                maxLength={field.max}
-                                                autoComplete={
-                                                    field.autoComplete
-                                                }
-                                                placeholder={field.placeholder}
-                                            />
-                                            <InputError
-                                                message={errors[field.name]}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <div className="flex items-center gap-4">
+                                <div className="profile-edit-actions">
                                     <Button
                                         disabled={processing}
                                         data-test="update-profile-button"
                                     >
                                         Save
                                     </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={processing}
+                                        onClick={closeEditor}
+                                    >
+                                        Cancel
+                                    </Button>
                                 </div>
                             </>
                         )}
                     </Form>
-                </div>
-            </details>
-            <details
-                className="settings-edit-card"
-                open={Boolean(auth.user.pending_email) || undefined}
-            >
-                <summary>
-                    Change email <ChevronDown size={18} aria-hidden="true" />
-                </summary>
-                <div className="space-y-6">
-                    {mustVerifyEmail &&
-                        auth.user.email_verified_at === null && (
-                            <div>
-                                <p className="text-sm text-muted-foreground">
-                                    Your email address is unverified.{' '}
-                                    <Link
-                                        href={send()}
-                                        as="button"
-                                        className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                    >
-                                        Click here to re-send the verification
-                                        email.
-                                    </Link>
-                                </p>
-
-                                {status === 'verification-link-sent' && (
-                                    <div className="mt-2 text-sm font-medium text-green-600">
-                                        A new verification link has been sent to
-                                        your email address.
-                                    </div>
-                                )}
+                ) : (
+                    <dl className="profile-information-card animated-card">
+                        {personalFields.map((field) => (
+                            <div key={field.name}>
+                                <field.icon size={20} aria-hidden="true" />
+                                <div>
+                                    <dt>{field.label}</dt>
+                                    <dd>{value(field.name) || '—'}</dd>
+                                </div>
                             </div>
-                        )}
-                    <ChangeEmailForm
-                        email={auth.user.email}
-                        pendingEmail={auth.user.pending_email}
-                    />
-                </div>
-            </details>
-            <details className="settings-edit-card">
-                <summary>
-                    Change password <ChevronDown size={18} aria-hidden="true" />
-                </summary>
-                <UpdatePasswordForm passwordRules={passwordRules} />
-            </details>
+                        ))}
+                    </dl>
+                )}
+            </div>
+            {showEmail && (
+                <details
+                    className="settings-edit-card"
+                    open={Boolean(auth.user.pending_email) || undefined}
+                >
+                    <summary>
+                        Change email{' '}
+                        <ChevronDown size={18} aria-hidden="true" />
+                    </summary>
+                    <div className="space-y-6">
+                        {mustVerifyEmail &&
+                            auth.user.email_verified_at === null && (
+                                <div>
+                                    <p className="text-sm text-muted-foreground">
+                                        Your email address is unverified.{' '}
+                                        <Link
+                                            href={send()}
+                                            as="button"
+                                            className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                                        >
+                                            Click here to re-send the
+                                            verification email.
+                                        </Link>
+                                    </p>
+
+                                    {status === 'verification-link-sent' && (
+                                        <div className="mt-2 text-sm font-medium text-green-600">
+                                            A new verification link has been
+                                            sent to your email address.
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        <ChangeEmailForm
+                            email={auth.user.email}
+                            pendingEmail={auth.user.pending_email}
+                        />
+                    </div>
+                </details>
+            )}
+            {!superAdmin && (
+                <details className="settings-edit-card">
+                    <summary>
+                        Change password{' '}
+                        <ChevronDown size={18} aria-hidden="true" />
+                    </summary>
+                    <UpdatePasswordForm passwordRules={passwordRules} />
+                </details>
+            )}
             <div className="settings-danger-card">
                 <DeleteUser />
             </div>

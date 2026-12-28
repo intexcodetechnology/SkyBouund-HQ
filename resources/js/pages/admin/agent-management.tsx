@@ -1,11 +1,15 @@
 import { Head, router, useForm, usePoll } from "@inertiajs/react";
 import {
     ArrowRight,
+    Ban,
     BellPlus,
+    CircleCheck,
+    Eye,
     FolderPlus,
     KeyRound,
     MailCheck,
     MoreHorizontal,
+    Pencil,
     Minus,
     Plus,
     Rocket,
@@ -341,13 +345,17 @@ function AgentCard({
                     </DropdownMenuContent>
                 </DropdownMenu>
             }
+            buttons
             actions={
                 <>
-                    <CardAction href={`/agents/${a.id}`}>View Work</CardAction>
+                    <CardAction href={`/agents/${a.id}`}>
+                        <Eye aria-hidden="true" /> View Work
+                    </CardAction>
                     <CardAction onClick={() => onOpen({ kind: "edit", agent: a })}>
-                        Edit Agent
+                        <Pencil aria-hidden="true" /> Edit Agent
                     </CardAction>
                     <CardAction danger={active} onClick={toggle}>
+                        {active ? <Ban aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                         {active ? "Suspend" : "Activate"}
                     </CardAction>
                 </>

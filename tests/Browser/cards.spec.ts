@@ -292,7 +292,7 @@ test('profile information and billing summaries share highlights while editors r
         await profile.hover();
         await highlight(profile);
         await expect(profile).toHaveCSS('cursor', 'auto');
-        await expect(page.locator('.settings-edit-card')).toHaveCSS(
+        await expect(page.locator('.settings-edit-card').first()).toHaveCSS(
             'transform',
             'none',
         );

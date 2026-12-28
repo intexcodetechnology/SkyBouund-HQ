@@ -149,6 +149,51 @@ a.person-card-name:hover {
     outline-offset: 2px;
     border-radius: 4px;
 }
+/* Full buttons (Agent Management): main action on top, the other two side by side. */
+.person-card-actions[data-buttons] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.person-card-actions[data-buttons] .person-card-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.person-card-actions[data-buttons] .person-card-action:hover {
+    background: var(--accent);
+    border-color: var(--border-strong);
+    text-decoration: none;
+}
+.person-card-actions[data-buttons] .person-card-action:first-child {
+    grid-column: 1 / -1;
+    border-color: transparent;
+    background: var(--primary-gradient);
+    color: var(--primary-foreground);
+}
+.person-card-actions[data-buttons] .person-card-action:first-child:hover {
+    background: var(--primary-hover);
+}
+.person-card-actions[data-buttons] .person-card-action[data-danger] {
+    color: var(--error-text);
+}
+.person-card-actions[data-buttons] .person-card-action[data-danger]:hover {
+    background: var(--danger-background);
+    border-color: var(--danger-border);
+}
+.person-card-action svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
 .person-card-accent {
     font-weight: 700;
     color: var(--brand-text, #b45309);

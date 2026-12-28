@@ -281,7 +281,6 @@
     stroke: var(--border);
     stroke-width: 1;
 }
-.platform-chart-legend,
 .platform-chart-months {
     display: flex;
     gap: 12px;
@@ -290,21 +289,36 @@
     color: var(--text-secondary);
     margin-top: 14px;
 }
-.platform-chart-legend {
-    justify-content: flex-start;
+.platform-receipts {
+    width: 100%;
+    margin-top: 18px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
-.platform-chart-legend span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
+.platform-receipts :is(th, td) {
+    padding: 8px 0 8px 10px;
+    text-align: right;
+    font-weight: 500;
 }
-.platform-chart-legend i {
+.platform-receipts :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+}
+.platform-receipts thead th {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+.platform-receipts tbody tr {
+    border-top: 1px solid var(--border);
+}
+.platform-receipts i {
+    display: inline-block;
     width: 8px;
     height: 8px;
-    border: 1px solid var(--primary);
+    margin-right: 7px;
     background: var(--primary);
 }
-.platform-chart-legend .is-test {
+.platform-receipts .is-test {
     opacity: 0.4;
 }
 .platform-bar-chart {
@@ -623,9 +637,6 @@
         grid-column: 2;
     }
     .platform-plan-prices {
-        flex-wrap: wrap;
-    }
-    .platform-chart-legend {
         flex-wrap: wrap;
     }
 }
