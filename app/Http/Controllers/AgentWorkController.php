@@ -6,6 +6,7 @@ use App\Models\AgentReminder;
 use App\Models\Customer;
 use App\Models\ProductModel;
 use App\Models\Task;
+use App\Models\User;
 use App\Models\WhatsAppTemplate;
 use App\Services\AgentTeam;
 use App\Services\AuditLog;
@@ -131,7 +132,7 @@ final class AgentWorkController extends Controller
             'followUps' => $followUps,
             'template' => [
                 'body' => $template->body ?? WhatsAppTemplate::DEFAULT_BODY,
-                'can_edit' => $template ? in_array($agent, $template->editorIds(), true) : false,
+                'can_edit' => User::findOrFail($agent)->can('tasks.view'),
                 'updated_at' => $template?->updated_at?->toIso8601String(),
                 'agent_edited_at' => $templateEdit ? Carbon::parse($templateEdit->created_at)->toIso8601String() : null,
             ],

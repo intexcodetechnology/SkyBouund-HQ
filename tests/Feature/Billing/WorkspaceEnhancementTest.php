@@ -317,6 +317,9 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
         ->where('stats.customers', 1)->where('stats.calling', 1)->where('stats.overdue', 1)
         ->where('calling.0.waiting_days', 5)
         ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
+    // The page also opens once the branch has saved its own WhatsApp template, which every agent may edit.
+    $this->put('/tasks/whatsapp-template', ['body' => 'TEST branch wording', 'version' => null])->assertSessionHasNoErrors();
+    $this->get('/agents/'.$agent->id)->assertOk()->assertInertia(fn ($p) => $p->where('template.body', 'TEST branch wording')->where('template.can_edit', true));
     $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
     $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('admin/dashboard')->missing('managerReminders')->has('sentReminders'));
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
