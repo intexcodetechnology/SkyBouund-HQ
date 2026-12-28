@@ -158,7 +158,7 @@ final class PlatformPresentation
             $q = $db->table('organisations as o')->leftJoin('pending_organisation_registrations as r', 'r.organisation_id', '=', 'o.id')
                 ->leftJoin('users as u', 'u.id', '=', 'r.user_id')->select('o.id', 'o.name', 'o.workspace_status as status', 'o.created_at', 'u.name as subscriber', 'u.email', 'r.user_id')
                 ->selectSub($db->table('subscriptions as s')->whereColumn('s.organisation_id', 'o.id')->orderByDesc('s.created_at')->orderByDesc('s.id')->limit(1)->select('s.status'), 'subscription_status');
-            $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count(), 'Suspended workspaces' => $db->table('organisations')->where('workspace_status', 'suspended')->count()];
+            $stats = ['Total organizations' => $db->table('organisations')->count(), 'Ready workspaces' => $db->table('organisations')->where('workspace_status', 'ready')->count()];
         } elseif ($section === 'Subscriptions') {
             // Every purchase stays its own row. A plan purchase is a renewal when the same workspace already had a plan that went live.
             $earlierPlan = "SELECT 1 FROM subscriptions s2 WHERE s2.organisation_id = s.organisation_id AND s2.purchase_type = 'subscription' AND s2.id <> s.id
@@ -299,15 +299,17 @@ final class PlatformPresentation
             ->values()->all();
     }
 
-    /** Organisations with their branches and seats, for adding Admins and granting extra seats. */
+    /** Organisations with their branches, groups and seats, for adding Admins and granting extra seats. */
     public function workspaces(): array
     {
         $db = DB::connection('billing');
         $organisations = $db->table('organisations')->where('workspace_status', '!=', 'suspended')->orderBy('name')->limit(500)->get(['id', 'name']);
         $branches = $db->table('branches')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'organisation_id', 'name'])->groupBy('organisation_id');
+        $groups = $db->table('workspace_groups')->whereIn('organisation_id', $organisations->pluck('id'))->orderBy('name')->get(['id', 'branch_id', 'name'])->groupBy('branch_id');
 
         return $organisations->map(fn ($o) => ['id' => $o->id, 'name' => $o->name, 'seats' => $this->seats($o->id),
-            'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values()])->values()->all();
+            'branches' => ($branches[$o->id] ?? collect())->map(fn ($b) => ['id' => $b->id, 'name' => $b->name,
+                'groups' => ($groups[$b->id] ?? collect())->map(fn ($g) => ['id' => $g->id, 'name' => $g->name])->values()])->values()])->values()->all();
     }
 
     /**

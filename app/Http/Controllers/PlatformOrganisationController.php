@@ -21,16 +21,24 @@ final class PlatformOrganisationController extends Controller
 
     public function store(Request $r)
     {
-        $data = $r->validate(['name' => 'required|string|max:255']);
+        $data = $r->validate([
+            'name' => 'required|string|max:255',
+            'has_branch' => 'required|boolean',
+            'branch_name' => 'exclude_unless:has_branch,true|required|string|max:200',
+            'group_name' => 'required|string|max:120',
+        ], attributes: ['name' => 'organization name', 'has_branch' => 'branch']);
         DB::connection('billing')->transaction(function () use ($r, $data) {
             $id = (string) Str::uuid();
+            $branch = (string) Str::uuid();
             $db = DB::connection('billing');
             $db->table('organisations')->insert(['id' => $id, 'name' => $data['name'], 'workspace_status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
-            $db->table('branches')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $id, 'name' => 'Headquarters', 'created_at' => now(), 'updated_at' => now()]);
+            // Only one branch is created, because plans can be limited to a single branch.
+            $db->table('branches')->insert(['id' => $branch, 'organisation_id' => $id, 'name' => $data['branch_name'] ?? 'Headquarters', 'created_at' => now(), 'updated_at' => now()]);
+            $db->table('workspace_groups')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $id, 'branch_id' => $branch, 'name' => $data['group_name'], 'created_at' => now(), 'updated_at' => now()]);
             app(BillingAccess::class)->audit($r->user()->id, 'platform.organisation_created', $id, $id);
         });
 
-        return back()->with('success', 'Organization created. Paid subscription and authorized membership are still required for access.');
+        return back()->with('success', 'Organization, branch and group created. Paid subscription and authorized membership are still required for access.');
     }
 
     public function group(Request $r, string $organisation)
