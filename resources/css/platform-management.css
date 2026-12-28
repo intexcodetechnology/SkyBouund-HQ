@@ -373,35 +373,6 @@
     background: var(--primary);
     opacity: 0.65;
 }
-.platform-recent {
-    list-style: none;
-    display: grid;
-    gap: 0;
-}
-.platform-recent li {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--border);
-}
-.platform-recent li:last-child {
-    border: 0;
-}
-.platform-recent svg {
-    color: var(--brand-text);
-}
-.platform-recent strong {
-    font-size: 11px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-.platform-recent p,
-.platform-recent time {
-    font-size: 10px;
-    color: var(--text-secondary);
-}
 .platform-audit-list {
     display: grid;
     gap: 7px;
@@ -636,12 +607,6 @@
     .platform-configuration .billing-form {
         grid-template-columns: minmax(0, 1fr);
     }
-    .platform-recent li {
-        grid-template-columns: 24px minmax(0, 1fr);
-    }
-    .platform-recent time {
-        grid-column: 2;
-    }
     .platform-plan-prices {
         flex-wrap: wrap;
     }
@@ -696,33 +661,6 @@
 }
 .platform-document-actions a {
     padding: 5px;
-}
-.platform-shortcut-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-}
-.platform-shortcut {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 15px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    font-size: 11px;
-    transition:
-        background 250ms,
-        border-color 250ms;
-}
-.platform-shortcut:hover {
-    border-color: var(--primary);
-    background: var(--accent);
-}
-.platform-shortcut > svg:last-child {
-    margin-left: auto;
-}
-.platform-shortcut > svg {
-    color: var(--brand-text);
 }
 .platform-footnote {
     font-size: 11px;
@@ -842,22 +780,19 @@
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     ) {
     position: relative;
 }
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     )::before,
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     )::after {
     content: '' !important;
     position: absolute;
@@ -872,8 +807,7 @@
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     )::before {
     top: 7px;
     left: 7px;
@@ -883,8 +817,7 @@
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     )::after {
     bottom: 7px;
     right: 7px;
@@ -894,30 +827,30 @@
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     ):is(:hover, :focus-within)::before,
 .platform-portal
     :is(
         .platform-metric,
-        .platform-audit-record,
-        .platform-section.animated-card
+        .platform-audit-record
     ):is(:hover, :focus-within)::after {
     opacity: 0.75;
 }
-.platform-portal
-    :is(.platform-metric, .platform-section.animated-card):is(
-        :hover,
-        :focus-within
-    ) {
+.platform-portal .platform-metric:is(:hover, :focus-within) {
     border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
     background-color: color-mix(in srgb, var(--primary) 3%, var(--surface));
     box-shadow: 0 5px 18px color-mix(in srgb, var(--primary) 5%, transparent);
 }
-@media (max-width: 700px) {
-    .platform-shortcut-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Same hover as other read-only cards (cards.css), which skips cards holding a table. */
+.platform-portal .platform-section.animated-card {
+    transition: border-color 220ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .platform-portal .platform-section.animated-card:hover {
+        border-color: var(--border-strong);
     }
+}
+@media (max-width: 700px) {
     .platform-config-fields {
         grid-template-columns: minmax(0, 1fr);
     }

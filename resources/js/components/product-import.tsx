@@ -104,14 +104,14 @@ export default function ProductImport() {
 
     return (
         <>
-            <Button asChild variant="outline" size="sm">
+            <Button asChild size="sm" className="hq-template-download">
                 <a href="/products/import-template">
                     <Download size={14} /> Download Template
                 </a>
             </Button>
             <Button
-                variant="outline"
                 size="sm"
+                className="hq-template-import"
                 onClick={() => {
                     reset();
                     setOpen(true);

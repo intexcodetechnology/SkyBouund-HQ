@@ -1,8 +1,8 @@
 import { Link } from "@inertiajs/react";
-import { Activity, ArrowRight, Building2, CreditCard, Users } from "lucide-react";
+import { Activity, ArrowRight, CreditCard, Users } from "lucide-react";
 import { money } from "@/components/billing-ui";
 import { KpiCardGrid } from "@/components/kpi-card";
-import { EmptyState, PlatformShell, StatusBadge, timestamp } from "@/components/platform-ui";
+import { EmptyState, PlatformShell } from "@/components/platform-ui";
 
 type Trend = { month: string; subscribers: number; live: number; test: number };
 type Props = {
@@ -24,19 +24,11 @@ type Props = {
     };
     trends: Trend[];
     subscriptionStatuses: Record<string, number>;
-    recentAudit: {
-        id: number;
-        action: string;
-        actor_id: number | null;
-        actor_name?: string;
-        created_at: string;
-    }[];
 };
 export default function Overview({
     metrics,
     trends = [],
     subscriptionStatuses,
-    recentAudit,
 }: Props) {
     const subscriberMax = Math.max(1, ...trends.map((t) => t.subscribers));
     const paymentMax = Math.max(1, ...trends.flatMap((t) => [t.live, t.test]));
@@ -164,137 +156,73 @@ export default function Overview({
                     )}
                 </section>
             </div>
-            <div className="platform-chart-grid">
-                <section className="platform-section animated-card" data-platform-reveal>
-                    <div className="platform-section-heading">
-                        <div>
-                            <h2>Payment activity</h2>
-                            <p>Verified receipts by settlement month · MYR</p>
-                        </div>
-                        <CreditCard size={18} className="hq-brand-text" />
-                    </div>
-                    <div
-                        className="platform-bar-chart"
-                        role="img"
-                        aria-label={`Monthly verified receipts: ${trends.map((t) => `${t.month}, live ${money(t.live)}, simulated ${money(t.test)}`).join("; ")}`}
-                    >
-                        {trends.map((t) => (
-                            <div key={t.month} className="platform-bar-group">
-                                <span
-                                    className="platform-bar"
-                                    style={{
-                                        height: `${(t.live / paymentMax) * 100}%`,
-                                    }}
-                                    title={`Live: ${money(t.live)}`}
-                                />
-                                <span
-                                    className="platform-bar is-test"
-                                    style={{
-                                        height: `${(t.test / paymentMax) * 100}%`,
-                                    }}
-                                    title={`Test: ${money(t.test)}`}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                    <div className="platform-chart-months">
-                        {trends.map((t) => (
-                            <span key={t.month}>{t.month}</span>
-                        ))}
-                    </div>
-                    <table className="platform-receipts">
-                        <thead>
-                            <tr>
-                                <th scope="col">Receipts</th>
-                                <th scope="col">This month</th>
-                                <th scope="col">This year</th>
-                                <th scope="col">All time</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <th scope="row">
-                                    <i aria-hidden="true" />
-                                    Real
-                                </th>
-                                <td>{money(metrics.monthly_verified_minor)}</td>
-                                <td>{money(metrics.yearly_verified_minor)}</td>
-                                <td>{money(metrics.revenue_minor)}</td>
-                            </tr>
-                            <tr>
-                                <th scope="row">
-                                    <i className="is-test" aria-hidden="true" />
-                                    Test
-                                </th>
-                                <td>{money(metrics.monthly_test_minor)}</td>
-                                <td>{money(metrics.yearly_test_minor)}</td>
-                                <td>{money(metrics.test_receipts_minor)}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </section>
-                <section className="platform-section animated-card" data-platform-reveal>
-                    <div className="platform-section-heading">
-                        <div>
-                            <h2>Recent platform activities</h2>
-                            <p>The latest recorded administrative events</p>
-                        </div>
-                    </div>
-                    {recentAudit.length ? (
-                        <ul className="platform-recent">
-                            {recentAudit.map((event) => (
-                                <li key={event.id}>
-                                    <Activity size={15} />
-                                    <div>
-                                        <strong>{event.action}</strong>
-                                        <p>
-                                            {event.actor_name ??
-                                                (event.actor_id
-                                                    ? `User ${event.actor_id}`
-                                                    : "System / CLI")}
-                                        </p>
-                                    </div>
-                                    <time>{timestamp(event.created_at, true)}</time>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <EmptyState title="No recorded activities" />
-                    )}
-                </section>
-            </div>
-            <section className="platform-section">
+            <section className="platform-section animated-card" data-platform-reveal>
                 <div className="platform-section-heading">
                     <div>
-                        <h2>Administration workspace</h2>
-                        <p>Manage platform operations without entering subscriber customer data.</p>
+                        <h2>Payment activity</h2>
+                        <p>Verified receipts by settlement month · MYR</p>
                     </div>
+                    <CreditCard size={18} className="hq-brand-text" />
                 </div>
-                <div className="platform-shortcut-grid">
-                    {[
-                        {
-                            href: "/platform/users",
-                            label: "Users",
-                            icon: Users,
-                        },
-                        {
-                            href: "/platform/organizations",
-                            label: "Organizations",
-                            icon: Building2,
-                        },
-                        {
-                            href: "/platform/payments",
-                            label: "Payments",
-                            icon: CreditCard,
-                        },
-                    ].map((item) => (
-                        <Link key={item.href} href={item.href} className="platform-shortcut">
-                            <item.icon size={18} />
-                            <span>{item.label}</span>
-                            <ArrowRight size={14} />
-                        </Link>
+                <div
+                    className="platform-bar-chart"
+                    role="img"
+                    aria-label={`Monthly verified receipts: ${trends.map((t) => `${t.month}, live ${money(t.live)}, simulated ${money(t.test)}`).join("; ")}`}
+                >
+                    {trends.map((t) => (
+                        <div key={t.month} className="platform-bar-group">
+                            <span
+                                className="platform-bar"
+                                style={{
+                                    height: `${(t.live / paymentMax) * 100}%`,
+                                }}
+                                title={`Live: ${money(t.live)}`}
+                            />
+                            <span
+                                className="platform-bar is-test"
+                                style={{
+                                    height: `${(t.test / paymentMax) * 100}%`,
+                                }}
+                                title={`Test: ${money(t.test)}`}
+                            />
+                        </div>
                     ))}
                 </div>
+                <div className="platform-chart-months">
+                    {trends.map((t) => (
+                        <span key={t.month}>{t.month}</span>
+                    ))}
+                </div>
+                <table className="platform-receipts">
+                    <thead>
+                        <tr>
+                            <th scope="col">Receipts</th>
+                            <th scope="col">This month</th>
+                            <th scope="col">This year</th>
+                            <th scope="col">All time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">
+                                <i aria-hidden="true" />
+                                Real
+                            </th>
+                            <td>{money(metrics.monthly_verified_minor)}</td>
+                            <td>{money(metrics.yearly_verified_minor)}</td>
+                            <td>{money(metrics.revenue_minor)}</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <i className="is-test" aria-hidden="true" />
+                                Test
+                            </th>
+                            <td>{money(metrics.monthly_test_minor)}</td>
+                            <td>{money(metrics.yearly_test_minor)}</td>
+                            <td>{money(metrics.test_receipts_minor)}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </section>
             <p className="platform-footnote">
                 Real and simulated receipts are shown separately and exclude refunded payments.
