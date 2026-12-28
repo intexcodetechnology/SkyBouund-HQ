@@ -105,7 +105,7 @@ test('overview and subscriber dashboard share exact KPI card presentation and st
         await login(admin, true);
         await admin.goto('/platform');
         await expect(sub.locator('.hq-stat')).toHaveCount(4);
-        await expect(admin.locator('.hq-stat')).toHaveCount(8);
+        await expect(admin.locator('.hq-stat')).toHaveCount(4);
         await expect(
             admin.locator('.platform-metric-symbol,.platform-metric-rule'),
         ).toHaveCount(0);
@@ -115,18 +115,11 @@ test('overview and subscriber dashboard share exact KPI card presentation and st
             const expected = [
                 metrics.subscribers,
                 metrics.active_subscriptions,
-                metrics.expired_subscriptions,
+                new Intl.NumberFormat('en-MY', {
+                    style: 'currency',
+                    currency: 'MYR',
+                }).format(metrics.monthly_verified_minor / 100),
                 metrics.pending_payments,
-                metrics.organizations,
-                metrics.users,
-                new Intl.NumberFormat('en-MY', {
-                    style: 'currency',
-                    currency: 'MYR',
-                }).format(metrics.revenue_minor / 100),
-                new Intl.NumberFormat('en-MY', {
-                    style: 'currency',
-                    currency: 'MYR',
-                }).format(metrics.test_receipts_minor / 100),
             ].map(String);
             expect(
                 await admin.locator('.hq-stat-value').allTextContents(),
