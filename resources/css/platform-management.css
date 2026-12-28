@@ -58,54 +58,6 @@
     background: var(--primary);
     opacity: 0.7;
 }
-.platform-toolbar {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 12px;
-    background: var(--surface);
-    padding: 18px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-}
-.platform-toolbar label {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    min-width: 135px;
-    flex: 1 1 135px;
-    font-size: 11px;
-    color: var(--text-secondary);
-}
-.platform-toolbar label > span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-.platform-toolbar .platform-search-field {
-    flex: 2 1 210px;
-}
-.platform-toolbar :is(input, select) {
-    width: 100%;
-    min-width: 0;
-    height: 39px;
-    background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 12px;
-    padding: 9px 11px;
-}
-.platform-toolbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-}
-.platform-toolbar-actions button {
-    font-size: 11px;
-    min-height: 39px;
-}
 .platform-status {
     display: inline-flex;
     align-items: center;
@@ -281,6 +233,12 @@
     min-height: 34px;
     font-size: 11px;
 }
+.platform-row-action:has(+ .platform-row-delete) {
+    margin-right: 16px;
+}
+.platform-row-delete {
+    color: var(--error-text);
+}
 .platform-mode {
     font-size: 9px;
     display: inline-block;
@@ -405,7 +363,6 @@
     stroke: var(--border);
     stroke-width: 1;
 }
-.platform-chart-legend,
 .platform-chart-months {
     display: flex;
     gap: 12px;
@@ -414,21 +371,36 @@
     color: var(--text-secondary);
     margin-top: 14px;
 }
-.platform-chart-legend {
-    justify-content: flex-start;
+.platform-receipts {
+    width: 100%;
+    margin-top: 18px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
-.platform-chart-legend span {
-    display: flex;
-    align-items: center;
-    gap: 5px;
+.platform-receipts :is(th, td) {
+    padding: 8px 0 8px 10px;
+    text-align: right;
+    font-weight: 500;
 }
-.platform-chart-legend i {
+.platform-receipts :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+}
+.platform-receipts thead th {
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+.platform-receipts tbody tr {
+    border-top: 1px solid var(--border);
+}
+.platform-receipts i {
+    display: inline-block;
     width: 8px;
     height: 8px;
-    border: 1px solid var(--primary);
+    margin-right: 7px;
     background: var(--primary);
 }
-.platform-chart-legend .is-test {
+.platform-receipts .is-test {
     opacity: 0.4;
 }
 .platform-bar-chart {
@@ -731,15 +703,6 @@
     .platform-metric {
         padding: 16px;
     }
-    .platform-toolbar {
-        padding: 14px;
-    }
-    .platform-toolbar-actions {
-        width: 100%;
-    }
-    .platform-toolbar-actions button {
-        flex: 1;
-    }
     .platform-pagination {
         align-items: flex-start;
         flex-direction: column;
@@ -756,9 +719,6 @@
         grid-column: 2;
     }
     .platform-plan-prices {
-        flex-wrap: wrap;
-    }
-    .platform-chart-legend {
         flex-wrap: wrap;
     }
 }
@@ -1050,6 +1010,6 @@
 .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .platform-portal .platform-metrics[data-metric-count='5'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Result summary on the left, Manage seats / Add Admin on the right, directly above the table. */
+/* Result summary on the left, Manage seats on the right, directly above the table. */
 .platform-directory-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 16px; }
 .platform-directory-bar .hq-filter-summary { margin: 0; }

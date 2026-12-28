@@ -17,6 +17,7 @@ use App\Services\UserCodeGenerator;
 use App\Services\WorkspaceAuthority;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -62,7 +63,7 @@ final class AgentManagementController extends Controller
         $supervisors = collect([['id' => $me->id, 'code' => $me->user_code ?? $me->agent_code, 'name' => $me->name.' (you)']])
             ->concat($agents->where('account_status', 'active')->map(fn ($a) => ['id' => $a['id'], 'code' => $a['agent_code'], 'name' => $a['name']]))->values();
 
-        return Inertia::render('agents/index', [
+        return Inertia::render('admin/agent-management', [
             'agents' => $agents->values(),
             'me' => ['id' => $me->id, 'code' => $me->user_code ?? $me->agent_code, 'name' => $me->name],
             'supervisors' => $supervisors,
@@ -247,7 +248,7 @@ final class AgentManagementController extends Controller
         $this->member($r, $agent);
         $target = User::on('billing')->whereKey($agent)->firstOrFail();
         abort_unless($target->agent_code && ! $target->isSuperAdmin(), 403);
-        $token = \Illuminate\Support\Facades\Password::broker()->createToken($target);
+        $token = Password::broker()->createToken($target);
         app(BillingService::class)->email('agent-password-reset:'.$target->id.':'.Str::uuid(), $target->email, 'Reset your SkyBound HQ password', ['message' => 'Your workspace administrator requested a password reset.', 'action_url' => url(route('password.reset', ['token' => $token, 'email' => $target->email], false)), 'action_label' => 'Reset password']);
         app(BillingAccess::class)->audit($r->user()->id, 'agent.password_reset_requested', (string) $agent, $scope['organisation_id']);
 

@@ -23,6 +23,7 @@ class SaveProductRequest extends FormRequest
             'monthly_price' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
             'description' => ['nullable', 'string', 'max:4000'], 'is_active' => ['required', 'boolean'],
             'contract_months' => ['nullable', 'integer', 'min:1', 'max:600'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'version' => [$this->isMethod('patch') ? 'required' : 'nullable', 'integer', 'min:1'],
         ];
     }

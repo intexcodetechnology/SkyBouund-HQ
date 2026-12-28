@@ -30,7 +30,7 @@ final class AgentCapacity
         $db = DB::connection('billing');
         $members = $db->table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.organisation_id', $org)->where('u.account_status', '!=', 'deleted')->orderBy('u.name')->orderBy('m.id')
-            ->get(['m.user_id', 'm.manager_user_id', 'u.name', 'u.email'])->groupBy('user_id');
+            ->get(['m.user_id', 'm.manager_user_id', 'm.branch_id', 'm.group_id', 'u.name', 'u.email'])->groupBy('user_id');
         $roles = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')->where('m.organisation_id', $org)
             ->where('m.model_type', (new User)->getMorphClass())->get(['m.model_id', 'r.name'])->groupBy('model_id');
         $holds = fn (int $id, string $role) => $roles->get($id, collect())->pluck('name')->intersect(PlatformPresentation::WORKSPACE_ROLES[$role])->isNotEmpty();
@@ -50,7 +50,9 @@ final class AgentCapacity
         });
         $perAdmin = $agents->keys()->countBy(fn ($id) => $responsible[$id] ?? 0);
         $admins = $admins->map(fn ($rows, $id) => ['id' => $id, 'name' => $rows[0]->name, 'email' => $rows[0]->email,
-            'extra' => (int) ($extras[$id] ?? 0), 'agents' => (int) $perAdmin->get($id, 0)]);
+            'extra' => (int) ($extras[$id] ?? 0), 'agents' => (int) $perAdmin->get($id, 0),
+            // Where the Admin works, so the Super Admin can find them by branch and group.
+            'branches' => $rows->map(fn ($m) => ['branch_id' => $m->branch_id, 'group_id' => $m->group_id])->values()->all()]);
         $total = (int) $db->table('organisations')->where('id', $org)->value('extra_user_seats');
         $unassigned = max(0, $total - $admins->sum('extra'));
         $own = $admins->sum(fn ($a) => min($a['agents'], $a['extra']));

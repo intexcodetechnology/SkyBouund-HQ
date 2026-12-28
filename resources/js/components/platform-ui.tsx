@@ -7,10 +7,8 @@ import {
     ChevronLeft,
     ChevronRight,
     Circle,
-    Filter,
     RefreshCw,
     Search,
-    X,
 } from 'lucide-react';
 import {
     useEffect,
@@ -21,6 +19,15 @@ import {
     type ReactNode,
 } from 'react';
 import { Editor } from '@/components/billing-ui';
+import {
+    FilterBar,
+    FilterBreak,
+    FilterDate,
+    FilterSearch,
+    FilterSummary,
+    completeDate,
+    type FilterChip,
+} from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -41,7 +48,10 @@ export type FilterField = {
     type?: 'date';
 };
 export const statusOptions = (values: string[]): Option[] =>
-    values.map((value) => ({ value, label: value.replaceAll('_', ' ') }));
+    values.map((value) => ({
+        value,
+        label: value.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()),
+    }));
 export function timestamp(value?: string | null, time = false) {
     if (!value) return '—';
     const date = new Date(
@@ -183,128 +193,173 @@ export function MetricCards({ stats }: { stats: Record<string, ReactNode> }) {
         </div>
     );
 }
+/** Filter bar for the audit, payment, invoice and subscription records. Filters apply on their own. */
 export function FiltersToolbar({
     filters,
     fields = [],
+    total,
+    noun,
     searchLabel = 'Search records',
     showDates = false,
 }: {
     filters: Filters;
     fields?: FilterField[];
+    total: number;
+    noun: string;
     searchLabel?: string;
     showDates?: boolean;
 }) {
-    const { url } = usePage();
-    const path = url.split('?')[0];
-    const [values, setValues] = useState<Filters>(filters);
+    const path = usePage().url.split('?')[0];
+    const current = (key: string) => String(filters[key] ?? '');
+    const [search, setSearch] = useState(current('search'));
+    const [from, setFrom] = useState(current('from'));
+    const [to, setTo] = useState(current('to'));
     const [busy, setBusy] = useState(false);
-    useEffect(() => {
-        setValues(filters);
-    }, [JSON.stringify(filters)]);
-    useEffect(() => {
-        const start = router.on('start', () => setBusy(true));
-        const end = router.on('finish', () => setBusy(false));
-        return () => {
-            start();
-            end();
+    const timer = useRef<number | undefined>(undefined);
+    const progress = {
+        onStart: () => setBusy(true),
+        onFinish: () => setBusy(false),
+    };
+    const datesReady = (a: string, b: string) =>
+        completeDate(a) && completeDate(b) && !(a && b && b < a);
+    const cancelPending = () => {
+        window.clearTimeout(timer.current);
+        timer.current = undefined;
+    };
+    const apply = (next: Filters) => {
+        cancelPending();
+        const merged: Filters = {
+            ...filters,
+            search: search.trim(),
+            ...(datesReady(from, to) ? { from, to } : {}),
+            ...next,
+            page: '',
+            cursor: '',
         };
-    }, []);
-    const submit = () =>
         router.get(
             path,
             Object.fromEntries(
-                Object.entries(values).filter(
-                    ([key, value]) =>
-                        !['page', 'cursor'].includes(key) &&
-                        value !== '' &&
-                        value != null,
+                Object.entries(merged).filter(
+                    ([, value]) => value !== '' && value != null,
                 ),
             ),
-            { preserveScroll: true, preserveState: true },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                replace: true,
+                ...progress,
+            },
         );
-    return (
-        <form
-            className="platform-toolbar"
-            aria-label="Record filters"
-            aria-busy={busy}
-            onSubmit={(e) => {
-                e.preventDefault();
-                submit();
-            }}
+    };
+    // Typing applies after a short pause, without a request per keystroke.
+    const applySoon = (next: Filters, delay: number) => {
+        cancelPending();
+        timer.current = window.setTimeout(() => apply(next), delay);
+    };
+    const changeDates = (nextFrom: string, nextTo: string) => {
+        setFrom(nextFrom);
+        setTo(nextTo);
+        cancelPending();
+        if (datesReady(nextFrom, nextTo))
+            applySoon({ from: nextFrom, to: nextTo }, 600);
+    };
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+    // Follow the address bar (Back, links), but never overwrite what is being typed.
+    useEffect(() => {
+        if (timer.current === undefined) setSearch(current('search'));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filters.search]);
+    useEffect(() => {
+        if (timer.current !== undefined) return;
+        setFrom(current('from'));
+        setTo(current('to'));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filters.from, filters.to]);
+
+    const chips: FilterChip[] = [
+        ...(current('search')
+            ? [
+                  {
+                      label: `Search: “${current('search')}”`,
+                      onRemove: () => {
+                          setSearch('');
+                          apply({ search: '' });
+                      },
+                  },
+              ]
+            : []),
+        ...fields
+            .filter((field) => current(field.key))
+            .map((field) => ({
+                label: `${field.label}: ${field.options?.find((o) => o.value === current(field.key))?.label ?? current(field.key)}`,
+                onRemove: () => apply({ [field.key]: '' }),
+            })),
+        ...(showDates
+            ? (['from', 'to'] as const)
+                  .filter((key) => current(key))
+                  .map((key) => ({
+                      label: `${key === 'from' ? 'From' : 'To'}: ${timestamp(`${current(key)}T00:00:00+08:00`)}`,
+                      onRemove: () => {
+                          (key === 'from' ? setFrom : setTo)('');
+                          apply({ [key]: '' });
+                      },
+                  }))
+            : []),
+    ];
+    const select = (field: FilterField) => (
+        <select
+            key={field.key}
+            aria-label={`Filter ${field.label.toLowerCase()}`}
+            value={current(field.key)}
+            data-active={current(field.key) !== ''}
+            onChange={(e) => apply({ [field.key]: e.target.value })}
         >
-            <label className="platform-search-field">
-                <span>
-                    <Search size={14} />
-                    {searchLabel}
-                </span>
-                <input
-                    type="search"
-                    value={values.search ?? ''}
-                    maxLength={150}
-                    placeholder="Search…"
-                    onChange={(e) =>
-                        setValues({ ...values, search: e.target.value })
-                    }
-                />
-            </label>
-            {fields.map((field) => (
-                <label key={field.key}>
-                    <span>{field.label}</span>
-                    <select
-                        aria-label={field.label}
-                        value={values[field.key] ?? ''}
-                        onChange={(e) =>
-                            setValues({
-                                ...values,
-                                [field.key]: e.target.value,
-                            })
-                        }
-                    >
-                        <option value="">
-                            All {field.label.toLowerCase()}
-                        </option>
-                        {field.options?.map((o) => (
-                            <option key={o.value} value={o.value}>
-                                {o.label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
+            <option value="">{field.label}: all</option>
+            {field.options?.map((o) => (
+                <option key={o.value} value={o.value}>
+                    {o.label}
+                </option>
             ))}
-            {showDates &&
-                ['from', 'to'].map((key) => (
-                    <label key={key}>
-                        <span>
-                            {key === 'from' ? 'From date' : 'To date'} · MYT
-                        </span>
-                        <input
-                            type="date"
-                            value={values[key] ?? ''}
-                            onChange={(e) =>
-                                setValues({ ...values, [key]: e.target.value })
-                            }
+        </select>
+    );
+    return (
+        <div>
+            <FilterBar label={`Filter ${noun}s`} busy={busy}>
+                <FilterSearch
+                    label={`Search ${noun}s`}
+                    placeholder={searchLabel}
+                    maxLength={150}
+                    value={search}
+                    onChange={(value) => {
+                        setSearch(value);
+                        applySoon({ search: value.trim() }, 350);
+                    }}
+                    onEnter={() => apply({ search: search.trim() })}
+                />
+                {fields.slice(0, 2).map(select)}
+                <FilterBreak />
+                {fields.slice(2).map(select)}
+                {showDates && (
+                    <>
+                        <FilterDate
+                            label="From"
+                            value={from}
+                            max={to}
+                            onChange={(value) => changeDates(value, to)}
                         />
-                    </label>
-                ))}
-            <div className="platform-toolbar-actions">
-                <Button type="submit" disabled={busy}>
-                    <Filter size={14} />
-                    {busy ? 'Loading…' : 'Apply filters'}
-                </Button>
+                        <FilterDate
+                            label="To"
+                            value={to}
+                            min={from}
+                            onChange={(value) => changeDates(from, value)}
+                        />
+                    </>
+                )}
                 <Button
                     type="button"
                     variant="outline"
-                    onClick={() =>
-                        router.get(path, {}, { preserveScroll: true })
-                    }
-                >
-                    <X size={14} />
-                    Reset
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => router.reload()}
+                    className="hq-toolbar-button"
+                    onClick={() => router.reload(progress)}
                     disabled={busy}
                     title="Refresh records"
                 >
@@ -314,8 +369,36 @@ export function FiltersToolbar({
                     />
                     Refresh
                 </Button>
-            </div>
-        </form>
+            </FilterBar>
+            <FilterSummary
+                chips={chips}
+                onClear={() => {
+                    cancelPending();
+                    setSearch('');
+                    setFrom('');
+                    setTo('');
+                    router.get(
+                        path,
+                        {},
+                        {
+                            preserveScroll: true,
+                            preserveState: true,
+                            replace: true,
+                            ...progress,
+                        },
+                    );
+                }}
+            >
+                {busy ? (
+                    'Updating…'
+                ) : (
+                    <>
+                        <strong>{total.toLocaleString()}</strong> {noun}
+                        {total === 1 ? '' : 's'}
+                    </>
+                )}
+            </FilterSummary>
+        </div>
     );
 }
 

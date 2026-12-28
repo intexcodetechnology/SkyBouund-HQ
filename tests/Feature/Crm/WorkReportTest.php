@@ -37,14 +37,16 @@ beforeEach(function () {
     $this->agent = ($this->member)('Agent One', 'agent');
     PaidWorkspace::create($this->org, $this->manager);
     $this->payload = ['display_name' => 'Example Customer', 'phone' => '+60123456789', 'ic' => '900101101234', 'lifecycle_status' => 'pending', 'action_status' => 'new', 'do_not_call' => false];
-    $this->add = function (string $name = 'Example Customer'): string {
-        $this->actingAs($this->manager)->post('/customers', [...$this->payload, 'display_name' => $name])->assertSessionHasNoErrors();
+    // Customers belong to whoever adds them; agents can only work their own.
+    $this->add = function (string $name = 'Example Customer', ?User $by = null): string {
+        $this->actingAs($by ?? $this->manager)->post('/customers', [...$this->payload, 'display_name' => $name])->assertSessionHasNoErrors();
 
         return DB::table('customers')->where('display_name', $name)->value('id');
     };
     $this->outcome = function (User $user, string $customer, string $status) {
         $version = DB::table('customers')->where('id', $customer)->value('version');
-        $this->actingAs($user)->patch("/customers/$customer/outcome", ['action_status' => $status, 'version' => $version])->assertSessionHasNoErrors();
+        // A redirect means it saved: a customer the user may not see answers 404, which has no session errors.
+        $this->actingAs($user)->patch("/customers/$customer/outcome", ['action_status' => $status, 'version' => $version])->assertRedirect()->assertSessionHasNoErrors();
         $this->travel(1)->minutes();
     };
     $this->report = fn (User $user, string $query = '') => $this->actingAs($user)->get('/reports'.$query)->assertOk()->inertiaProps();
@@ -52,22 +54,27 @@ beforeEach(function () {
 });
 
 it('counts each customer once under the last result the user set', function () {
-    $customer = ($this->add)();
+    $customer = ($this->add)('Example Customer', $this->agent);
     ($this->outcome)($this->agent, $customer, 'interested');
     ($this->outcome)($this->agent, $customer, 'closed');
     $props = ($this->report)($this->agent);
     expect($props['performance'])->toHaveCount(1);
     $agent = ($this->row)($props, $this->agent);
     expect($agent['customers'])->toBe(1)->and($agent['results']['closed'])->toBe(1)->and($agent['results']['interested'])->toBe(0);
-    expect($props['totals']['customers'])->toBe(1)->and($props['records']['total'])->toBe(2);
+    // Added, then two status changes.
+    expect($props['totals']['customers'])->toBe(1)->and($props['records']['total'])->toBe(3);
     expect($props['records']['data'][0])->toMatchArray(['customer' => 'Example Customer', 'from' => 'Interested', 'to' => 'Closed']);
+    ($this->add)('Manager Customer');
     $manager = ($this->report)($this->manager);
-    expect(($this->row)($manager, $this->manager)['results']['new'])->toBe(1)->and($manager['records']['total'])->toBe(1);
+    expect(($this->row)($manager, $this->manager)['results']['new'])->toBe(1)->and(($this->row)($manager, $this->agent)['results']['closed'])->toBe(1);
+    expect($manager['records']['total'])->toBe(4);
 });
 
 it('records the status chosen in the full customer form, only when it changes', function () {
-    $customer = ($this->add)();
-    $this->actingAs($this->agent)->patch('/customers/'.$customer, [...$this->payload, 'ic' => '', 'action_status' => 'follow_up', 'remind_in_months' => 1, 'version' => 1])->assertSessionHasNoErrors();
+    $customer = ($this->add)('Example Customer', $this->agent);
+    // Audit times are whole seconds; a later minute keeps "Added (New)" from tying with the change.
+    $this->travel(1)->minutes();
+    $this->actingAs($this->agent)->patch('/customers/'.$customer, [...$this->payload, 'ic' => '', 'action_status' => 'follow_up', 'remind_in_months' => 1, 'version' => 1])->assertRedirect()->assertSessionHasNoErrors();
     $this->travel(1)->minutes();
     $this->patch('/customers/'.$customer, [...$this->payload, 'ic' => '', 'action_status' => 'follow_up', 'version' => 2])->assertSessionHasNoErrors();
     $props = ($this->report)($this->agent);
@@ -93,21 +100,41 @@ it('uses Malaysian calendar days and defaults to the current month', function ()
     expect(array_column($november['records']['data'], 'customer'))->toBe(['November Customer']);
 });
 
-it('shows every account only its own work, managers included', function () {
+it('shows agents only their own work, and admins the whole branch or one agent', function () {
     ($this->add)('Manager Only');
-    $own = ($this->add)('Agent Customer');
+    $own = ($this->add)('Agent Customer', $this->agent);
     ($this->outcome)($this->agent, $own, 'interested');
-    foreach ([[$this->agent, 'Agent Customer', 'Manager Only', 'Agent One', 'Manager'], [$this->manager, 'Manager Only', 'Interested', 'Manager', 'Agent One']] as [$user, $mine, $hidden, $name, $other]) {
-        foreach (['', '?agent='.($user->is($this->agent) ? $this->manager->id : $this->agent->id)] as $query) {
-            $props = ($this->report)($user, $query);
-            expect($props)->not->toHaveKeys(['managesTeam', 'agents', 'customers']);
-            expect(array_column($props['performance'], 'id'))->toBe([$user->id]);
-            expect(array_column($props['records']['data'], 'customer'))->toContain($mine);
-        }
-        expect($this->get('/reports/work.csv?agent='.$this->manager->id)->assertOk()->getContent())->toContain($mine)->not->toContain($hidden)->not->toContain('60123456789');
-        expect($this->get('/reports/performance.csv')->assertOk()->getContent())->toContain($name)->not->toContain($other);
-        $this->get('/reports/work.pdf')->assertOk();
+    $customers = fn (array $props) => array_column($props['records']['data'], 'customer');
+
+    // An agent's address can name anyone: the report stays theirs.
+    foreach (['', '?agent='.$this->manager->id] as $query) {
+        $props = ($this->report)($this->agent, $query);
+        expect($props)->not->toHaveKeys(['managesTeam', 'agents', 'customers'])->and($props['isAdmin'])->toBeFalse()->and($props['agentOptions'])->toBe([]);
+        expect(array_column($props['performance'], 'id'))->toBe([$this->agent->id]);
+        expect($customers($props))->toContain('Agent Customer')->not->toContain('Manager Only');
     }
+    expect($this->get('/reports/work.csv?agent='.$this->manager->id)->assertOk()->getContent())->toContain('Agent Customer')->not->toContain('Manager Only')->not->toContain('60123456789');
+    expect($this->get('/reports/performance.csv')->assertOk()->getContent())->toContain('Agent One')->not->toContain('Manager');
+    $this->get('/reports/work.pdf')->assertOk();
+
+    // An Admin sees everyone, or narrows the report to one agent.
+    $all = ($this->report)($this->manager);
+    expect($all['isAdmin'])->toBeTrue()->and(array_column($all['performance'], 'id'))->toEqualCanonicalizing([$this->manager->id, $this->agent->id]);
+    expect($customers($all))->toContain('Agent Customer')->toContain('Manager Only');
+    $one = ($this->report)($this->manager, '?agent='.$this->agent->id);
+    expect(array_column($one['performance'], 'id'))->toBe([$this->agent->id])->and($customers($one))->not->toContain('Manager Only');
+    expect($this->get('/reports/work.csv?agent='.$this->agent->id)->assertOk()->getContent())->toContain('Agent Customer')->not->toContain('Manager Only');
+    expect($this->get('/reports/performance.csv')->assertOk()->getContent())->toContain('Agent One')->toContain('Manager');
+    $this->get('/reports/work.pdf')->assertOk();
+
+    // Team reports name the agent on every record; a single agent's report does not need to.
+    $heading = fn (string $query) => strtok(ltrim($this->get('/reports/work.csv'.$query)->assertOk()->getContent(), "\xEF\xBB\xBF"), "\n");
+    expect($heading(''))->toBe('Date,Agent,Customer,Activity,"Previous status","New status"');
+    expect($this->get('/reports/work.csv')->getContent())->toContain('"Agent One","Agent Customer"');
+    expect($heading('?agent='.$this->agent->id))->toBe('Date,Customer,Activity,"Previous status","New status"');
+    expect($all['team'])->toBeTrue()->and($one['team'])->toBeFalse()->and($all['records']['data'][0])->toHaveKey('agent');
+    $this->actingAs($this->agent);
+    expect($heading(''))->toBe('Date,Customer,Activity,"Previous status","New status"');
 });
 
 it('never reports other branches or organisations', function () {
@@ -119,7 +146,8 @@ it('never reports other branches or organisations', function () {
     }
     $props = ($this->report)($this->manager);
     expect($props['records']['total'])->toBe(0)->and($props['totals']['customers'])->toBe(0);
-    expect(($this->report)($this->manager, '?agent='.$outsider->id)['records']['total'])->toBe(0);
+    // A member of another branch cannot be chosen at all.
+    $this->actingAs($this->manager)->get('/reports?agent='.$outsider->id)->assertNotFound();
     expect($this->get('/reports/work.csv')->getContent())->not->toContain('Hidden Customer');
 });
 
@@ -128,7 +156,8 @@ it('does not count imports as agent work and keeps records of deleted customers'
     $imported = app(TenantContext::class)->within($this->org, $this->branch, function () {
         setPermissionsTeamId($this->org);
         try {
-            return app(CustomerService::class)->save(null, [...$this->payload, 'display_name' => 'Imported Customer'], $this->manager->id, 'import');
+            // Imported for the agent, so the customer is theirs to work.
+            return app(CustomerService::class)->save(null, [...$this->payload, 'display_name' => 'Imported Customer'], $this->agent->id, 'import');
         } finally {
             setPermissionsTeamId(null);
         }
@@ -176,4 +205,29 @@ it('gives existing agent roles access to their own report', function () {
     $this->actingAs($this->agent->fresh())->get('/reports')->assertForbidden();
     $migration->up();
     $this->actingAs($this->agent->fresh())->get('/reports')->assertOk();
+});
+
+it('reports contact and conversion rates, the trend, the previous period and overdue follow-ups', function () {
+    [$won, $missed, $later] = array_map(fn ($name) => ($this->add)($name), ['Won Customer', 'Missed Customer', 'Later Customer']);
+    ($this->outcome)($this->manager, $won, 'interested');
+    ($this->outcome)($this->manager, $won, 'closed');
+    ($this->outcome)($this->manager, $missed, 'no_answer');
+    ($this->outcome)($this->manager, $later, 'callback');
+    $task = fn (string $customer, string $due, string $title) => DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch,
+        'lead_id' => DB::table('leads')->where('customer_id', $customer)->value('id'), 'assigned_user_id' => $this->manager->id, 'title' => $title, 'status' => 'open', 'due_on' => $due, 'created_at' => now(), 'updated_at' => now()]);
+    $task($missed, '2026-12-15', 'Call again');
+    $task($later, '2026-12-18', 'Call back today');
+
+    $props = ($this->report)($this->manager);
+    expect($props['summary'])->toEqual(['worked' => 3, 'contacted' => 2, 'positive' => 1, 'closed' => 1, 'contact_rate' => 66.7, 'conversion_rate' => 50.0]);
+    expect($props['totals'])->toMatchArray(['overdue' => 1, 'due_today' => 1]);
+    expect($props['overdue'])->toHaveCount(1)->and($props['overdue'][0])->toMatchArray(['customer' => 'Missed Customer', 'title' => 'Call again', 'due_on' => '2026-12-15', 'days' => 3]);
+    expect($props['previous'])->toMatchArray(['period' => ['from' => '2026-11-13', 'to' => '2026-11-30'], 'worked' => 0, 'contact_rate' => null]);
+    expect($props['trend']['unit'])->toBe('day')->and($props['trend']['points'])->toHaveCount(18);
+    expect(end($props['trend']['points']))->toBe(['date' => '2026-12-18', 'worked' => 3, 'closed' => 1]);
+    expect($props['trend']['points'][0])->toBe(['date' => '2026-12-01', 'worked' => 0, 'closed' => 0]);
+
+    $months = ($this->report)($this->manager, '?from=2026-09-01&to=2026-12-18')['trend'];
+    expect($months['unit'])->toBe('month')->and(array_column($months['points'], 'date'))->toBe(['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01']);
+    expect(end($months['points'])['worked'])->toBe(3);
 });

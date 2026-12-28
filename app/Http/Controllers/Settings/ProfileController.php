@@ -25,7 +25,14 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
-        return Inertia::render('settings/profile', [
+        // My Profile has an entry in each role's folder (resources/js/pages/{super-admin,admin,agent}/profile.tsx).
+        $folder = match ($request->user()->portalRole()) {
+            'super_admin' => 'super-admin',
+            'agent', 'manager' => 'agent',
+            default => 'admin',
+        };
+
+        return Inertia::render($folder.'/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),

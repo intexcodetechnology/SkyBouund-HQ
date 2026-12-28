@@ -70,57 +70,6 @@ final class BillingService
             'payment_instructions' => $c['payment_instructions'] ?? ''];
     }
 
-    /**
-     * Record a plan an Admin has already paid for outside the app, and activate it now.
-     * A registration without an organisation gets a new workspace. An existing organisation
-     * switches plan immediately: its current subscription ends and unused time is not credited.
-     *
-     * @param  array{plan_id: string, cycle: string, amount: int|string, reference: string}  $data
-     */
-    public function recordPaidPlan(User $admin, User $buyer, array $data, string $company, ?string $organisation, ?Registration $registration = null): Subscription
-    {
-        return DB::connection('billing')->transaction(function () use ($admin, $buyer, $data, $company, $organisation, $registration) {
-            $config = app(BillingConfiguration::class);
-            $fail = fn (string $message) => throw ValidationException::withMessages(['plan_id' => $message]);
-            $plan = Plan::whereKey($data['plan_id'])->lockForUpdate()->first();
-            if (! $config->ready()) {
-                $fail('Complete System Configuration (invoice issuer and approved policies) before recording plan payments.');
-            }
-            if (! $plan || ! $config->available($plan, $data['cycle'])) {
-                $fail('This plan is not available for the selected billing cycle.');
-            }
-            $snapshot = $this->snapshot($plan, $data['cycle']);
-            if ($snapshot['total'] !== (int) $data['amount']) {
-                $fail('The price of this plan has changed. Refresh the page and check the amount paid.');
-            }
-            if ($organisation) {
-                DB::connection('billing')->table('organisations')->where('id', $organisation)->lockForUpdate()->firstOrFail();
-                if (app(BillingAccess::class)->current($organisation)?->plan_id === $plan->id) {
-                    $fail('This organization is already on this plan. Keep the current plan, or choose a different one.');
-                }
-                $running = Subscription::where('organisation_id', $organisation)->where('purchase_type', 'subscription')
-                    ->whereIn('status', ['active', 'past_due', 'suspended'])->where('period_end', '>', now())->lockForUpdate()->get();
-                if ($running->contains(fn ($s) => $s->period_start?->isFuture())) {
-                    $fail('This organization has already paid for a future renewal. Resolve that renewal before changing its plan.');
-                }
-                foreach ($running as $previous) {
-                    $previous->update(['status' => 'cancelled']);
-                    app(BillingAccess::class)->audit($admin->id, 'platform.subscription_replaced', $previous->id, $organisation, ['new_plan_id' => $plan->id]);
-                }
-            }
-            $order = Subscription::create([
-                'buyer_id' => $buyer->id, 'registration_id' => $registration?->id, 'organisation_id' => $organisation,
-                'plan_id' => $plan->id, 'cycle' => $data['cycle'], 'status' => 'pending_payment', 'snapshot' => $snapshot,
-                'billing_details' => ['company' => $company, 'email' => $buyer->email, 'address' => '', 'registration_number' => ''],
-            ]);
-            $payment = Payment::create(['subscription_id' => $order->id, 'status' => 'pending', 'amount' => $snapshot['total'], 'currency' => 'MYR', 'submitted_reference' => $data['reference']]);
-
-            // The normal approval path provisions the workspace, activates the period and issues the invoice.
-            return $this->review($admin, $payment->id, ['decision' => 'paid', 'amount' => $snapshot['total'], 'currency' => 'MYR',
-                'reference' => $data['reference'], 'note' => 'Recorded as paid by the Super Admin while adding an Admin.']);
-        }, 3);
-    }
-
     public function submit(Subscription $order, string $reference): Payment
     {
         return DB::connection('billing')->transaction(function () use ($order, $reference) {

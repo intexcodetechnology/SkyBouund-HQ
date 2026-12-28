@@ -36,7 +36,7 @@ final class EmailController extends Controller
         $user->forceFill(['pending_email' => $email])->save();
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Confirmation link sent to your new email.')]);
 
-        return to_route('profile.edit');
+        return back(fallback: route('profile.edit'));
     }
 
     public function confirm(Request $request, string $id, string $hash): RedirectResponse
@@ -74,7 +74,7 @@ final class EmailController extends Controller
         $request->user()->forceFill(['pending_email' => null])->save();
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Email change cancelled.')]);
 
-        return to_route('profile.edit');
+        return back(fallback: route('profile.edit'));
     }
 
     private function taken(User $user): RedirectResponse

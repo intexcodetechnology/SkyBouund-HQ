@@ -33,10 +33,11 @@
         <tr><td class="k">Period</td><td>{{ $period['from'] }} to {{ $period['to'] }}</td><td class="k">Generated</td><td>{{ $generated }} ({{ $timezone }})</td></tr>
     </table>
 
-    <h2>My results</h2>
+    <h2>{{ $team ? 'Results by agent' : 'My results' }}</h2>
     <table class="rows">
         <thead>
             <tr>
+                @if ($team)<th>Agent</th>@endif
                 <th class="num">Customers worked on</th>
                 @foreach ($outcomes as $label)<th class="num">{{ $label }}</th>@endforeach
                 <th class="num">Open follow-ups</th><th class="num">Overdue</th>
@@ -45,6 +46,7 @@
         <tbody>
             @foreach ($performance as $row)
                 <tr>
+                    @if ($team)<td>{{ $row['name'] }}</td>@endif
                     <td class="num">{{ $row['customers'] }}</td>
                     @foreach ($row['results'] as $count)<td class="num">{{ $count }}</td>@endforeach
                     <td class="num">{{ $row['open'] }}</td><td class="num">{{ $row['overdue'] }}</td>
@@ -52,7 +54,7 @@
             @endforeach
         </tbody>
     </table>
-    <p class="note">Each customer counts once, under the last result you set in the period. Follow-ups are as of today.</p>
+    <p class="note">Each customer counts once, under the last result {{ $team ? 'its agent set' : 'you set' }} in the period. Follow-ups are as of today.</p>
 
     <h2>Work records</h2>
     @if ($shortened)
@@ -60,11 +62,11 @@
     @endif
     @if (count($rows))
         <table class="rows">
-            <thead><tr><th>Date</th><th>Customer</th><th>Activity</th><th>Status change</th></tr></thead>
+            <thead><tr><th>Date</th>@if ($team)<th>Agent</th>@endif<th>Customer</th><th>Activity</th><th>Status change</th></tr></thead>
             <tbody>
                 @foreach ($rows as $row)
                     <tr>
-                        <td>{{ $row['local'] }}</td><td>{{ $row['customer'] }}</td><td>{{ $row['activity'] }}</td>
+                        <td>{{ $row['local'] }}</td>@if ($team)<td>{{ $row['agent'] }}</td>@endif<td>{{ $row['customer'] }}</td><td>{{ $row['activity'] }}</td>
                         <td>{{ $row['to'] ? ($row['from'] ? $row['from'].' → '.$row['to'] : $row['to']) : '—' }}</td>
                     </tr>
                 @endforeach

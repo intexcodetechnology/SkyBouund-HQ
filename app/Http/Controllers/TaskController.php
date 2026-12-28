@@ -10,6 +10,7 @@ use App\Models\Task;
 use App\Models\WhatsAppTemplate;
 use App\Services\AuditLog;
 use App\Services\Tenancy\TenantContext;
+use App\Services\WorkspaceAuthority;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,11 +25,8 @@ class TaskController extends Controller
     public function index(Request $request): Response
     {
         abort_unless($request->user()->can('tasks.view'), 403);
-        $scope = app(TenantContext::class)->current();
-        $agents = DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->select('u.id', 'u.name')->get();
 
-        return Inertia::render('tasks/index', [
-            'agents' => $agents,
+        return Inertia::render(app(WorkspaceAuthority::class)->page('catalogue-template', ['agent']), [
             'categories' => $request->user()->can('products.manage') ? ProductCategory::orderBy('name')->pluck('name') : [],
             'whatsapp' => WhatsAppTemplate::payloadFor($request->user()),
         ]);

@@ -12,7 +12,6 @@ use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\CustomerService;
 use App\Services\CustomerValidation;
-use App\Services\Tenancy\TenantContext;
 use App\Services\WorkspaceAuthority;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,12 +92,14 @@ class CustomerController extends Controller
             ->paginate(15)->withQueryString();
         app(AuditLog::class)->record($request->user()->id, 'customer.list_viewed', 'customer', metadata: ['count' => $customers->count()]);
 
-        return Inertia::render('customers/index', [
+        return Inertia::render(app(WorkspaceAuthority::class)->page('customers', ['agent']), [
             'customers' => $customers,
-            'agentOptions' => $admin ? DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', app(TenantContext::class)->current()['organisation_id'])->where('m.branch_id', app(TenantContext::class)->current()['branch_id'])->get(['u.id', 'u.name']) : [],
+            // Only people whose customers this Admin may open: themselves and their own team.
+            'agentOptions' => $admin ? DB::table('users')->whereIn('id', [$request->user()->id, ...app(AgentTeam::class)->members($request->user())])->orderBy('name')->get(['id', 'name']) : [],
             'filters' => [
                 'search' => $filters['search'] ?? '', 'status' => $filters['status'] ?? '', 'outcome' => $filters['outcome'] ?? '',
                 'dnc' => $filters['dnc'] ?? '', 'installed' => $filters['installed'] ?? '', 'sort' => $sort, 'list' => $list,
+                'agent' => (string) ($filters['agent'] ?? ''),
             ],
             'lists' => $lists->map(fn (CustomerList $item) => ['id' => $item->id, 'name' => $item->name, 'created_at' => $item->created_at->toIso8601String(), 'count' => $item->customers_count])->values(),
             'manual_count' => $manualCount,

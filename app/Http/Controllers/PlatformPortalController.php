@@ -3,20 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Billing\Payment;
-use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Models\User;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
-use App\Services\Billing\BillingConfiguration;
-use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,14 +24,14 @@ final class PlatformPortalController extends Controller
         $db = DB::connection('billing');
         app(BillingAccess::class)->audit($request->user()->id, 'platform.overview_viewed');
 
-        return Inertia::render('platform/overview', ['metrics' => [
+        return Inertia::render('super-admin/overview', ['metrics' => [
             'subscribers' => $db->table('pending_organisation_registrations')->count(),
-            'organizations' => $db->table('organisations')->count(),
+            'organizations' => $db->table('organisations')->where('workspace_status', '!=', 'deleted')->count(),
             'active_subscriptions' => Subscription::where('status', 'active')->where('period_start', '<=', now())->where('period_end', '>', now())->whereExists(fn ($q) => $q->selectRaw('1')->from('payment_transactions')->whereColumn('payment_transactions.subscription_id', 'subscriptions.id')->where('payment_transactions.status', 'paid'))->count(),
             'pending_payments' => Payment::whereIn('status', ['pending', 'processing'])->count(),
             'revenue_minor' => (int) Payment::where('status', 'paid')->where('currency', 'MYR')->where('provider', '!=', 'dummy')->sum('amount'),
             'test_receipts_minor' => (int) Payment::where('status', 'paid')->where('provider', 'dummy')->sum('amount'),
-'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
+            'cancelled_subscriptions' => Subscription::where('purchase_type', 'subscription')->where('status', 'cancelled')->count(),
             'successful_payments' => Payment::where('status', 'paid')->count(),
             'monthly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfMonth())->where('verified_at', '<', now()->startOfMonth()->addMonth())->sum('amount'),
             'yearly_verified_minor' => (int) Payment::where('status', 'paid')->where('provider', '!=', 'dummy')->where('currency', 'MYR')->where('verified_at', '>=', now()->startOfYear())->where('verified_at', '<', now()->startOfYear()->addYear())->sum('amount'),
@@ -70,99 +66,8 @@ final class PlatformPortalController extends Controller
         $data = app(PlatformPresentation::class)->directory($request, $section);
         app(BillingAccess::class)->audit($request->user()->id, 'platform.directory_viewed', metadata: ['section' => $section, 'count' => count($data['rows'])]);
 
-        return Inertia::render('platform/directory', ['section' => $section, ...$data,
-            'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : [],
-            'plans' => $section === 'Users' ? app(PlatformPresentation::class)->plans() : [],
-            'billingReady' => app(BillingConfiguration::class)->ready()]);
-    }
-
-    /**
-     * Add an Admin with the plan they paid for. They either get a new organisation on that plan, or
-     * join an existing one, which keeps its current plan unless a different paid plan is chosen.
-     */
-    public function storeUser(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|lowercase|email|max:255|unique:billing.users,email',
-            'workspace' => 'nullable|in:new,existing',
-            'organisation_id' => 'exclude_if:workspace,new|required|uuid',
-            'branch_id' => 'exclude_if:workspace,new|required|uuid',
-            'group_id' => 'exclude_if:workspace,new|nullable|uuid',
-            'company_name' => 'exclude_unless:workspace,new|required|string|max:255',
-            'plan_id' => 'nullable|required_if:workspace,new|uuid',
-            'cycle' => 'nullable|required_with:plan_id|in:monthly,yearly',
-            'amount' => 'nullable|required_with:plan_id|integer|min:1',
-            'reference' => 'nullable|required_with:plan_id|string|max:180',
-            'password' => ['required', 'string', PasswordRule::default(), 'confirmed'],
-        ]);
-        $user = DB::connection('billing')->transaction(function () use ($request, $data) {
-            $db = DB::connection('billing');
-            $paid = ! empty($data['plan_id']);
-            if (($data['workspace'] ?? null) === 'new') {
-                $user = $this->createAdmin($data);
-                // The Admin has not accepted the policies themselves, so no acceptance is recorded for them.
-                $registration = Registration::create(['user_id' => $user->id, 'plan_id' => $this->planId($data['plan_id']), 'cycle' => $data['cycle'],
-                    'company_name' => $data['company_name'], 'legal_acceptance' => ['recorded_by' => $request->user()->id, 'accepted_at' => null]]);
-                $order = app(BillingService::class)->recordPaidPlan($request->user(), $user, $data, $data['company_name'], null, $registration);
-                app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $order->organisation_id, ['role' => 'admin', 'plan_id' => $data['plan_id']]);
-
-                return $user;
-            }
-            $organisation = $db->table('organisations')->where('id', $data['organisation_id'])->lockForUpdate()->first();
-            if (! $organisation || $organisation->workspace_status === 'suspended') {
-                throw ValidationException::withMessages(['organisation_id' => 'Choose an organization that is not suspended.']);
-            }
-            if (! $db->table('branches')->where('organisation_id', $organisation->id)->where('id', $data['branch_id'])->exists()) {
-                throw ValidationException::withMessages(['branch_id' => 'Choose a branch that belongs to this organization.']);
-            }
-            if (! empty($data['group_id']) && ! $db->table('workspace_groups')->where('organisation_id', $organisation->id)->where('branch_id', $data['branch_id'])->where('id', $data['group_id'])->exists()) {
-                throw ValidationException::withMessages(['group_id' => 'Choose a group that belongs to this branch.']);
-            }
-            $seats = app(PlatformPresentation::class)->seats($organisation->id);
-            if (! $paid && $seats['shared_limit'] !== null && $seats['shared_used'] >= $seats['shared_limit']) {
-                throw ValidationException::withMessages(['organisation_id' => "All {$seats['shared_limit']} shared seats of this organization are in use. Extra seats that belong to an Admin are only for their agents. Choose a larger plan."]);
-            }
-            $user = $this->createAdmin($data);
-            $db->table('organisation_members')->insert(['organisation_id' => $organisation->id, 'user_id' => $user->id, 'is_admin' => true, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-            $db->table('branch_memberships')->insert(['organisation_id' => $organisation->id, 'branch_id' => $data['branch_id'], 'group_id' => $data['group_id'] ?? null, 'user_id' => $user->id, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-            $db->table('model_has_roles')->insert(['organisation_id' => $organisation->id, 'role_id' => $this->workspaceRoleId($organisation->id, 'organization_admin'), 'model_type' => $user->getMorphClass(), 'model_id' => $user->id]);
-            app(BillingAccess::class)->audit($request->user()->id, 'platform.user_created', (string) $user->id, $organisation->id, ['role' => 'admin', 'branch_id' => $data['branch_id'], 'group_id' => $data['group_id'] ?? null]);
-            if ($paid) {
-                // Runs after the Admin joins, so the new plan must have a seat for them too.
-                app(BillingService::class)->recordPaidPlan($request->user(), $user, $data, $organisation->name, $organisation->id);
-                $capacity = app(AgentCapacity::class);
-                if ($capacity->overflow($capacity->seats($organisation->id, app(BillingAccess::class)->current($organisation->id))) > 0) {
-                    throw ValidationException::withMessages(['plan_id' => 'This plan does not have enough seats for the accounts already in this organization.']);
-                }
-            }
-
-            return $user;
-        });
-        // The new owner of this address confirms it before the workspace opens.
-        $user->sendEmailVerificationNotification();
-
-        return back()->with('flash_title', 'Admin added')
-            ->with('success', "{$user->name} can sign in after verifying {$user->email}.");
-    }
-
-    /** @param array<string, mixed> $data */
-    private function createAdmin(array $data): User
-    {
-        $user = new User(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
-        $user->setConnection('billing');
-        $user->forceFill(['account_status' => 'active'])->save();
-
-        return $user;
-    }
-
-    private function planId(string $id): string
-    {
-        if (! DB::connection('billing')->table('subscription_plans')->where('id', $id)->exists()) {
-            throw ValidationException::withMessages(['plan_id' => 'Choose an available plan.']);
-        }
-
-        return $id;
+        return Inertia::render('super-admin/users', ['section' => $section, ...$data,
+            'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : []]);
     }
 
     /**
@@ -174,7 +79,7 @@ final class PlatformPortalController extends Controller
         $data = $request->validate(['admin_user_id' => 'nullable|integer', 'extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
         $message = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
             $db = DB::connection('billing');
-            $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
             abort_unless($org, 404);
             $capacity = app(AgentCapacity::class);
             $current = app(BillingAccess::class)->current($organisation);
@@ -204,21 +109,6 @@ final class PlatformPortalController extends Controller
         return back()->with('flash_title', 'Seats updated')->with('success', $message);
     }
 
-    /** Find the organisation's role, creating it with full workspace permissions if it is missing. */
-    private function workspaceRoleId(string $organisation, string $name): int
-    {
-        $db = DB::connection('billing');
-        if ($id = $db->table('roles')->where('organisation_id', $organisation)->where('name', $name)->where('guard_name', 'web')->value('id')) {
-            return $id;
-        }
-        $id = $db->table('roles')->insertGetId(['organisation_id' => $organisation, 'name' => $name, 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
-        foreach ($db->table('permissions')->where('guard_name', 'web')->pluck('id') as $permission) {
-            $db->table('role_has_permissions')->insert(['role_id' => $id, 'permission_id' => $permission]);
-        }
-
-        return $id;
-    }
-
     /**
      * Delete an Admin, Manager or Agent account. Audit, billing and CRM records keep foreign keys
      * to the user, so the row is retained as a closed, unusable account rather than removed.
@@ -233,7 +123,8 @@ final class PlatformPortalController extends Controller
             $roles = $db->table('model_has_roles as m')->join('roles as r', 'r.id', '=', 'm.role_id')
                 ->where('m.model_id', $target->id)->where('m.model_type', $target->getMorphClass())->pluck('r.name');
             abort_unless($roles->intersect(array_merge(...array_values(PlatformPresentation::WORKSPACE_ROLES)))->isNotEmpty(), 422, 'Only Admin, Manager and Agent accounts can be deleted.');
-            if ($db->table('pending_organisation_registrations')->where('user_id', $target->id)->exists()) {
+            if ($db->table('pending_organisation_registrations as r')->leftJoin('organisations as o', 'o.id', '=', 'r.organisation_id')->where('r.user_id', $target->id)
+                ->where(fn ($q) => $q->whereNull('o.id')->orWhere('o.workspace_status', '!=', 'deleted'))->exists()) {
                 throw ValidationException::withMessages(['reason' => 'This Admin owns the workspace subscription. Cancel or transfer the subscription before deleting the owner.']);
             }
             $organisations = $db->table('branch_memberships')->where('user_id', $target->id)->distinct()->pluck('organisation_id');
@@ -249,6 +140,36 @@ final class PlatformPortalController extends Controller
         });
 
         return back()->with('flash_title', 'Account deleted')->with('success', "{$name} has been deleted and can no longer sign in.");
+    }
+
+    /**
+     * Delete an organisation. Invoices, payments, CRM and audit records keep foreign keys to it, so
+     * the row is retained as a closed workspace that nobody can open, renew or reactivate.
+     */
+    public function destroyOrganisation(Request $request, string $organisation): RedirectResponse
+    {
+        $data = $request->validate(['reason' => 'required|string|max:2000']);
+        $name = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
+            $db = DB::connection('billing');
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
+            abort_unless($org !== null, 404);
+            $orders = Subscription::where('organisation_id', $organisation)->lockForUpdate()->pluck('id');
+            $unsettled = fn () => Payment::whereIn('subscription_id', $orders)->whereIn('status', ['pending', 'processing']);
+            if ($unsettled()->where('provider', '!=', 'dummy')->exists()) {
+                throw ValidationException::withMessages(['reason' => 'This organization has a payment waiting for review. Approve or reject it on the Payments page first.']);
+            }
+            $unsettled()->update(['status' => 'cancelled']);
+            Subscription::whereIn('id', $orders)->whereIn('status', ['active', 'past_due', 'suspended', 'pending_payment', 'pending_registration', 'pending_verification'])->update(['status' => 'cancelled']);
+            foreach (['branch_memberships', 'organisation_members'] as $table) {
+                $db->table($table)->where('organisation_id', $organisation)->update(['active' => false, 'updated_at' => now()]);
+            }
+            $db->table('organisations')->where('id', $organisation)->update(['workspace_status' => 'deleted', 'updated_at' => now()]);
+            app(BillingAccess::class)->audit($request->user()->id, 'platform.organisation_deleted', $organisation, $organisation, ['name' => $org->name, 'reason' => $data['reason']]);
+
+            return $org->name;
+        });
+
+        return back()->with('flash_title', 'Organization deleted')->with('success', "{$name} has been deleted. Its members can no longer open the workspace.");
     }
 
     public function user(Request $request, int $user): RedirectResponse

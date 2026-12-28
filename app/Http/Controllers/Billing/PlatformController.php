@@ -28,16 +28,23 @@ final class PlatformController extends Controller
         $presentation = app(PlatformPresentation::class);
         $configuration = app(BillingConfiguration::class);
         $data = match ($section) {
-            'Audit' => $presentation->audit($request),
             'Plans', 'Configuration' => ['rows' => [], 'stats' => [], 'filters' => [], 'total' => 0, 'page' => 1, 'hasMore' => false],
             default => $presentation->management($request, $section),
         };
         app(BillingAccess::class)->audit($request->user()->id, 'platform.management_viewed', metadata: ['section' => $section]);
 
-        return Inertia::render('platform/billing', [
-            ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required', 'extra_agent_monthly_amount'])) : [], 'ready' => $configuration->ready(),
+        // Each Super Admin menu has its own page file (resources/js/pages/super-admin).
+        $page = match ($section) {
+            'Organizations' => 'organizations',
+            'Plans', 'Subscriptions' => 'subscriptions-plans',
+            'Configuration' => 'configuration',
+            default => 'payments-invoices',
+        };
+
+        return Inertia::render('super-admin/'.$page, [
+            ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required', 'extra_agent_monthly_amount', 'region_timezone', 'region_date_format', 'region_time_format', 'region_phone_country_code'])) : [], 'ready' => $configuration->ready(),
             'plans' => in_array($section, ['Plans', 'Configuration']) ? $configuration->catalogPlans() : [],
-            'organizationOptions' => $section === 'Organizations' ? DB::connection('billing')->table('organisations')->orderBy('name')->limit(1000)->get(['id', 'name']) : [],
+            'timezones' => $section === 'Configuration' ? timezone_identifiers_list() : [],
             'systemStatus' => ['dummy_enabled' => $configuration->dummyEnabled(), 'mail_configured' => ! in_array(config('mail.default'), ['log', 'array'], true),
                 'infrastructure' => $section === 'Configuration' ? ['database' => DB::connection('billing')->getDriverName(), 'timezone' => config('app.timezone'), 'storage' => config('filesystems.default'), 'queue' => config('queue.default'), 'mailer' => config('mail.default'), 'session' => config('session.driver')] : [],
                 'email_queue' => $section === 'Configuration' ? DB::connection('billing')->table('billing_email_outbox')->select('status', DB::raw('COUNT(*) as total'))->groupBy('status')->pluck('total', 'status') : [],
@@ -57,6 +64,8 @@ final class PlatformController extends Controller
             'terms_updated_at' => 'nullable|date_format:Y-m-d', 'privacy_updated_at' => 'nullable|date_format:Y-m-d',
             'policy_version' => 'nullable|string|max:100', 'policies_approved' => 'required|boolean', 'phone_required' => 'required|boolean',
             'extra_agent_monthly_amount' => 'sometimes|integer|min:1|max:1000000000',
+            'region_timezone' => 'sometimes|required|timezone', 'region_date_format' => 'sometimes|required|in:DD/MM/YYYY,MM/DD/YYYY,YYYY-MM-DD',
+            'region_time_format' => 'sometimes|required|in:12,24', 'region_phone_country_code' => ['sometimes', 'required', 'regex:/^[1-9][0-9]{0,3}$/'],
         ]);
         if ($data['policies_approved']) {
             $r->validate(['terms_content' => 'required|string', 'privacy_content' => 'required|string', 'policy_version' => 'required|string']);
@@ -181,7 +190,7 @@ final class PlatformController extends Controller
         $data = $r->validate(['status' => 'required|in:ready,suspended', 'reason' => 'required|string|max:2000']);
         DB::connection('billing')->transaction(function () use ($r, $organisation, $data) {
             $db = DB::connection('billing');
-            $org = $db->table('organisations')->where('id', $organisation)->lockForUpdate()->first();
+            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
             abort_unless($org !== null, 404);
             $db->table('organisations')->where('id', $organisation)->update(['workspace_status' => $data['status'], 'updated_at' => now()]);
             app(BillingAccess::class)->audit($r->user()->id, 'organisation.'.$data['status'], $organisation, $organisation, ['reason' => $data['reason']]);

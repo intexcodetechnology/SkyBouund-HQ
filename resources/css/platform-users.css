@@ -280,37 +280,6 @@
     opacity: 0.4;
     cursor: not-allowed;
 }
-.hq-password-input {
-    position: relative;
-}
-.hq-password-input input {
-    padding-right: 40px;
-}
-.hq-password-input button {
-    position: absolute;
-    top: 50%;
-    right: 8px;
-    transform: translateY(-50%);
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    color: var(--muted-foreground);
-}
-.hq-password-input button:hover {
-    color: var(--brand-text);
-    background: var(--accent);
-}
-.hq-password-help {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
-    font-size: 11px;
-    color: var(--muted-foreground);
-}
 
 /* ---------- User details dialog ---------- */
 .hq-user-dialog .hq-user-dialog-avatar {
@@ -387,40 +356,20 @@
     border-top: 1px solid var(--border);
 }
 
-/* ---------- Organizations page ---------- */
-.hq-org-steps,
-.hq-org-assign {
-    display: grid;
-    gap: 14px;
+/* Users page List layout: one compact row per account. */
+.hq-user-list-avatar {
+    flex: none;
+    font-size: 11px;
 }
-.hq-org-steps > *,
-.hq-org-assign > *,
-.hq-org-assign .hq-field,
-.hq-org-assign select {
-    min-width: 0;
-    max-width: 100%;
+.hq-user-list small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
-.hq-org-steps input:disabled,
-.hq-org-assign select:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-.hq-org-hint {
-    margin-top: 10px;
-}
-.hq-org-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 16px;
-}
-@media (min-width: 1024px) {
-    .hq-org-steps {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .hq-org-assign {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+@media (max-width: 640px) {
+    .hq-user-list li {
+        flex-wrap: wrap;
     }
 }
+

@@ -45,6 +45,7 @@ export function PersonCard({
     badge,
     lines,
     actions,
+    buttons,
     menu,
     showAvatar = true,
 }: {
@@ -58,6 +59,8 @@ export function PersonCard({
     badge?: ReactNode;
     lines: CardLine[];
     actions: ReactNode;
+    /** Show the actions as full buttons, the first one as the main action. */
+    buttons?: boolean;
     menu?: ReactNode;
 }) {
     return (
@@ -87,7 +90,9 @@ export function PersonCard({
                     </div>
                 ))}
             </dl>
-            <div className="person-card-actions">{actions}</div>
+            <div className="person-card-actions" data-buttons={buttons || undefined}>
+                {actions}
+            </div>
         </li>
     );
 }
@@ -96,7 +101,7 @@ export function PersonCards({ children }: { children: ReactNode }) {
     return <ul className="person-cards">{children}</ul>;
 }
 
-/** A text action in the card footer; `danger` for suspend or delete. */
+/** An action in the card footer; `danger` for suspend or delete. */
 export function CardAction({
     children,
     onClick,

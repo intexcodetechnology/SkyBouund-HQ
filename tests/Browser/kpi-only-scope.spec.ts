@@ -53,8 +53,8 @@ test('KPI styling is isolated from billing, profile, settings, security and admi
         }
     }
     await page.goto('/settings/profile');
-    await page.locator('.settings-edit-card>summary').click();
-    await expect(page.locator('.settings-edit-card')).toHaveAttribute(
+    await page.locator('.settings-edit-card>summary').first().click();
+    await expect(page.locator('.settings-edit-card').first()).toHaveAttribute(
         'open',
         '',
     );

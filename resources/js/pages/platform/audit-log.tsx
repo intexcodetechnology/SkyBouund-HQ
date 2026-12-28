@@ -8,6 +8,7 @@ import {
     timestamp,
     type Filters,
 } from '@/components/platform-ui';
+import { Panel } from '@/components/workspace';
 
 type Meta = string | number | boolean | null | { [key: string]: Meta } | Meta[];
 export type AuditRecord = {
@@ -64,9 +65,11 @@ function Metadata({ value }: { value: Meta }) {
 }
 export default function AuditLog(props: AuditProps) {
     return (
-        <>
+        <Panel className="hq-users-panel">
             <FiltersToolbar
                 filters={props.filters}
+                total={props.total}
+                noun="event"
                 searchLabel="Search event, actor, organization or resource"
                 showDates
                 fields={[
@@ -244,6 +247,6 @@ export default function AuditLog(props: AuditProps) {
                 nextCursor={props.nextCursor}
                 page={Number(props.filters.page ?? 1)}
             />
-        </>
+        </Panel>
     );
 }

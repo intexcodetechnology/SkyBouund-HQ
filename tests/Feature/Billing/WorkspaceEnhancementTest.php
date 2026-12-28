@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Support\ProductWorkbook;
 
 uses(DatabaseMigrations::class);
 beforeEach(function () {
@@ -162,6 +163,59 @@ it('previews product workbooks skips duplicates and persists only valid rows', f
     expect(DB::table('product_models')->where('model_code', 'TEST-1')->count())->toBe(1);
     $this->post('/products/import/confirm', ['id' => $response->json('id')])->assertNotFound();
 });
+it('imports product pictures placed in the workbook or selected as files', function () {
+    Storage::fake('local');
+    $this->actingAs($this->owner);
+    $rows = [
+        ProductImportController::HEADERS,
+        ['PIC-OVER', 'Over cells', 'Water', 'Floating picture', '10.00', '', ''],
+        ['PIC-IN', 'In cell', 'Water', 'In-cell picture', '11.00', '', ''],
+        ['PIC-FILE', 'By reference', 'Water', '', '12.00', 'Front View.JPG', ''],
+        ['pic-code', 'By code', 'Water', '', '13.00', '', ''],
+        ['NO-PIC', 'No picture', 'Water', '', '14.00', '', ''],
+        ['MISSING', 'Missing file', 'Water', '', '15.00', 'absent.png', ''],
+        ['LINK', 'Web link', 'Water', '', '16.00', 'https://example.test/a.png', ''],
+    ];
+    $workbook = ProductWorkbook::make($rows, floating: [2 => ProductWorkbook::png(255, 0, 0)], inCell: [3 => ProductWorkbook::png(0, 255, 0)]);
+    $response = $this->post('/products/import/preview', [
+        'file' => UploadedFile::fake()->createWithContent('catalogue.xlsx', $workbook),
+        'images' => [
+            UploadedFile::fake()->createWithContent('front view.jpg', ProductWorkbook::png(0, 0, 255)),
+            UploadedFile::fake()->createWithContent('PIC-CODE.png', ProductWorkbook::png(9, 9, 9)),
+        ],
+    ]);
+    $response->assertOk()->assertJsonPath('valid', 5)->assertJsonPath('with_images', 4)->assertJsonPath('invalid', 2)
+        ->assertJsonPath('errors.0.row', 7)->assertJsonPath('errors.1.row', 8);
+    $this->post('/products/import/confirm', ['id' => $response->json('id')])->assertRedirect()->assertSessionHasNoErrors();
+
+    $colour = function (string $code) {
+        $path = DB::table('product_models')->where('model_code', $code)->value('image_path');
+        expect($path)->toStartWith('product-images/'.$this->org.'/');
+        $image = imagecreatefromstring(Storage::disk('local')->get($path));
+
+        return imagecolorsforindex($image, imagecolorat($image, 1, 1));
+    };
+    expect($colour('PIC-OVER'))->toMatchArray(['red' => 255, 'green' => 0, 'blue' => 0])
+        ->and($colour('PIC-IN'))->toMatchArray(['red' => 0, 'green' => 255, 'blue' => 0])
+        ->and($colour('PIC-FILE'))->toMatchArray(['red' => 0, 'green' => 0, 'blue' => 255])
+        ->and($colour('pic-code'))->toMatchArray(['red' => 9, 'green' => 9, 'blue' => 9])
+        ->and(DB::table('product_models')->where('model_code', 'NO-PIC')->value('image_path'))->toBeNull()
+        ->and(Storage::disk('local')->allFiles('product-import'))->toBe([]);
+    $id = DB::table('product_models')->where('model_code', 'PIC-OVER')->value('id');
+    $this->get("/products/{$id}/image")->assertOk()->assertHeader('Content-Type', 'image/png');
+});
+it('saves a product picture chosen on the Add Product form', function () {
+    Storage::fake('local');
+    $this->actingAs($this->owner);
+    $data = ['category' => 'Water', 'name' => 'Pictured', 'model_code' => 'PICTURED-1', 'monthly_price' => '20.00', 'is_active' => '1'];
+    $this->post('/products', [...$data, 'image' => UploadedFile::fake()->createWithContent('p.png', ProductWorkbook::png())])->assertSessionHasNoErrors();
+    $product = DB::table('product_models')->where('model_code', 'PICTURED-1')->first();
+    expect($product->image_path)->not->toBeNull()->and(Storage::disk('local')->exists($product->image_path))->toBeTrue()
+        ->and((int) $product->version)->toBe(2);
+    $this->get("/products/{$product->id}/image")->assertOk();
+    $this->post('/products', [...$data, 'model_code' => 'PICTURED-2', 'image' => UploadedFile::fake()->create('notes.txt', 1, 'text/plain')])->assertSessionHasErrors('image');
+    expect(DB::table('product_models')->where('model_code', 'PICTURED-2')->exists())->toBeFalse();
+});
 it('preserves agreed renewal prices when administrators change published pricing', function () {
     $this->plan->update(['monthly_amount' => 99999]);
     $this->sub->update(['extra_user_slots' => 1, 'extra_monthly_amount' => 12000]);
@@ -233,6 +287,8 @@ it('limits each admin to the agents who report to them', function () {
     $this->post('/agents/'.$theirs->id.'/status', ['status' => 'suspended'])->assertNotFound();
     $this->post('/agents/'.$theirs->id.'/password-reset')->assertNotFound();
     $this->get('/customers?agent='.$theirs->id)->assertForbidden();
+    $this->get('/customers?agent='.$mine->id)->assertInertia(fn ($p) => $p->where('filters.agent', (string) $mine->id)
+        ->where('agentOptions', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$this->owner->id, $mine->id, $nested->id, $loose->id])->sort()->values()->all()));
     $this->getJson('/agents/'.$nested->id.'/customers')->assertOk();
     $this->patch('/agents/'.$nested->id, ['name' => 'TEST Nested', 'manager_user_id' => $theirs->id])->assertSessionHasErrors('manager_user_id');
     $this->patch('/agents/'.$mine->id, ['name' => 'TEST Mine', 'manager_user_id' => $nested->id])->assertSessionHasErrors('manager_user_id');
@@ -256,13 +312,13 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     DB::table('leads')->insert(['id' => $lead, 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'customer_id' => $customer, 'action_status' => 'no_answer', 'version' => 1, 'created_at' => now()->subDays(5), 'updated_at' => now()->subDays(5)]);
     DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch, 'lead_id' => $lead, 'assigned_user_id' => $agent->id, 'title' => 'TEST call back', 'due_on' => now()->subDays(2)->toDateString(), 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
 
-    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('agents/show')
+    $this->actingAs($this->owner)->get('/agents/'.$agent->id)->assertInertia(fn ($p) => $p->component('admin/agent-detail')
         ->where('agent.agent_code', 'AG-WORK')
         ->where('stats.customers', 1)->where('stats.calling', 1)->where('stats.overdue', 1)
         ->where('calling.0.waiting_days', 5)
         ->where('attention', fn ($items) => collect($items)->pluck('topic')->contains('follow_ups') && collect($items)->pluck('topic')->contains('calling')));
     $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/admin')->missing('managerReminders')->has('sentReminders'));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('admin/dashboard')->missing('managerReminders')->has('sentReminders'));
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
     $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
@@ -271,7 +327,7 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     $this->actingAs($agent)->get('/agents/'.$agent->id)->assertForbidden();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'x'])->assertForbidden();
     // Admins and agents get separate dashboards, each with only its own data.
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('dashboard/agent')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('agent/dashboard')->missing('sentReminders')->has('managerReminders', 1)->where('managerReminders.0.topic', 'Auto calling list'));
     $this->post('/dashboard/reminders/'.$reminder->id.'/done')->assertRedirect();
     expect(DB::table('agent_reminders')->where('id', $reminder->id)->value('status'))->toBe('done');
     $this->get('/dashboard')->assertInertia(fn ($p) => $p->has('managerReminders', 0));

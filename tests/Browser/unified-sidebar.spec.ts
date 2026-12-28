@@ -8,7 +8,6 @@ const portalMenus = {
         'Subscriptions & Plans',
         'Payments & Invoices',
         'System Configuration / Workspace Settings',
-        'Audit Logs',
     ],
     subscriber: [
         'Dashboard',
@@ -200,10 +199,10 @@ test('only navigation scrolls while profile and footer remain fixed on short vie
         footer.getByRole('button', { name: 'Logout', exact: true }),
     ).toBeInViewport();
     await expect(scroll).toHaveCSS('scrollbar-width', 'none');
-    await scroll.getByRole('link', { name: 'Audit Logs', exact: true }).click();
-    await page.waitForURL('**/platform/audit');
+    await scroll.getByRole('link', { name: 'System Configuration / Workspace Settings', exact: true }).click();
+    await page.waitForURL('**/platform/configuration');
     await expect(
-        scroll.getByRole('link', { name: 'Audit Logs', exact: true }),
+        scroll.getByRole('link', { name: 'System Configuration / Workspace Settings', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
 });
 

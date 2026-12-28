@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import "../../css/dashboard.css";
 import { Button } from "@/components/ui/button";
 import { Empty, Panel } from "@/components/workspace";
-import type { TaskRecord } from "@/pages/tasks";
+import type { TaskRecord } from "@/pages/shared/catalogue-template";
 
-/* Building blocks shared by the Admin and Agent dashboards (pages/dashboard/admin.tsx, agent.tsx). */
+/* Building blocks shared by the Admin and Agent dashboards (pages/admin/dashboard.tsx, pages/agent/dashboard.tsx). */
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
