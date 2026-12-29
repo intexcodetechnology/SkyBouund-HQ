@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Subscription;
 use App\Models\User;
-use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
@@ -68,45 +67,6 @@ final class PlatformPortalController extends Controller
 
         return Inertia::render('super-admin/users', ['section' => $section, ...$data,
             'workspaces' => $section === 'Users' ? app(PlatformPresentation::class)->workspaces() : []]);
-    }
-
-    /**
-     * Set the extra paid seats one Admin holds for their own agents. Without an Admin, only extra
-     * seats that nobody holds can be reduced; they stay shared until then.
-     */
-    public function seats(Request $request, string $organisation): RedirectResponse
-    {
-        $data = $request->validate(['admin_user_id' => 'nullable|integer', 'extra_user_seats' => 'required|integer|min:0|max:100000', 'reason' => 'required|string|max:2000']);
-        $message = DB::connection('billing')->transaction(function () use ($request, $organisation, $data) {
-            $db = DB::connection('billing');
-            $org = $db->table('organisations')->where('id', $organisation)->where('workspace_status', '!=', 'deleted')->lockForUpdate()->first();
-            abort_unless($org, 404);
-            $capacity = app(AgentCapacity::class);
-            $current = app(BillingAccess::class)->current($organisation);
-            $before = $capacity->seats($organisation, $current);
-            $adminId = isset($data['admin_user_id']) ? (int) $data['admin_user_id'] : null;
-            $admin = $adminId ? ($before['admins'][$adminId] ?? null) : null;
-            $to = (int) $data['extra_user_seats'];
-            $from = $admin ? $admin['extra'] : $before['unassigned'];
-            if (! $admin && ($adminId || $to > $from)) {
-                throw ValidationException::withMessages(['admin_user_id' => 'Choose the Admin in this organization who gets the extra seats.']);
-            }
-            $db->table('organisations')->where('id', $organisation)->update(['extra_user_seats' => max(0, $before['extra'] + $to - $from), 'updated_at' => now()]);
-            if ($admin) {
-                $member = ['organisation_id' => $organisation, 'user_id' => $adminId];
-                // Older Admins may only have a branch role. This row holds seats and grants no authority.
-                $db->table('organisation_members')->insertOrIgnore([...$member, 'is_admin' => false, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-                $db->table('organisation_members')->where($member)->update(['extra_user_seats' => $to, 'updated_at' => now()]);
-            }
-            if ($to < $from && $capacity->overflow($capacity->seats($organisation, $current)) > $capacity->overflow($before)) {
-                throw ValidationException::withMessages(['extra_user_seats' => 'These seats are in use. Delete accounts before reducing them this far.']);
-            }
-            app(BillingAccess::class)->audit($request->user()->id, 'platform.extra_seats_changed', $organisation, $organisation, ['admin_user_id' => $adminId, 'from' => $from, 'to' => $to, 'reason' => $data['reason']]);
-
-            return $admin ? "{$admin['name']} now has {$to} extra seat(s) for their agents in {$org->name}." : "{$org->name} now has {$to} shared extra seat(s).";
-        });
-
-        return back()->with('flash_title', 'Seats updated')->with('success', $message);
     }
 
     /**

@@ -1,6 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    Armchair,
     Check,
     ChevronDown,
     ChevronRight,
@@ -22,7 +21,6 @@ import {
 } from '@/components/platform-ui';
 import {
     DeleteUserDialog,
-    ManageSeatsDialog,
     RoleBadge,
     StatusPill,
     UserDetailsDialog,
@@ -510,7 +508,6 @@ export default function Directory({
     workspaces?: Workspace[];
 }) {
     const [selected, setSelected] = useState<number | null>(null);
-    const [managingSeats, setManagingSeats] = useState(false);
     const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
     const [layout, setLayout] = useState<Layout>(() => {
         const saved =
@@ -555,7 +552,7 @@ export default function Directory({
     return (
         <PlatformShell
             title="User Management"
-            description="Admins and Agents across every workspace. Grant extra paid seats and manage account access."
+            description="Admins and Agents across every workspace. Manage account access."
         >
             <MetricCards stats={stats} />
             <Panel className="hq-users-panel">
@@ -569,17 +566,7 @@ export default function Directory({
                     view={
                         <LayoutMenu layout={layout} onChange={chooseLayout} />
                     }
-                >
-                    <div className="flex flex-wrap gap-3">
-                        <Button
-                            className="hq-gold-button"
-                            onClick={() => setManagingSeats(true)}
-                        >
-                            <Armchair size={15} />
-                            Manage seats
-                        </Button>
-                    </div>
-                </DirectoryFilters>
+                />
                 {layout === 'tiles' && (
                     <PersonCards>
                         {rows.map((row) => (
@@ -763,13 +750,6 @@ export default function Directory({
                 onClose={() => setSelected(null)}
                 onDelete={(target) => setDeleting(target)}
             />
-            {managingSeats && (
-                <ManageSeatsDialog
-                    open={managingSeats}
-                    onOpenChange={setManagingSeats}
-                    workspaces={workspaces}
-                />
-            )}
             <DeleteUserDialog
                 user={
                     deleting && {

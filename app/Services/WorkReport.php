@@ -55,7 +55,7 @@ final class WorkReport
     public const DAILY_TREND_DAYS = 62;
 
     /** Dates are calendar days in the workspace time zone. The period defaults to this month. */
-    public function __construct(private readonly TenantContext $context, private readonly WorkspacePreferences $preferences, ?string $from = null, ?string $to = null, private readonly ?int $agent = null)
+    public function __construct(private readonly TenantContext $context, private readonly WorkspacePreferences $preferences, ?string $from = null, ?string $to = null, private readonly ?int $agent = null, private readonly ?string $group = null)
     {
         $this->scope = $context->current();
         $this->timezone = $preferences->section($this->scope['organisation_id'], 'regional')['timezone'];
@@ -64,7 +64,7 @@ final class WorkReport
         $this->from = $from ?? CarbonImmutable::parse($this->to)->startOfMonth()->toDateString();
     }
 
-    /** Whether the report covers the whole branch (an Admin with no agent chosen), so rows need the agent's name. */
+    /** Whether the report covers several people (an Admin with no agent chosen), so rows need the agent's name. */
     public function team(): bool
     {
         return $this->agent === null;
@@ -86,7 +86,7 @@ final class WorkReport
     }
 
     /**
-     * Everyone who belongs, or used to belong, to the current branch.
+     * Everyone who belongs, or used to belong, to the current branch, or to the chosen group in it.
      *
      * @return Collection<int, \stdClass>
      */
@@ -94,7 +94,18 @@ final class WorkReport
     {
         return DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.organisation_id', $this->scope['organisation_id'])->where('m.branch_id', $this->scope['branch_id'])
+            ->when($this->group, fn (Builder $query, string $group) => $query->where('m.group_id', $group))
             ->orderBy('u.name')->orderBy('u.id')->get(['u.id', 'u.name', 'm.active']);
+    }
+
+    /**
+     * The current branch's groups, for the group filter.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function groups(): Collection
+    {
+        return DB::table('workspace_groups')->where($this->scope)->orderBy('name')->get(['id', 'name']);
     }
 
     /** @return array<string, string> */
@@ -133,7 +144,9 @@ final class WorkReport
                     ->where('i.action', 'customer_import.completed')->whereColumn('i.actor_user_id', 'e.actor_user_id')
                     ->whereColumn('i.created_at', '>=', 'e.created_at')
                     ->whereRaw('i.created_at <= e.created_at + INTERVAL 60 SECOND')))
-            ->when($this->agent, fn (Builder $query, int $agent) => $query->where('e.actor_user_id', $agent));
+            ->when($this->agent, fn (Builder $query, int $agent) => $query->where('e.actor_user_id', $agent))
+            // A group's work is that of the people in it now, including work from before they joined.
+            ->when($this->group, fn (Builder $query) => $query->whereIn('e.actor_user_id', $this->agents()->pluck('id')));
     }
 
     private function records(): Builder
@@ -243,7 +256,7 @@ final class WorkReport
         $from = CarbonImmutable::parse($this->from);
         $days = $from->diffInDays(CarbonImmutable::parse($this->to)) + 1;
 
-        return new self($this->context, $this->preferences, $from->subDays($days)->toDateString(), $from->subDay()->toDateString(), $this->agent);
+        return new self($this->context, $this->preferences, $from->subDays($days)->toDateString(), $from->subDay()->toDateString(), $this->agent, $this->group);
     }
 
     /**
@@ -275,8 +288,7 @@ final class WorkReport
     }
 
     /**
-     * Open follow-ups past their due date, the most overdue first. Agents see their own;
-     * Admins see the branch's, or one agent's when the report is filtered to them.
+     * Open follow-ups past their due date, the most overdue first. Shown to agents only.
      *
      * @return list<array{id:string, title:string, customer:string, assignee:string, due_on:string, days:int}>
      */
@@ -330,7 +342,7 @@ final class WorkReport
         $pdf = new Dompdf($options);
         $pdf->loadHtml(view('reports.work', [
             'branch' => DB::table('branches')->where('organisation_id', $this->scope['organisation_id'])->where('id', $this->scope['branch_id'])->value('name'),
-            'agent' => $this->agent ? ($performance[0]['name'] ?? '—') : 'All agents',
+            'agent' => $this->agent ? ($performance[0]['name'] ?? '—') : ($this->group ? 'All agents in '.$this->groups()->firstWhere('id', $this->group)?->name : 'All agents'),
             'team' => $this->team(),
             'period' => $this->period(),
             'generated' => CarbonImmutable::now($this->timezone)->format('d M Y, H:i'),

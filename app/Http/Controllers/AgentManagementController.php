@@ -101,7 +101,7 @@ final class AgentManagementController extends Controller
             app(AgentTeam::class)->assertSupervisor($r->user(), $data['manager_user_id'] ?? null);
             // The agent takes a shared seat, or an extra seat of the Admin they will report to.
             $usage = app(AgentCapacity::class)->usage($current, (int) ($data['manager_user_id'] ?? $r->user()->id));
-            abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot, or ask the Super Admin for extra seats, before creating an agent.');
+            abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot before creating an agent.');
             $email = mb_strtolower($data['email']);
             // Until the agent finishes setup: a placeholder name and a random password nobody knows.
             $agent = User::on('billing')->make(['name' => Str::before($email, '@'), 'email' => $email, 'password' => Str::random(64)]);

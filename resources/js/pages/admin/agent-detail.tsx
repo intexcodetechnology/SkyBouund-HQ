@@ -55,14 +55,6 @@ type CallingRow = {
         last_at: string;
     } | null;
 };
-type FollowUp = {
-    id: string;
-    title: string;
-    due_on: string | null;
-    status: string;
-    customer: string | null;
-    overdue: boolean;
-};
 type ProductRow = {
     id: string;
     name: string;
@@ -90,7 +82,6 @@ const TABS = {
     overview: "Overview",
     customers: "Customer Database",
     calling: "Auto Calling List",
-    follow_ups: "Follow-ups",
     template: "Template & Catalogue",
     reminders: "Reminders Sent",
 } as const;
@@ -122,14 +113,6 @@ const PRODUCT_ACTION: Record<string, string> = {
     "product.updated": "Updated",
     "product.deleted": "Deleted",
     "product.image_updated": "Image changed",
-};
-
-const STATUS: Record<string, string> = {
-    open: "Open",
-    in_progress: "In progress",
-    completed: "Completed",
-    cancelled: "Cancelled",
-    done: "Done",
 };
 
 function when(iso: string | null, empty = "—") {
@@ -166,7 +149,6 @@ export default function AgentWork({
     attention,
     customers,
     calling,
-    followUps,
     template,
     products,
     activity,
@@ -185,7 +167,6 @@ export default function AgentWork({
     attention: Attention[];
     customers: CustomerRow[];
     calling: CallingRow[];
-    followUps: FollowUp[];
     template: {
         body: string;
         can_edit: boolean;
@@ -199,7 +180,7 @@ export default function AgentWork({
 }) {
     // Live view: what the agent does (calls, outcomes, reminders done) appears here without a reload.
     usePoll(10_000, {
-        only: ["agent", "stats", "attention", "customers", "calling", "followUps", "template", "products", "activity", "reminders"],
+        only: ["agent", "stats", "attention", "customers", "calling", "template", "products", "activity", "reminders"],
     });
     const [tab, setTab] = useState<Tab>("overview");
     const [remind, setRemind] = useState<RemindTarget | null>(null);
@@ -222,7 +203,6 @@ export default function AgentWork({
     const counts: Partial<Record<Tab, number>> = {
         customers: stats.customers,
         calling: stats.calling,
-        follow_ups: stats.follow_ups,
         reminders: stats.reminders,
     };
 
@@ -264,12 +244,6 @@ export default function AgentWork({
                                 {when(agent.last_login_at, "never")}
                             </p>
                         </div>
-                        <Button
-                            onClick={() => nudge("calling")}
-                            disabled={!active}
-                        >
-                            <BellPlus size={16} /> Remind Agent
-                        </Button>
                     </div>
                 </section>
 
@@ -419,7 +393,6 @@ export default function AgentWork({
                                     "Status",
                                     "Latest outcome",
                                     "Last updated",
-                                    "",
                                 ]}
                             >
                                 {shown.map((c) => (
@@ -438,18 +411,6 @@ export default function AgentWork({
                                         <td>{c.status}</td>
                                         <td>{outcome(c.outcome)}</td>
                                         <td>{when(c.updated_at)}</td>
-                                        <td className="text-right">
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={
-                                                    !active || !c.can_remind
-                                                }
-                                                onClick={() => followUp(c.id)}
-                                            >
-                                                <BellPlus size={14} /> Follow-up
-                                            </Button>
-                                        </td>
                                     </tr>
                                 ))}
                             </Table>
@@ -570,65 +531,9 @@ export default function AgentWork({
                     </Panel>
                 )}
 
-                {tab === "follow_ups" && (
-                    <Panel
-                        title="Follow-up Tasks"
-                        action={
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!active}
-                                onClick={() =>
-                                    setRemind({ agent, customer: "" })
-                                }
-                            >
-                                <BellPlus size={14} /> New follow-up
-                            </Button>
-                        }
-                    >
-                        {followUps.length ? (
-                            <Table head={["Task", "Customer", "Due", "Status"]}>
-                                {followUps.map((t) => (
-                                    <tr key={t.id}>
-                                        <td className="font-semibold">
-                                            {t.title}
-                                        </td>
-                                        <td>{t.customer ?? "—"}</td>
-                                        <td>{t.due_on ?? "—"}</td>
-                                        <td>
-                                            <span
-                                                className={`hq-badge ${t.overdue ? "hq-badge-danger" : ""}`}
-                                            >
-                                                {t.overdue
-                                                    ? "Overdue"
-                                                    : (STATUS[t.status] ??
-                                                      t.status)}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </Table>
-                        ) : (
-                            <Empty>No follow-up tasks.</Empty>
-                        )}
-                    </Panel>
-                )}
-
                 {tab === "template" && (
                     <div className="grid gap-6 lg:grid-cols-2">
-                        <Panel
-                            title="WhatsApp Template"
-                            action={
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={!active}
-                                    onClick={() => nudge("template")}
-                                >
-                                    <BellPlus size={14} /> Remind
-                                </Button>
-                            }
-                        >
+                        <Panel title="WhatsApp Template">
                             <div className="hq-chip-list mb-3">
                                 <span className="hq-badge">
                                     {template.can_edit
@@ -650,19 +555,7 @@ export default function AgentWork({
                                 {template.body}
                             </blockquote>
                         </Panel>
-                        <Panel
-                            title="Product Catalogue Work"
-                            action={
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={!active}
-                                    onClick={() => nudge("catalogue")}
-                                >
-                                    <BellPlus size={14} /> Remind
-                                </Button>
-                            }
-                        >
+                        <Panel title="Product Catalogue Work">
                             {products.length ? (
                                 <ul className="grid gap-2">
                                     {products.map((p) => (

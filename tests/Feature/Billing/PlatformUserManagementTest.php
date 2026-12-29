@@ -63,17 +63,10 @@ it('no longer offers adding admins, creating organizations or assigning members'
     $this->get('/platform/organizations/'.$this->org.'/structure')->assertNotFound();
 });
 
-it('grants extra seats to an admin and only by the super admin', function () {
-    // Extra seats belong to an Admin and are for their agents.
-    $url = '/platform/organizations/'.$this->org.'/seats';
-    $this->post($url, ['extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
-    $this->post($url, ['admin_user_id' => $this->agent->id, 'extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
-    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => -1, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
-    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'reason' => 'TEST paid for 1 extra'])->assertSessionHasNoErrors()->assertSessionHas('success');
-    $this->assertDatabaseHas('organisation_members', ['user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'is_admin' => false]);
-    $this->assertDatabaseHas('billing_audit_logs', ['action' => 'platform.extra_seats_changed', 'entity_id' => $this->org]);
-    $this->actingAs($this->subscriber);
-    $this->post('/platform/organizations/'.$this->org.'/seats', ['extra_user_seats' => 50, 'reason' => 'TEST'])->assertForbidden();
+it('gives the super admin no way to change seats', function () {
+    // Admins buy extra agents themselves in Agent Management.
+    $this->post('/platform/organizations/'.$this->org.'/seats', ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'reason' => 'TEST'])->assertNotFound();
+    expect((int) DB::table('organisations')->where('id', $this->org)->value('extra_user_seats'))->toBe(0);
 });
 
 it('keeps extra seats for the agents of the admin who holds them', function () {
@@ -87,17 +80,14 @@ it('keeps extra seats for the agents of the admin who holds them', function () {
     $available = fn (User $admin) => $capacity->usage($subscription, $admin->id)['available'];
     // All 4 plan seats are taken: 2 admins and 2 agents.
     expect($available($this->subscriber))->toBe(0)->and($available($second))->toBe(0);
-    $url = '/platform/organizations/'.$this->org.'/seats';
-    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 2, 'reason' => 'TEST'])->assertSessionHasNoErrors();
+    DB::table('organisations')->where('id', $this->org)->update(['extra_user_seats' => 2]);
+    DB::table('organisation_members')->updateOrInsert(['organisation_id' => $this->org, 'user_id' => $this->subscriber->id], ['is_admin' => false, 'active' => true, 'extra_user_seats' => 2]);
     expect($available($this->subscriber))->toBe(2)->and($available($second))->toBe(0)->and($available($this->agent))->toBe(0);
     $own = ($this->member)(User::factory()->create(), 'agent');
     $nested = ($this->member)(User::factory()->create(), 'agent');
     $report($own, $this->subscriber);
     $report($nested, $own);
     expect($available($this->subscriber))->toBe(0)->and($capacity->overflow($capacity->seats($this->org, $subscription)))->toBe(0);
-    // Seats in use cannot be taken away.
-    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 1, 'reason' => 'TEST'])->assertSessionHasErrors('extra_user_seats');
-    expect((int) DB::table('organisations')->where('id', $this->org)->value('extra_user_seats'))->toBe(2);
     $this->get('/platform/users')->assertInertia(fn ($page) => $page->where('workspaces.0.seats.used', 6)->where('workspaces.0.seats.limit', 6)->where('workspaces.0.seats.shared_used', 4)->has('workspaces.0.seats.admins', 2));
     // Deleting the Admin keeps the paid seats as shared seats, so the workspace is not locked out.
     $this->delete('/platform/users/'.$second->id, ['reason' => 'TEST'])->assertSessionHasNoErrors();
@@ -150,10 +140,7 @@ it('filters users by organization, branch and group', function () {
 it('keeps extra seats granted before admins were chosen as shared seats', function () {
     DB::table('organisations')->where('id', $this->org)->update(['extra_user_seats' => 2]);
     expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['limit' => 6, 'shared_limit' => 6, 'unassigned' => 2]);
-    $url = '/platform/organizations/'.$this->org.'/seats';
-    $this->post($url, ['extra_user_seats' => 3, 'reason' => 'TEST'])->assertSessionHasErrors('admin_user_id');
-    $this->post($url, ['extra_user_seats' => 0, 'reason' => 'TEST'])->assertSessionHasNoErrors();
-    $this->post($url, ['admin_user_id' => $this->subscriber->id, 'extra_user_seats' => 2, 'reason' => 'TEST'])->assertSessionHasNoErrors();
+    DB::table('organisation_members')->updateOrInsert(['organisation_id' => $this->org, 'user_id' => $this->subscriber->id], ['is_admin' => false, 'active' => true, 'extra_user_seats' => 2]);
     expect(app(PlatformPresentation::class)->seats($this->org))->toMatchArray(['limit' => 6, 'shared_limit' => 4, 'unassigned' => 0, 'extra' => 2]);
 });
 
@@ -189,10 +176,9 @@ it('deletes an organization, ends its access and keeps its billing history', fun
     $this->get('/platform/organizations')->assertInertia(fn ($page) => $page->has('rows', 0)->where('stats.Total organizations', 0));
     $this->get('/platform/users')->assertOk()->assertInertia(fn ($page) => $page->has('workspaces', 0));
 
-    // It cannot be deleted twice, reopened or given seats, and its owner's account can now be deleted.
+    // It cannot be deleted twice or reopened, and its owner's account can now be deleted.
     $this->delete($url, ['reason' => 'TEST'])->assertNotFound();
     $this->post('/platform/billing/organisations/'.$this->org, ['status' => 'ready', 'reason' => 'TEST'])->assertNotFound();
-    $this->post($url.'/seats', ['extra_user_seats' => 0, 'reason' => 'TEST'])->assertNotFound();
     $this->actingAs($this->subscriber)->get('/dashboard')->assertRedirect('/billing/checkout');
     expect($this->get('/billing/checkout')->status())->toBeLessThan(500)->and($this->get('/billing')->status())->toBeLessThan(500);
     $this->actingAs($this->agent)->get('/dashboard')->assertForbidden();

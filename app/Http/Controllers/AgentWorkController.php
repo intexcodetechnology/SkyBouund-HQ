@@ -81,9 +81,7 @@ final class AgentWorkController extends Controller
                     'attempts' => $attempts->get($c->id)];
             })->sortByDesc('waiting_days')->values();
 
-        $followUps = Task::where('assigned_user_id', $agent)->with('lead.customer')->orderByRaw("CASE WHEN status IN ('open','in_progress') THEN 0 ELSE 1 END")->orderBy('due_on')->limit(200)->get()
-            ->map(fn ($t) => ['id' => $t->id, 'title' => $t->title, 'due_on' => $t->due_on?->format('Y-m-d'), 'status' => $t->status,
-                'customer' => $t->lead?->customer?->display_name, 'overdue' => in_array($t->status, ['open', 'in_progress'], true) && $t->due_on && $t->due_on->lt($today)]);
+        $followUps = Task::where('assigned_user_id', $agent)->whereIn('status', ['open', 'in_progress'])->get(['id', 'due_on']);
 
         $events = DB::table('audit_events as e')->where($scope)->where('e.actor_user_id', $agent)->whereNotIn('e.action', self::NOT_WORK)
             // A spreadsheet upload is one piece of work: its "Imported customers" row stands for
@@ -106,7 +104,7 @@ final class AgentWorkController extends Controller
             ->map(fn ($n) => ['id' => $n->id, 'topic' => $n->topic, 'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'status' => $n->status,
                 'sender' => $n->sender?->name, 'created_at' => $n->created_at?->toIso8601String(), 'completed_at' => $n->completed_at?->toIso8601String()]);
 
-        $overdue = $followUps->where('overdue', true)->count();
+        $overdue = $followUps->filter(fn ($t) => $t->due_on && $t->due_on->lt($today))->count();
         $stale = $calling->where('waiting_days', '>=', self::STALE_DAYS)->count();
         $lastLogin = $profile->last_login_at ? Carbon::parse($profile->last_login_at) : null;
         $attention = array_values(array_filter([
@@ -121,7 +119,7 @@ final class AgentWorkController extends Controller
             'stats' => [
                 'customers' => $customers->count(),
                 'calling' => $calling->count(),
-                'follow_ups' => $followUps->whereIn('status', ['open', 'in_progress'])->count(),
+                'follow_ups' => $followUps->count(),
                 'overdue' => $overdue,
                 'closed' => $customers->filter(fn ($c) => $c->leads->first()?->action_status === 'closed')->count(),
                 'reminders' => $reminders->where('status', 'open')->count(),
@@ -129,7 +127,6 @@ final class AgentWorkController extends Controller
             'attention' => $attention,
             'customers' => $customerRows,
             'calling' => $calling,
-            'followUps' => $followUps,
             'template' => [
                 'body' => $template->body ?? WhatsAppTemplate::DEFAULT_BODY,
                 'can_edit' => User::findOrFail($agent)->can('tasks.view'),

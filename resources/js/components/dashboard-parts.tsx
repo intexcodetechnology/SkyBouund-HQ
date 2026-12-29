@@ -1,8 +1,7 @@
 import { Link } from "@inertiajs/react";
-import { PhoneCall, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import "../../css/dashboard.css";
-import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/workspace";
 
 /* Building blocks shared by the Admin and Agent dashboards (pages/admin/dashboard.tsx, pages/agent/dashboard.tsx). */
@@ -15,7 +14,7 @@ function greeting() {
 }
 
 /** "Good afternoon, Aisyah" with today's date, a line of context and quick actions. */
-export function DashboardWelcome({ name, subtitle, actions }: { name: string; subtitle: string; actions: ReactNode }) {
+export function DashboardWelcome({ name, subtitle, actions }: { name: string; subtitle: string; actions?: ReactNode }) {
     return (
         <section className="db-welcome">
             <div>
@@ -28,7 +27,7 @@ export function DashboardWelcome({ name, subtitle, actions }: { name: string; su
                     {subtitle}
                 </p>
             </div>
-            <div className="db-actions">{actions}</div>
+            {actions && <div className="db-actions">{actions}</div>}
         </section>
     );
 }
@@ -122,15 +121,5 @@ export function CallQueueStrip({ queue }: { queue: CallQueueInfo }) {
                 {queue.connected ? "Phone line connected" : "Phone line not connected yet"}
             </span>
         </section>
-    );
-}
-
-export function StartCallingButton() {
-    return (
-        <Button asChild className="hq-gold-button">
-            <Link href="/auto-dialing">
-                <PhoneCall size={16} /> Start calling
-            </Link>
-        </Button>
     );
 }
