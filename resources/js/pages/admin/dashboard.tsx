@@ -55,12 +55,6 @@ export default function AdminDashboard({
                                 <UserPlus size={16} /> Invite agent
                             </Link>
                         </Button>
-                        <Button asChild variant="outline">
-                            <Link href="/customers">
-                                <ContactRound size={16} /> Customers
-                            </Link>
-                        </Button>
-                        <StartCallingButton />
                     </>
                 }
             />
