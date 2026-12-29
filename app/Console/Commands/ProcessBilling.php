@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\BillingMessage;
 use App\Models\Billing\Subscription;
+use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
 use Illuminate\Console\Command;
@@ -18,6 +19,7 @@ final class ProcessBilling extends Command
 
     public function handle(): int
     {
+        app(AgentCapacity::class)->cancelExpired();
         $service = app(BillingService::class);
         foreach (Subscription::whereIn('status', ['active', 'past_due', 'suspended'])->where('period_end', '<=', now())->cursor() as $s) {
             DB::connection('billing')->transaction(function () use ($s, $service) {

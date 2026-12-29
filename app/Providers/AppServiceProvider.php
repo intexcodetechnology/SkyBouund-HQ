@@ -48,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        foreach (['subscription-checkout' => 10, 'dummy-bank' => 20, 'paid-registration' => 5, 'registration-recovery' => 3] as $name => $limit) {
+        foreach (['subscription-checkout' => 10, 'dummy-bank' => 20, 'checkout-leave' => 60, 'paid-registration' => 5, 'registration-recovery' => 3] as $name => $limit) {
             RateLimiter::for($name, fn ($request) => Limit::perMinute($limit)->by($request->ip()));
         }
         Event::listen(Login::class, function (Login $event) {

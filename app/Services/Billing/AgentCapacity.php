@@ -5,10 +5,18 @@ namespace App\Services\Billing;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Subscription;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class AgentCapacity
 {
+    /** How long an Admin has to pay for extra agents. */
+    public const PAYMENT_MINUTES = 10;
+
+    /** After the payment page closes, a refresh has this long to come back before the payment is cancelled. */
+    public const LEAVE_SECONDS = 15;
+
     public function limits(Subscription $subscription): array
     {
         $limits = $subscription->snapshot['limits'];
@@ -108,21 +116,93 @@ final class AgentCapacity
             $parent = Subscription::whereKey($parent->id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array($parent->organisation_id, app(BillingAccess::class)->organisationIds($actor), true), 403);
             $quote = $this->quote($parent, $quantity);
-            $pending = Subscription::where('parent_subscription_id', $parent->id)->where('purchase_type', 'extra_users')->where('status', 'pending_payment')->where('checkout_expires_at', '>', now())->first();
-            if ($pending) {
-                abort_unless(($pending->snapshot['extra_users']['quantity'] ?? 0) === $quantity, 409, 'Complete or cancel the pending capacity purchase first.');
-
-                return $pending;
+            // Starting again replaces the Admin's own unfinished payment, but never another Admin's.
+            foreach (Subscription::where('parent_subscription_id', $parent->id)->where('purchase_type', 'extra_users')->where('status', 'pending_payment')->get() as $pending) {
+                if ($pending->buyer_id !== $actor->id && $pending->checkout_expires_at?->isFuture()) {
+                    throw ValidationException::withMessages(['quantity' => 'Another admin is paying for extra agents right now. Try again in a few minutes.']);
+                }
+                $this->cancelCheckout($pending, $pending->checkout_expires_at?->isFuture() ? 'replaced' : 'expired');
             }
             $snapshot = $parent->snapshot;
             $config = app(BillingConfiguration::class)->get();
             $tax = ($config['tax_mode'] ?? 'none') === 'configured' ? intdiv($quote['subtotal'] * (int) $config['tax_basis_points'] + 5000, 10000) : 0;
 
-            return Subscription::create(['purchase_type' => 'extra_users', 'parent_subscription_id' => $parent->id, 'buyer_id' => $actor->id, 'organisation_id' => $parent->organisation_id, 'plan_id' => $parent->plan_id, 'cycle' => $parent->cycle, 'status' => 'pending_payment', 'payment_mode' => 'dummy', 'checkout_expires_at' => min(now()->addMinutes(30), $parent->period_end), 'billing_details' => $parent->billing_details, 'snapshot' => [...$snapshot, 'name' => $quote['quantity'].' additional agent slot(s)', 'subtotal' => $quote['subtotal'], 'tax' => $tax, 'total' => $quote['subtotal'] + $tax, 'extra_users' => $quote, 'test_document' => true,
+            return Subscription::create(['purchase_type' => 'extra_users', 'parent_subscription_id' => $parent->id, 'buyer_id' => $actor->id, 'organisation_id' => $parent->organisation_id, 'plan_id' => $parent->plan_id, 'cycle' => $parent->cycle, 'status' => 'pending_payment', 'payment_mode' => 'dummy', 'checkout_expires_at' => min(now()->addMinutes(self::PAYMENT_MINUTES), $parent->period_end), 'billing_details' => $parent->billing_details, 'snapshot' => [...$snapshot, 'name' => $quote['quantity'].' additional agent slot(s)', 'subtotal' => $quote['subtotal'], 'tax' => $tax, 'total' => $quote['subtotal'] + $tax, 'extra_users' => $quote, 'test_document' => true,
                 // The invoice and receipt need the issuer and tax details, which a test entitlement's snapshot may not carry.
                 'tax_mode' => $config['tax_mode'] ?? 'none', 'tax_basis_points' => (int) ($config['tax_basis_points'] ?? 0), 'tax_label' => $config['tax_label'] ?? null,
                 'issuer' => array_intersect_key($config, array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id']))]]);
         }, 3);
+    }
+
+    /** The moment an extra-agent payment runs out, however often its page is reloaded. */
+    public function deadline(Subscription $order): CarbonInterface
+    {
+        $end = $order->created_at->toImmutable()->addMinutes(self::PAYMENT_MINUTES);
+        $renewal = Subscription::whereKey($order->parent_subscription_id)->first()?->period_end;
+
+        return $renewal && $renewal->lessThan($end) ? $renewal : $end;
+    }
+
+    /** The payment page is open: undo a pending leave, or cancel when the time is up. */
+    public function resumeCheckout(Subscription $order): Subscription
+    {
+        return DB::connection('billing')->transaction(function () use ($order) {
+            $order = Subscription::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($order->purchase_type !== 'extra_users' || $order->status !== 'pending_payment') {
+                return $order;
+            }
+            $deadline = $this->deadline($order);
+            if (! $order->checkout_expires_at?->isFuture() || ! $deadline->isFuture()) {
+                return $this->cancelCheckout($order, 'expired');
+            }
+            $order->update(['checkout_expires_at' => $deadline]);
+
+            return $order;
+        }, 3);
+    }
+
+    /** The payment page was closed or refreshed: cancel shortly, unless the page comes back. */
+    public function leaveCheckout(Subscription $order): void
+    {
+        DB::connection('billing')->transaction(function () use ($order) {
+            $order = Subscription::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $soon = now()->addSeconds(self::LEAVE_SECONDS);
+            if ($order->purchase_type === 'extra_users' && $order->status === 'pending_payment' && $order->checkout_expires_at?->greaterThan($soon)) {
+                $order->update(['checkout_expires_at' => $soon]);
+            }
+        }, 3);
+    }
+
+    /** Cancels an unpaid extra-agent payment. A paid or already closed one is left as it is. */
+    public function cancelCheckout(Subscription $order, string $reason): Subscription
+    {
+        return DB::connection('billing')->transaction(function () use ($order, $reason) {
+            $order = Subscription::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($order->purchase_type !== 'extra_users' || $order->status !== 'pending_payment') {
+                return $order;
+            }
+            Payment::where('subscription_id', $order->id)->where('status', 'pending')->update(['status' => 'cancelled']);
+            $order->update(['status' => 'cancelled']);
+            app(BillingAccess::class)->audit($order->buyer_id, 'capacity.checkout_cancelled', $order->id, $order->organisation_id, ['reason' => $reason]);
+
+            return $order;
+        }, 3);
+    }
+
+    /** Cancels extra-agent payments whose time ran out, in one workspace or in all of them. */
+    public function cancelExpired(?string $org = null): void
+    {
+        $expired = Subscription::where('purchase_type', 'extra_users')->where('status', 'pending_payment')->where('checkout_expires_at', '<=', now())
+            ->when($org, fn ($q) => $q->where('organisation_id', $org))->pluck('id');
+        foreach ($expired as $id) {
+            DB::connection('billing')->transaction(function () use ($id) {
+                $order = Subscription::whereKey($id)->lockForUpdate()->firstOrFail();
+                // A refreshed page may have resumed it since the list was read.
+                if (! $order->checkout_expires_at?->isFuture()) {
+                    $this->cancelCheckout($order, 'expired');
+                }
+            }, 3);
+        }
     }
 
     public function apply(Subscription $order): void

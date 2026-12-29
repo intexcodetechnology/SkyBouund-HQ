@@ -391,3 +391,75 @@ it('renames and deletes a group while keeping its agents', function () {
     expect(DB::table('workspace_groups')->where('id', $group)->exists())->toBeFalse();
     expect(DB::table('branch_memberships')->where('user_id', $agent->id)->first())->group_id->toBeNull()->active->toBe(1);
 });
+
+it('cancels an unfinished extra agent payment when the admin leaves or the time runs out', function () {
+    $this->freezeSecond();
+    $this->actingAs($this->owner);
+    $start = function (int $quantity = 1) {
+        $url = $this->post('/agents/extra-capacity', ['quantity' => $quantity, 'confirm' => true])->assertRedirect()->headers->get('Location');
+
+        return Subscription::findOrFail(basename($url));
+    };
+    $open = fn (Subscription $order) => $this->get('/checkout/'.$order->id)->assertOk()->viewData('page')['props']['timer'];
+
+    // Starting again, even for another quantity, replaces the unfinished payment and its pending attempt.
+    $first = $start();
+    $attempt = app(PayFirstService::class)->attempt($first, 'Demo Bank A');
+    $order = $start(2);
+    expect($first->fresh()->status)->toBe('cancelled');
+    expect($attempt->fresh()->status)->toBe('cancelled');
+
+    // A refresh keeps the payment and does not restart the clock; a late leave from before it is ignored.
+    $old = $open($order);
+    expect($old['seconds'])->toBe(600);
+    $this->travel(60)->seconds();
+    $this->postJson("/checkout/{$order->id}/leave", ['view' => $old['view'], 'final' => false])->assertNoContent();
+    $new = $open($order);
+    expect($new['seconds'])->toBe(540);
+    $this->postJson("/checkout/{$order->id}/leave", ['view' => $old['view'], 'final' => true])->assertNoContent();
+    expect($order->fresh()->status)->toBe('pending_payment');
+
+    // Closing the tab cancels once the refresh window has passed.
+    $this->postJson("/checkout/{$order->id}/leave", ['view' => $new['view'], 'final' => false])->assertNoContent();
+    $this->travel(16)->seconds();
+    $this->artisan('billing:process')->assertSuccessful();
+    expect($order->fresh()->status)->toBe('cancelled');
+
+    // Moving to another page, or the cancel button, cancels at once.
+    $order = $start();
+    $this->postJson("/checkout/{$order->id}/leave", ['view' => $open($order)['view'], 'final' => true])->assertNoContent();
+    expect($order->fresh()->status)->toBe('cancelled');
+    $order = $start();
+    $this->post("/checkout/{$order->id}/cancel")->assertRedirect('/agents');
+    expect($order->fresh()->status)->toBe('cancelled');
+
+    // Out of time: paying does nothing and the page shows the closed payment.
+    $order = $start();
+    $attempt = app(PayFirstService::class)->attempt($order, 'Demo Bank A');
+    $this->travel(11)->minutes();
+    $this->post("/checkout/{$order->id}/outcome", ['payment_id' => $attempt->id, 'outcome' => 'paid'])->assertRedirect('/checkout/'.$order->id);
+    expect($open($order))->toBeNull();
+    expect($order->fresh()->status)->toBe('cancelled');
+    expect((int) $this->sub->fresh()->extra_user_slots)->toBe(0);
+
+    // A completed payment is never cancelled, and other checkouts are untouched.
+    $order = $start();
+    $view = $open($order)['view'];
+    $service = app(PayFirstService::class);
+    $service->settle($order, $service->attempt($order, 'Demo Bank A')->id, 'paid');
+    $this->postJson("/checkout/{$order->id}/leave", ['view' => $view, 'final' => true])->assertNoContent();
+    $this->post("/checkout/{$order->id}/cancel")->assertRedirect('/agents');
+    expect($order->fresh()->status)->toBe('completed');
+    expect((int) $this->sub->fresh()->extra_user_slots)->toBe(1);
+});
+
+it('does not cancel another admin\'s extra agent payment', function () {
+    $other = User::factory()->create();
+    DB::table('organisation_members')->insert(['organisation_id' => $this->org, 'user_id' => $other->id, 'active' => true, 'is_admin' => true]);
+    $order = app(AgentCapacity::class)->checkout($other, $this->sub, 1);
+    $this->actingAs($this->owner)->post('/agents/extra-capacity', ['quantity' => 1, 'confirm' => true])->assertSessionHasErrors('quantity');
+    expect($order->fresh()->status)->toBe('pending_payment');
+    $this->travel(11)->minutes();
+    $this->post('/agents/extra-capacity', ['quantity' => 1, 'confirm' => true])->assertSessionHasNoErrors();
+    expect($order->fresh()->status)->toBe('cancelled');
+});

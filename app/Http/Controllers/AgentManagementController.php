@@ -41,6 +41,7 @@ final class AgentManagementController extends Controller
     {
         $scope = $this->scope($r);
         $org = $scope['organisation_id'];
+        app(AgentCapacity::class)->cancelExpired($org);
         $current = app(BillingAccess::class)->current($org);
         $team = app(AgentTeam::class)->members($r->user());
         $db = DB::connection('billing');
