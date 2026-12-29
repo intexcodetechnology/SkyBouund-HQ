@@ -39,7 +39,8 @@ return [
 
     'guards' => [
         'web' => [
-            'driver' => 'session',
+            // A session guard that allows one signed-in device per account.
+            'driver' => 'single-device',
             'provider' => 'users',
         ],
     ],

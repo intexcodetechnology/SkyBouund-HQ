@@ -246,8 +246,8 @@ const statusOf = (a: Agent) =>
     a.account_status !== "active"
         ? "suspended"
         : a.email_verified_at
-          ? "active"
-          : "pending";
+            ? "active"
+            : "pending";
 const statusText = {
     active: "Active",
     pending: "Invite pending",
@@ -799,8 +799,8 @@ function AgentCard({
                 !active
                     ? "Agent suspended"
                     : verified
-                      ? "Agent active"
-                      : "Invite pending"
+                        ? "Agent active"
+                        : "Invite pending"
             }
             lines={[
                 { label: "Phone", value: a.phone || "Not set" },
@@ -1370,12 +1370,12 @@ function NewGroup({ agents }: { agents: Agent[] }) {
                                                         e.target.checked
                                                             ? [...form.data.agent_ids, a.id]
                                                             : form.data.agent_ids.filter(
-                                                                  (id) => id !== a.id,
-                                                              ),
+                                                                (id) => id !== a.id,
+                                                            ),
                                                     )
                                                 }
                                             />
-                                            <span className="min-w-0 break-words">
+                                            <span className="min-w-0 wrap-break-words">
                                                 {a.name}
                                                 {a.group_name && (
                                                     <span className="text-muted-foreground">
