@@ -23,6 +23,8 @@ Route::get('/checkout/{order}', [PayFirstController::class, 'show'])->whereUuid(
 Route::post('/checkout/{order}/bank', [PayFirstController::class, 'bank'])->whereUuid('order')->middleware('throttle:dummy-bank');
 Route::post('/checkout/{order}/payment', [PayFirstController::class, 'payment'])->whereUuid('order')->middleware('throttle:dummy-bank');
 Route::post('/checkout/{order}/outcome', [PayFirstController::class, 'outcome'])->whereUuid('order')->middleware('throttle:dummy-bank');
+Route::post('/checkout/{order}/leave', [PayFirstController::class, 'leave'])->whereUuid('order')->middleware('throttle:checkout-leave');
+Route::post('/checkout/{order}/cancel', [PayFirstController::class, 'cancel'])->whereUuid('order')->middleware('throttle:checkout-leave');
 Route::get('/checkout/{order}/document', [PayFirstController::class, 'document'])->whereUuid('order');
 Route::get('/onboarding/{order}/{token}', [PayFirstController::class, 'onboarding'])->whereUuid('order');
 Route::post('/onboarding/{order}/{token}', [PayFirstController::class, 'register'])->whereUuid('order')->middleware('throttle:paid-registration');
@@ -62,7 +64,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('/configuration', [PlatformController::class, 'configuration']);
         Route::post('/plans/{plan?}', [PlatformController::class, 'plan'])->whereUuid('plan');
         Route::post('/plans/{plan}/publish', [PlatformController::class, 'publishPlan'])->whereUuid('plan');
-        Route::delete('/plans/{plan}',[PlatformController::class, 'destroyPlan'])->whereUuid('plan');
+        Route::delete('/plans/{plan}', [PlatformController::class, 'destroyPlan'])->whereUuid('plan');
         Route::post('/payments/{payment}/review', [PlatformController::class, 'review'])->whereUuid('payment')->middleware('throttle:20,1');
         Route::post('/payments/{payment}/refund', [PlatformController::class, 'refund'])->whereUuid('payment');
         Route::post('/organisations/{organisation}', [PlatformController::class, 'organisation'])->whereUuid('organisation');
