@@ -130,6 +130,7 @@ export default function AutoDialing({
     outcomes,
     callingPreferences,
     askPermission = true,
+    showCallStats = false,
 }: {
     customers: Customer[];
     selected: Customer | null;
@@ -144,6 +145,8 @@ export default function AutoDialing({
     };
     /** Ask to confirm contact permission before WhatsApp can be opened. */
     askPermission?: boolean;
+    /** Show the running totals of this calling session above the queue. */
+    showCallStats?: boolean;
 }) {
     /* ---------- Open customer ---------- */
     // The queue already carries full profiles, so opening one is instant. The
@@ -390,6 +393,31 @@ export default function AutoDialing({
 
     const liveId = current === -1 ? null : customers[current]?.id;
 
+    // This session's list: everyone ticked, plus anyone already called and then unticked.
+    // The customer being rung still counts as remaining until the call ends.
+    const listed = callable.filter(
+        (c) => picked.includes(c.id) || (calls[c.id] ?? "idle") !== "idle",
+    );
+    const ended = (state: CallState) => listed.filter((c) => calls[c.id] === state).length;
+    const answered = ended("done");
+    const missed = ended("missed");
+    const skipped = ended("skipped");
+    const callStats = [
+        { key: "listed", label: "In List", value: listed.length },
+        { key: "answered", label: "Answered", value: answered },
+        {
+            key: "missed",
+            label: "Not Answered",
+            value: missed,
+            note: skipped > 0 ? `+ ${skipped} skipped` : undefined,
+        },
+        {
+            key: "remaining",
+            label: "Remaining Calls",
+            value: listed.length - answered - missed - skipped,
+        },
+    ];
+
     return (
         <>
             <Head title="Auto Dialing" />
@@ -411,6 +439,20 @@ export default function AutoDialing({
                     {callingPreferences.max_attempts} attempts. Automatic enforcement remains
                     pending telephony integration. Do Not Call restrictions always apply.
                 </p>
+            )}
+
+            {showCallStats && (
+                <dl className="hq-dial-stats" aria-label="Calling progress">
+                    {callStats.map((stat) => (
+                        <div key={stat.key} data-stat={stat.key}>
+                            <dt>{stat.label}</dt>
+                            <dd>
+                                {stat.value}
+                                {stat.note && <small>{stat.note}</small>}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
             )}
 
             <div className="hq-dial-grid">
