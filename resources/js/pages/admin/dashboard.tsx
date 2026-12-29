@@ -39,7 +39,16 @@ export default function AdminDashboard({
             <DashboardWelcome
                 name={user.name}
                 subtitle="Here is how your team is doing today."
-                actions={<StartCallingButton />}
+                actions={
+                    <>
+                        <StartCallingButton />
+                        <Button asChild variant="outline">
+                            <Link href="/agents">
+                                <UserPlus size={16} /> Invite agent
+                            </Link>
+                        </Button>
+                    </>
+                }
             />
             <DashboardKpis
                 kpis={[
