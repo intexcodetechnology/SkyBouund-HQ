@@ -7,6 +7,8 @@ import {
     MapPin,
     Pencil,
     Phone,
+    Save,
+    X,
 } from 'lucide-react';
 import AvatarPicker, { type AvatarPreset } from '@/components/avatar-picker';
 import ChangeEmailForm from '@/components/change-email-form';
@@ -140,7 +142,7 @@ export default function Profile({
                             size="sm"
                             onClick={() => setEditing(true)}
                         >
-                            <Pencil aria-hidden="true" /> Edit profile
+                            <Pencil aria-hidden="true" /> Edit Profile
                         </Button>
                     )}
                 </div>
@@ -226,20 +228,22 @@ export default function Profile({
                                     </div>
                                 ))}
 
-                                <div className="profile-edit-actions">
-                                    <Button
-                                        disabled={processing}
-                                        data-test="update-profile-button"
-                                    >
-                                        Save
-                                    </Button>
+                                <div className="hq-form-footer profile-edit-actions">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         disabled={processing}
                                         onClick={closeEditor}
                                     >
+                                        <X aria-hidden="true" />
                                         Cancel
+                                    </Button>
+                                    <Button
+                                        disabled={processing}
+                                        data-test="update-profile-button"
+                                    >
+                                        <Save aria-hidden="true" />
+                                        Save Changes
                                     </Button>
                                 </div>
                             </>

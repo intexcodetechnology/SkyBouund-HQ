@@ -19,6 +19,8 @@ import {
     UserRoundSearch,
     Wind,
     type LucideIcon,
+    CheckCheck,
+    X,
 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
@@ -480,9 +482,11 @@ export default function AutoDialing({
                                     type="button"
                                     onClick={() => setPicked(callable.map((c) => c.id))}
                                 >
-                                    Select all
+                                    <CheckCheck aria-hidden="true" />
+                                    Select All
                                 </button>
                                 <button type="button" onClick={() => setPicked([])}>
+                                    <X aria-hidden="true" />
                                     Clear
                                 </button>
                             </span>
@@ -546,7 +550,7 @@ export default function AutoDialing({
                                             type="button"
                                             className="hq-dial-call"
                                             aria-label={`Call ${customer.display_name} now`}
-                                            title="Call now"
+                                            title="Call Now"
                                             disabled={
                                                 customer.do_not_call ||
                                                 (index === current && dialer === "running")
@@ -590,7 +594,7 @@ export default function AutoDialing({
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                             <Button
-                                className="hq-gold-button hq-dial-btn"
+                                className="hq-dial-btn"
                                 disabled={dialer === "running" || nextDialable(0) === -1}
                                 onClick={start}
                             >
@@ -803,7 +807,7 @@ export default function AutoDialing({
                     <div className="hq-dial-send">
                         {canSend ? (
                             <>
-                                <Button asChild className="hq-gold-button hq-dial-btn w-full">
+                                <Button asChild className="hq-dial-btn w-full">
                                     <a
                                         href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
                                         target="_blank"
@@ -834,7 +838,7 @@ export default function AutoDialing({
                             </>
                         ) : (
                             <>
-                                <Button className="hq-gold-button hq-dial-btn w-full" disabled>
+                                <Button className="hq-dial-btn w-full" disabled>
                                     <MessageCircle size={17} />
                                     Send Directly to WhatsApp
                                 </Button>

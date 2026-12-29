@@ -108,7 +108,7 @@ export default function Checkout({
                         }}
                         fields={fields}
                         disabled={!configurationReady}
-                        submit="Create pending payment order"
+                        submit="Create Pending Payment Order"
                         prepare={(data) => ({
                             ...data,
                             organisation_id: data.organisation_id || null,

@@ -85,10 +85,11 @@
 }
 .billing-field select,
 .billing-field textarea {
+    min-height: 40px;
     border: 1px solid var(--input);
-    border-radius: 8px;
+    border-radius: var(--button-radius);
     background: var(--field-background);
-    padding: 10px;
+    padding: 8px 12px;
     width: 100%;
 }
 .billing-field input {
@@ -109,7 +110,7 @@
     accent-color: var(--primary);
 }
 .billing-form button {
-    justify-self: start;
+    justify-self: end;
 }
 .billing-notice {
     background: var(--accent);

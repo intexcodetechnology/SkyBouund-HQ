@@ -61,7 +61,7 @@ test('unverified users see the same navigation-free verification layout and exis
     await page.waitForURL('**/email/verify');
     await expect(page.locator('.public-navbar, .public-footer, .hq-sidebar, [role="radiogroup"]')).toHaveCount(0);
     await expect(page.locator('.recovery-card')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Resend verification email', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resend Verification Email', exact: true })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.screenshot({ path: 'design/previews/recovery-verification.png' });
     await page.getByText('Log out', { exact: true }).click();

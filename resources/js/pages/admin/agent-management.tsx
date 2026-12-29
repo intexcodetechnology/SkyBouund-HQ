@@ -9,17 +9,20 @@ import {
     FolderPlus,
     KeyRound,
     LayoutGrid,
-    List,
+    Rows3,
     MailCheck,
     MoreHorizontal,
     Pencil,
     Minus,
     Plus,
     Rocket,
-    Search,
     Trash2,
     UserPlus,
     Users,
+    X,
+    Save,
+    Send,
+    CreditCard,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/components/billing-ui";
@@ -41,6 +44,13 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Empty, Field, PageIntro, Panel } from "@/components/workspace";
+import {
+    FilterBar,
+    FilterSearch,
+    FilterSummary,
+    ViewMenu,
+    type ViewOption,
+} from "@/components/filter-bar";
 import { CardAction, PersonCard, PersonCards } from "@/components/person-card";
 
 type Agent = {
@@ -254,6 +264,16 @@ const statusText = {
     suspended: "Suspended",
 };
 
+const VIEWS: ViewOption<View>[] = [
+    { value: "cards", label: "Tiles", hint: "Cards with every detail", icon: LayoutGrid },
+    { value: "list", label: "Details", hint: "Table with every field", icon: Rows3 },
+];
+const statusNames: Record<string, string> = {
+    active: "Active",
+    pending: "Invite pending",
+    suspended: "Suspended",
+};
+
 function MyTeam({
     agents,
     groups,
@@ -294,6 +314,22 @@ function MyTeam({
             (!status || statusOf(a) === status) &&
             (!group || (a.group_id ?? "none") === group),
     );
+    const chips = [
+        ...(query
+            ? [{ label: `Search: “${search.trim()}”`, onRemove: () => setSearch("") }]
+            : []),
+        ...(status
+            ? [{ label: `Status: ${statusNames[status]}`, onRemove: () => setStatus("") }]
+            : []),
+        ...(group
+            ? [
+                  {
+                      label: `Group: ${groups.find((g) => g.id === group)?.name ?? "No group"}`,
+                      onRemove: () => setGroup(""),
+                  },
+              ]
+            : []),
+    ];
     const clear = () => {
         setSearch("");
         setStatus("");
@@ -304,77 +340,55 @@ function MyTeam({
             title="My Team"
             action={
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="team-view" role="group" aria-label="Layout">
-                        <button
-                            type="button"
-                            aria-pressed={view === "cards"}
-                            onClick={() => choose("cards")}
-                        >
-                            <LayoutGrid size={15} aria-hidden="true" /> Cards
-                        </button>
-                        <button
-                            type="button"
-                            aria-pressed={view === "list"}
-                            onClick={() => choose("list")}
-                        >
-                            <List size={15} aria-hidden="true" /> List
-                        </button>
-                    </div>
                     <NewGroup agents={agents} />
                 </div>
             }
         >
             {agents.length > 0 && (
-                <div className="team-filters">
-                    <label className="team-search">
-                        <Search size={16} aria-hidden="true" />
-                        <input
-                            type="search"
-                            className="hq-input"
-                            aria-label="Search agents"
+                <>
+                    <FilterBar label="Filter agents">
+                        <FilterSearch
+                            label="Search agents"
                             placeholder="Search name, email, phone or agent ID"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={setSearch}
                         />
-                    </label>
-                    <select
-                        className="hq-input"
-                        aria-label="Filter by status"
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                    >
-                        <option value="">All statuses</option>
-                        <option value="active">Active</option>
-                        <option value="pending">Invite pending</option>
-                        <option value="suspended">Suspended</option>
-                    </select>
-                    {groups.length > 0 && (
                         <select
-                            className="hq-input"
-                            aria-label="Filter by group"
-                            value={group}
-                            onChange={(e) => setGroup(e.target.value)}
+                            aria-label="Filter by status"
+                            value={status}
+                            data-active={status !== ""}
+                            onChange={(e) => setStatus(e.target.value)}
                         >
-                            <option value="">All groups</option>
-                            {groups.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                    {g.name}
+                            <option value="">All statuses</option>
+                            {Object.entries(statusNames).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {label}
                                 </option>
                             ))}
-                            <option value="none">No group</option>
                         </select>
-                    )}
-                    {filtering && (
-                        <Button size="sm" variant="ghost" onClick={clear}>
-                            Clear filters
-                        </Button>
-                    )}
-                    <span className="team-count" role="status">
-                        {filtering
-                            ? `${shown.length} of ${agents.length} agents`
-                            : `${agents.length} agent${agents.length === 1 ? "" : "s"}`}
-                    </span>
-                </div>
+                        {groups.length > 0 && (
+                            <select
+                                aria-label="Filter by group"
+                                value={group}
+                                data-active={group !== ""}
+                                onChange={(e) => setGroup(e.target.value)}
+                            >
+                                <option value="">All groups</option>
+                                {groups.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                        {g.name}
+                                    </option>
+                                ))}
+                                <option value="none">No group</option>
+                            </select>
+                        )}
+                        <ViewMenu options={VIEWS} value={view} onChange={choose} />
+                    </FilterBar>
+                    <FilterSummary chips={chips} onClear={clear}>
+                        <strong>{shown.length}</strong> agent
+                        {shown.length === 1 ? "" : "s"}
+                    </FilterSummary>
+                </>
             )}
             {!agents.length && !groups.length ? (
                 <Empty>
@@ -418,7 +432,7 @@ function TeamGroups({
 }) {
     const people = (list: Agent[]) =>
         view === "list" ? (
-            <div className="team-list">
+            <div className="hq-table-wrap team-list">
                 <table className="hq-table">
                     <thead>
                         <tr>
@@ -506,15 +520,15 @@ function TeamGroups({
                                             setDialog({ kind: "rename", group: g })
                                         }
                                     >
-                                        <Pencil size={14} /> Rename group
+                                        <Pencil size={14} /> Rename Group
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
-                                        className="team-overdue"
+                                        variant="destructive"
                                         onSelect={() =>
                                             setDialog({ kind: "delete", group: g })
                                         }
                                     >
-                                        <Trash2 size={14} /> Delete group
+                                        <Trash2 size={14} /> Delete Group
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -576,9 +590,10 @@ function RenameGroup({ group, onClose }: { group: Group; onClose: () => void }) 
                     </Field>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose}>
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Save Name</Button>
+                        <Button disabled={form.processing}><Save aria-hidden="true" /> Save Name</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -617,6 +632,7 @@ function DeleteGroup({ group, onClose }: { group: Group; onClose: () => void }) 
                 )}
                 <DialogFooter>
                     <Button type="button" variant="outline" onClick={onClose}>
+                        <X aria-hidden="true" />
                         Cancel
                     </Button>
                     <Button
@@ -624,6 +640,7 @@ function DeleteGroup({ group, onClose }: { group: Group; onClose: () => void }) 
                         disabled={deleting}
                         onClick={remove}
                     >
+                        <Trash2 aria-hidden="true" />
                         Delete Group
                     </Button>
                 </DialogFooter>
@@ -688,8 +705,8 @@ function AgentRow({
                 )}
             </td>
             <td>
-                <div className="flex items-center">
-                    <Button size="sm" variant="ghost" asChild>
+                <div className="hq-actions flex-nowrap">
+                    <Button size="sm" variant="outline" asChild>
                         <Link
                             href={`/agents/${a.id}`}
                             aria-label={`View work of ${a.name}`}
@@ -700,17 +717,16 @@ function AgentRow({
                     </Button>
                     <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         aria-label={`Edit ${a.name}`}
-                        title="Edit Agent"
+                        title="Edit"
                         onClick={() => onOpen({ kind: "edit", agent: a })}
                     >
                         <Pencil size={16} />
                     </Button>
                     <Button
                         size="sm"
-                        variant="ghost"
-                        className={active ? "team-overdue" : undefined}
+                        variant={active ? "destructive-outline" : "outline"}
                         aria-label={`${active ? "Suspend" : "Activate"} ${a.name}`}
                         title={active ? "Suspend" : "Activate"}
                         onClick={() => toggleAccess(a)}
@@ -736,7 +752,7 @@ function AgentMenu({
             <DropdownMenuTrigger asChild>
                 <Button
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     aria-label={`More actions for ${a.name}`}
                 >
                     <MoreHorizontal size={16} />
@@ -747,7 +763,7 @@ function AgentMenu({
                     disabled={a.account_status !== "active"}
                     onSelect={() => onOpen({ kind: "remind", agent: a })}
                 >
-                    <BellPlus size={14} /> Send reminder
+                    <BellPlus size={14} /> Send Reminder
                 </DropdownMenuItem>
                 <DropdownMenuItem
                     onSelect={() =>
@@ -758,7 +774,7 @@ function AgentMenu({
                         )
                     }
                 >
-                    <KeyRound size={14} /> Send password reset
+                    <KeyRound size={14} /> Send Password Reset
                 </DropdownMenuItem>
                 {!a.email_verified_at && (
                     <DropdownMenuItem
@@ -770,7 +786,7 @@ function AgentMenu({
                             )
                         }
                     >
-                        <MailCheck size={14} /> Resend invitation email
+                        <MailCheck size={14} /> Resend Invitation Email
                     </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
@@ -826,16 +842,15 @@ function AgentCard({
                 },
             ]}
             menu={<AgentMenu agent={a} onOpen={onOpen} />}
-            buttons
             actions={
                 <>
                     <CardAction href={`/agents/${a.id}`}>
                         <Eye aria-hidden="true" /> View Work
                     </CardAction>
                     <CardAction onClick={() => onOpen({ kind: "edit", agent: a })}>
-                        <Pencil aria-hidden="true" /> Edit Agent
+                        <Pencil aria-hidden="true" /> Edit
                     </CardAction>
-                    <CardAction danger={active} onClick={() => toggleAccess(a)}>
+                    <CardAction danger={active && "suspend"} onClick={() => toggleAccess(a)}>
                         {active ? <Ban aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                         {active ? "Suspend" : "Activate"}
                     </CardAction>
@@ -986,9 +1001,10 @@ function CreateAgent({
                     </Field>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={close}>
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Send invitation</Button>
+                        <Button disabled={form.processing}><Send aria-hidden="true" /> Send Invitation</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -1192,9 +1208,11 @@ function ExtraAgent({
                         </p>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={close}>
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={!quote || loading || paying} onClick={confirm}>
+                                <CreditCard aria-hidden="true" />
                                 {paying ? "Opening payment…" : "Confirm & Pay"}
                             </Button>
                         </DialogFooter>
@@ -1288,9 +1306,10 @@ function EditAgent({
                             variant="outline"
                             onClick={onClose}
                         >
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Save Changes</Button>
+                        <Button disabled={form.processing}><Save aria-hidden="true" /> Save Changes</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -1311,13 +1330,13 @@ function NewGroup({ agents }: { agents: Agent[] }) {
     };
     return (
         <>
-            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-                <FolderPlus size={15} /> New group
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <FolderPlus size={15} /> New Group
             </Button>
             <Dialog open={open} onOpenChange={(o) => !o && close()}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle>New group</DialogTitle>
+                        <DialogTitle>New Group</DialogTitle>
                         <DialogDescription>
                             Groups help you organise agents, for example by team
                             or area.
@@ -1395,9 +1414,11 @@ function NewGroup({ agents }: { agents: Agent[] }) {
                                 variant="outline"
                                 onClick={close}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={form.processing}>
+                                <FolderPlus aria-hidden="true" />
                                 Create Group
                             </Button>
                         </DialogFooter>

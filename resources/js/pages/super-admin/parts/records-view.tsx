@@ -1,7 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import {
-    ArrowUpRight,
     ChevronDown,
     Download,
     Eye,
@@ -11,7 +10,6 @@ import {
     SlidersHorizontal,
     Trash2,
     UserPlus,
-    X,
 } from 'lucide-react';
 import { money } from '@/components/billing-ui';
 import {
@@ -28,6 +26,8 @@ import {
     type Filters,
     type Option,
 } from '@/components/platform-ui';
+import { FilterSummary } from '@/components/filter-bar';
+import { Button } from '@/components/ui/button';
 import { DeleteOrganizationDialog } from '@/components/platform-user-dialogs';
 import { Panel } from '@/components/workspace';
 import { DirectoryFilters } from '../users';
@@ -154,7 +154,7 @@ function SubscriptionsTable({
     onSelect: (id: string) => void;
 }) {
     return (
-        <table className="platform-table">
+        <table className="hq-table platform-table">
             <caption className="sr-only">
                 Subscription purchases and billing records
             </caption>
@@ -245,14 +245,15 @@ function SubscriptionsTable({
                             </small>
                         </td>
                         <td>
-                            <button
-                                className="platform-row-action"
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                title="View Details"
                                 onClick={() => onSelect(row.id)}
                                 aria-label={`View details for subscription ${row.id}`}
                             >
-                                View details
-                                <ArrowUpRight size={13} />
-                            </button>
+                                <Eye aria-hidden="true" />
+                            </Button>
                         </td>
                     </tr>
                 ))}
@@ -551,7 +552,7 @@ function SubscriptionFilters({
                     data-active={hiddenActive > 0}
                     onClick={() => setOpen(!open)}
                 >
-                    {open ? 'Fewer filters' : 'More filters'}
+                    {open ? 'Fewer Filters' : 'More Filters'}
                     {hiddenActive > 0 && (
                         <span className="platform-filter-count">
                             {hiddenActive}
@@ -592,60 +593,43 @@ function SubscriptionFilters({
                 </div>
             </div>
             <div className="platform-directory-bar">
-                <div className="hq-filter-summary" aria-live="polite">
-                    <span>
-                        {loading ? (
-                            'Updating…'
-                        ) : (
-                            <>
-                                <strong>{total.toLocaleString()}</strong>{' '}
-                                subscription record{total === 1 ? '' : 's'}
-                            </>
-                        )}
-                    </span>
-                    {chips.map((chip) => (
-                        <button
-                            key={chip.label}
-                            type="button"
-                            className="hq-filter-chip"
-                            aria-label={`Remove filter ${chip.label}`}
-                            onClick={() => {
-                                if ('search' in chip.key) {
-                                    typed.current = false;
-                                    setSearch('');
-                                }
-                                apply(chip.key);
-                            }}
-                        >
-                            {chip.label}
-                            <X size={12} aria-hidden="true" />
-                        </button>
-                    ))}
-                    {chips.length > 1 && (
-                        <button
-                            type="button"
-                            className="hq-filter-clear"
-                            onClick={() => {
+                <FilterSummary
+                    chips={chips.map((chip) => ({
+                        label: chip.label,
+                        onRemove: () => {
+                            if ('search' in chip.key) {
                                 typed.current = false;
                                 setSearch('');
-                                apply(
-                                    Object.fromEntries(
-                                        [
-                                            'search',
-                                            'purchase',
-                                            'status',
-                                            'from',
-                                            'to',
-                                            ...moreFilters.map((f) => f.key),
-                                        ].map((k) => [k, '']),
-                                    ),
-                                );
-                            }}
-                        >
-                            Clear all
-                        </button>
+                            }
+                            apply(chip.key);
+                        },
+                    }))}
+                    onClear={() => {
+                        typed.current = false;
+                        setSearch('');
+                        apply(
+                            Object.fromEntries(
+                                [
+                                    'search',
+                                    'purchase',
+                                    'status',
+                                    'from',
+                                    'to',
+                                    ...moreFilters.map((f) => f.key),
+                                ].map((k) => [k, '']),
+                            ),
+                        );
+                    }}
+                >
+                    {loading ? (
+                        'Updating…'
+                    ) : (
+                        <>
+                            <strong>{total.toLocaleString()}</strong>{' '}
+                            subscription record{total === 1 ? '' : 's'}
+                        </>
                     )}
-                </div>
+                </FilterSummary>
             </div>
         </div>
     );
@@ -686,7 +670,7 @@ export default function RecordsView(props: RecordsProps) {
           : ['pending', 'paid', 'failed', 'cancelled', 'refunded'];
     const records = (
         <>
-            <div className="platform-table-wrap">
+            <div className="hq-table-wrap">
                 {props.rows.length && subscriptions ? (
                     <SubscriptionsTable
                         rows={props.rows}
@@ -694,7 +678,7 @@ export default function RecordsView(props: RecordsProps) {
                         onSelect={setSelected}
                     />
                 ) : props.rows.length ? (
-                    <table className="platform-table">
+                    <table className="hq-table platform-table">
                         <caption className="sr-only">
                             {section} management records
                         </caption>
@@ -913,45 +897,66 @@ export default function RecordsView(props: RecordsProps) {
                                         </td>
                                     )}
                                     <td>
-                                        <button
-                                            className="platform-row-action"
-                                            onClick={() => setSelected(row.id)}
-                                            aria-label={`View details for ${row.number ?? row.name ?? row.verified_reference ?? row.id}`}
-                                        >
-                                            View details
-                                            <ArrowUpRight size={13} />
-                                        </button>
-                                        {organization && (
-                                            <button
-                                                type="button"
-                                                className="platform-row-action platform-row-delete"
-                                                onClick={() => setDeleting(row)}
-                                                aria-label={`Delete ${row.name}`}
+                                        <div className="hq-actions flex-nowrap">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                title="View Details"
+                                                onClick={() =>
+                                                    setSelected(row.id)
+                                                }
+                                                aria-label={`View details for ${row.number ?? row.name ?? row.verified_reference ?? row.id}`}
                                             >
-                                                <Trash2 size={13} />
-                                                Delete
-                                            </button>
-                                        )}
-                                        {invoices && (
-                                            <div className="platform-document-actions">
-                                                <a
-                                                    title="View invoice PDF"
-                                                    aria-label={`View invoice ${row.number}`}
-                                                    href={`/platform/billing/invoices/${row.id}?view=1`}
-                                                    target="_blank"
-                                                    rel="noreferrer"
+                                                <Eye aria-hidden="true" />
+                                            </Button>
+                                            {organization && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    title="Delete"
+                                                    onClick={() =>
+                                                        setDeleting(row)
+                                                    }
+                                                    aria-label={`Delete ${row.name}`}
                                                 >
-                                                    <Eye size={14} />
-                                                </a>
-                                                <a
-                                                    title="Download invoice PDF"
-                                                    aria-label={`Download invoice ${row.number}`}
-                                                    href={`/platform/billing/invoices/${row.id}`}
-                                                >
-                                                    <Download size={14} />
-                                                </a>
-                                            </div>
-                                        )}
+                                                    <Trash2 aria-hidden="true" />
+                                                </Button>
+                                            )}
+                                            {invoices && (
+                                                <>
+                                                    <Button
+                                                        asChild
+                                                        size="sm"
+                                                        variant="outline"
+                                                    >
+                                                        <a
+                                                            title="View invoice PDF"
+                                                            aria-label={`View invoice ${row.number}`}
+                                                            href={`/platform/billing/invoices/${row.id}?view=1`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                        >
+                                                            <Eye size={14} />
+                                                        </a>
+                                                    </Button>
+                                                    <Button
+                                                        asChild
+                                                        size="sm"
+                                                        variant="outline"
+                                                    >
+                                                        <a
+                                                            title="Download invoice PDF"
+                                                            aria-label={`Download invoice ${row.number}`}
+                                                            href={`/platform/billing/invoices/${row.id}`}
+                                                        >
+                                                            <Download
+                                                                size={14}
+                                                            />
+                                                        </a>
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -1135,43 +1140,47 @@ export default function RecordsView(props: RecordsProps) {
                         </dl>
                     )}
                     {record.invoice_id && (
-                        <a
-                            className="platform-row-action"
-                            href={`/platform/billing/invoices/${record.invoice_id}?view=1`}
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <Eye size={14} />
-                            View invoice {record.invoice_number}
-                        </a>
-                    )}
-                    {record.invoice_id && (
-                        <a
-                            className="platform-row-action"
-                            href={`/platform/billing/invoices/${record.invoice_id}?type=receipt`}
-                        >
-                            <Download size={14} aria-hidden="true" />
-                            Download Receipt
-                        </a>
-                    )}
-                    {invoices && (
-                        <div className="platform-dialog-actions">
+                        <Button asChild size="sm" variant="outline">
                             <a
-                                className="platform-row-action"
-                                href={`/platform/billing/invoices/${record.id}?view=1`}
+                                href={`/platform/billing/invoices/${record.invoice_id}?view=1`}
                                 target="_blank"
                                 rel="noreferrer"
                             >
                                 <Eye size={14} />
-                                View PDF
+                                View Invoice {record.invoice_number}
                             </a>
+                        </Button>
+                    )}
+                    {record.invoice_id && (
+                        <Button asChild size="sm" variant="outline">
                             <a
-                                className="platform-row-action"
-                                href={`/platform/billing/invoices/${record.id}`}
+                                href={`/platform/billing/invoices/${record.invoice_id}?type=receipt`}
                             >
-                                <Download size={14} />
-                                Download PDF
+                                <Download size={14} aria-hidden="true" />
+                                Download Receipt
                             </a>
+                        </Button>
+                    )}
+                    {invoices && (
+                        <div className="platform-dialog-actions">
+                            <Button asChild size="sm" variant="outline">
+                                <a
+                                    href={`/platform/billing/invoices/${record.id}?view=1`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    <Eye size={14} />
+                                    View PDF
+                                </a>
+                            </Button>
+                            <Button asChild size="sm" variant="outline">
+                                <a
+                                    href={`/platform/billing/invoices/${record.id}`}
+                                >
+                                    <Download size={14} />
+                                    Download PDF
+                                </a>
+                            </Button>
                         </div>
                     )}
                     {organization && (
@@ -1209,7 +1218,7 @@ export default function RecordsView(props: RecordsProps) {
                                     required: true,
                                 },
                             ]}
-                            submit="Update organization"
+                            submit="Save Changes"
                         />
                     )}
                     {subscriptions &&
@@ -1260,7 +1269,7 @@ export default function RecordsView(props: RecordsProps) {
                                         required: true,
                                     },
                                 ]}
-                                submit="Update subscription"
+                                submit="Save Changes"
                             />
                         )}
                     {payments &&
@@ -1315,7 +1324,7 @@ export default function RecordsView(props: RecordsProps) {
                                         required: true,
                                     },
                                 ]}
-                                submit="Record payment review"
+                                submit="Record Payment Review"
                             />
                         )}
                     {payments && record.status === 'paid' && (

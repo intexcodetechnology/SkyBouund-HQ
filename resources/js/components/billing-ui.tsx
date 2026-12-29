@@ -1,3 +1,4 @@
+import { Save } from 'lucide-react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { ReactNode } from 'react';
@@ -230,6 +231,7 @@ export function Editor({
                     </p>
                 ))}
             <Button disabled={form.processing || disabled}>
+                <Save aria-hidden="true" />
                 {form.processing ? 'Saving…' : submit}
             </Button>
         </form>

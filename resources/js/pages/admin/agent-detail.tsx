@@ -323,6 +323,7 @@ export default function AgentWork({
                                                 disabled={!active}
                                                 onClick={() => nudge(a.topic)}
                                             >
+                                                <BellPlus aria-hidden="true" />
                                                 Remind
                                             </Button>
                                         </li>
@@ -435,7 +436,7 @@ export default function AgentWork({
                                 disabled={!active || !calling.length}
                                 onClick={() => nudge("calling")}
                             >
-                                <BellPlus size={14} /> Remind to call
+                                <BellPlus size={14} /> Remind to Call
                             </Button>
                         }
                     >
@@ -616,7 +617,7 @@ export default function AgentWork({
                                 disabled={!active}
                                 onClick={() => nudge("other")}
                             >
-                                <BellPlus size={14} /> New reminder
+                                <BellPlus size={14} /> New Reminder
                             </Button>
                         }
                     >

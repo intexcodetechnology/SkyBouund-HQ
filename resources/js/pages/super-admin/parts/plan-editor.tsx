@@ -84,7 +84,7 @@ export default function PlanEditor({
                     branches: Number(data.branches),
                 },
             })}
-            submit={plan ? 'Save plan' : 'Create plan'}
+            submit={plan ? 'Save Changes' : 'Create Plan'}
         />
     );
 }

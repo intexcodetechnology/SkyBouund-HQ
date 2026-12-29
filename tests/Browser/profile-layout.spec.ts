@@ -28,14 +28,14 @@ test('profile uses authenticated data and preserves editing and settings across 
             .getByRole('navigation', { name: 'Settings', exact: true })
             .getByRole('link', { name: 'Profile', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
-    await page.getByRole('button', { name: 'Edit profile' }).click();
+    await page.getByRole('button', { name: 'Edit Profile' }).click();
     await expect(page.getByLabel('Full Name', { exact: true })).toHaveValue(name);
     await expect(page.getByLabel('Job Title', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
     await expect(page.locator('dl.profile-information-card')).toContainText(name);
     await expect(page.getByLabel('Full Name', { exact: true })).toHaveCount(0);
     await expect(
-        page.getByRole('button', { name: 'Delete account' }),
+        page.getByRole('button', { name: 'Delete Account' }),
     ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
@@ -59,7 +59,7 @@ test('profile uses authenticated data and preserves editing and settings across 
             .getByLabel('Password', { exact: true })
             .fill(credentials.password);
         await page
-            .getByRole('button', { name: 'Confirm password', exact: true })
+            .getByRole('button', { name: 'Confirm Password', exact: true })
             .click();
     }
     await expect(page.getByLabel('Current password')).toBeVisible();

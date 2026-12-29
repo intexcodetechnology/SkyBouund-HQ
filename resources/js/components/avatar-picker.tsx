@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
-import { Camera, Check, Trash2, Upload } from 'lucide-react';
+import { Camera, Check, Trash2, Upload, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
 import InputError from '@/components/input-error';
@@ -78,7 +78,7 @@ export default function AvatarPicker({ presets }: { presets: AvatarPreset[] }) {
         <Dialog open={open} onOpenChange={changeOpen}>
             <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
-                    <Camera aria-hidden="true" /> Change picture
+                    <Camera aria-hidden="true" /> Change Picture
                 </Button>
             </DialogTrigger>
             <DialogContent className="avatar-picker">
@@ -110,7 +110,7 @@ export default function AvatarPicker({ presets }: { presets: AvatarPreset[] }) {
                             variant="outline"
                             onClick={() => fileInput.current?.click()}
                         >
-                            <Upload aria-hidden="true" /> Upload photo
+                            <Upload aria-hidden="true" /> Upload Picture
                         </Button>
                         <p>JPG, PNG or WebP, up to 2 MB.</p>
                     </div>
@@ -141,7 +141,7 @@ export default function AvatarPicker({ presets }: { presets: AvatarPreset[] }) {
                     {auth.user.avatar && (
                         <Button
                             type="button"
-                            variant="ghost"
+                            variant="destructive-outline"
                             className="sm:mr-auto"
                             disabled={form.processing}
                             onClick={() =>
@@ -151,7 +151,7 @@ export default function AvatarPicker({ presets }: { presets: AvatarPreset[] }) {
                                 )
                             }
                         >
-                            <Trash2 aria-hidden="true" /> Remove picture
+                            <Trash2 aria-hidden="true" /> Remove Picture
                         </Button>
                     )}
                     <Button
@@ -164,7 +164,8 @@ export default function AvatarPicker({ presets }: { presets: AvatarPreset[] }) {
                             form.post(AvatarController.update.url(), options)
                         }
                     >
-                        Save picture
+                        <Save aria-hidden="true" />
+                        Save Picture
                     </Button>
                 </DialogFooter>
             </DialogContent>

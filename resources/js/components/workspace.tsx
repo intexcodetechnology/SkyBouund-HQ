@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, usePage } from '@inertiajs/react';
 import { cloneElement, isValidElement, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -124,6 +125,29 @@ export function Field({
         </div>
     );
 }
+function PageLabel({
+    first,
+    last,
+    label,
+}: {
+    first: boolean;
+    last: boolean;
+    label: string;
+}) {
+    if (first)
+        return (
+            <>
+                <ChevronLeft aria-hidden="true" /> Previous
+            </>
+        );
+    if (last)
+        return (
+            <>
+                Next <ChevronRight aria-hidden="true" />
+            </>
+        );
+    return <>{label}</>;
+}
 export function Pagination({ page }: { page: Paginated<unknown> }) {
     return (
         <div className="hq-pagination">
@@ -143,20 +167,20 @@ export function Pagination({ page }: { page: Paginated<unknown> }) {
                     >
                         {link.url ? (
                             <Link href={link.url} preserveScroll>
-                                {i === 0
-                                    ? 'Previous'
-                                    : i === page.links.length - 1
-                                      ? 'Next'
-                                      : link.label}
+                                <PageLabel
+                                    first={i === 0}
+                                    last={i === page.links.length - 1}
+                                    label={link.label}
+                                />
                             </Link>
                         ) : (
-                            <span>
-                                {i === 0
-                                    ? 'Previous'
-                                    : i === page.links.length - 1
-                                      ? 'Next'
-                                      : link.label}
-                            </span>
+                            <>
+                                <PageLabel
+                                    first={i === 0}
+                                    last={i === page.links.length - 1}
+                                    label={link.label}
+                                />
+                            </>
                         )}
                     </Button>
                 ))}

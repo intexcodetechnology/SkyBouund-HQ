@@ -1,6 +1,13 @@
 import { Link, router, useForm } from "@inertiajs/react";
 import { useCallback, useState } from "react";
-import { Check, CreditCard, Landmark, ShieldCheck } from "lucide-react";
+import {
+    Check,
+    CreditCard,
+    Landmark,
+    ShieldCheck,
+    Ban,
+    ArrowLeft,
+} from "lucide-react";
 import SubscriptionShell from "@/components/subscription-shell";
 import CheckoutTimer, { type Timer } from "@/components/checkout-timer";
 import PaymentSuccess from "@/components/payment-success";
@@ -175,6 +182,7 @@ export default function DummyBank({
                         </select>
                     </label>
                     <button className="subscription-button" disabled={result.processing}>
+                        <ShieldCheck aria-hidden="true" />
                         Authorize Test Payment
                     </button>
                     <button
@@ -183,6 +191,7 @@ export default function DummyBank({
                         disabled={result.processing}
                         onClick={() => askCancel(() => submitOutcome("cancelled"))}
                     >
+                        <Ban aria-hidden="true" />
                         Cancel Test Payment
                     </button>
                     {Object.values(result.errors).map((error) => (
@@ -364,6 +373,7 @@ export default function DummyBank({
                         className="subscription-button"
                         disabled={checkout.processing || !checkout.data.payment_method}
                     >
+                        <CreditCard aria-hidden="true" />
                         {card ? "Pay Now — Test Payment" : "Continue to Online Banking"}
                     </button>
                     {Object.values(checkout.errors).map((error) => (
@@ -382,7 +392,8 @@ export default function DummyBank({
                             askCancel(() => router.post(`/checkout/${order.id}/cancel`))
                         }
                     >
-                        Cancel and go back to Agent Management
+                        <Ban aria-hidden="true" />
+                        Cancel and Go Back
                     </button>
                 ) : order.purchase_type === "extra_users" ? (
                     <Link href="/agents">Back to Agent Management</Link>
@@ -407,6 +418,7 @@ export default function DummyBank({
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setConfirming(null)}>
+                            <ArrowLeft aria-hidden="true" />
                             Keep Paying
                         </Button>
                         <Button
@@ -416,7 +428,8 @@ export default function DummyBank({
                                 confirming?.proceed();
                             }}
                         >
-                            Yes, Cancel Payment
+                            <Ban aria-hidden="true" />
+                            Cancel Payment
                         </Button>
                     </DialogFooter>
                 </DialogContent>

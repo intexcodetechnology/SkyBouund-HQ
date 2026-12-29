@@ -1,5 +1,12 @@
 import { Head, useForm } from "@inertiajs/react";
-import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
+import {
+    Eye,
+    EyeOff,
+    LockKeyhole,
+    Mail,
+    UserRound,
+    Check,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import PortalLoginLayout from "@/layouts/portal-login-layout";
@@ -105,7 +112,9 @@ export default function AgentSetup({ email, agentCode, passwordRules }: Props) {
                                     <Spinner /> Saving…
                                 </>
                             ) : (
-                                <>Finish setup</>
+                                <>
+                                <Check size={18} aria-hidden="true" /> Finish Setup
+                            </>
                             )}
                         </button>
                     </form>

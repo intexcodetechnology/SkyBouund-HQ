@@ -73,6 +73,8 @@
     --muted-foreground: var(--text-secondary);
     --accent-foreground: var(--text-primary);
     --destructive-foreground: #ffffff;
+    --destructive-hover: color-mix(in srgb, var(--destructive) 85%, #000);
+    --button-radius: calc(var(--radius) - 2px);
     --input: var(--border-strong);
     --ring: var(--primary);
     --brand-text: var(--primary-text);
@@ -230,10 +232,6 @@ select:disabled {
     color: var(--brand-text);
 }
 
-[data-slot='button'][data-variant='default']:hover:not(:disabled),
-.hq-gold-button:hover:not(:disabled) {
-    background: var(--primary-hover) !important;
-}
 .hq-header {
     background: var(--header-background);
     border-bottom: 1px solid var(--border);

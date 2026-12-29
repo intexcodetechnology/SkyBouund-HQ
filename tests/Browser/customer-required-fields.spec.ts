@@ -89,14 +89,14 @@ test('customer CSV import displays safe row errors and imports with Pending and 
         ),
     });
     await dialog
-        .getByRole('button', { name: 'Preview import', exact: true })
+        .getByRole('button', { name: 'Preview Import', exact: true })
         .click();
     await expect(
         dialog.getByRole('region', { name: 'Customer import preview' }),
     ).toContainText('Use international format');
     await expect(dialog).not.toContainText('PRIVATE-INVALID-IC');
     await dialog
-        .getByRole('button', { name: 'Cancel import', exact: true })
+        .getByRole('button', { name: 'Cancel', exact: true })
         .click();
     await expect(dialog).not.toBeVisible();
     await page
@@ -109,10 +109,10 @@ test('customer CSV import displays safe row errors and imports with Pending and 
         buffer: Buffer.from(`Customer Name,Phone Number\n${name},${phone}\n`),
     });
     await dialog
-        .getByRole('button', { name: 'Preview import', exact: true })
+        .getByRole('button', { name: 'Preview Import', exact: true })
         .click();
     await dialog
-        .getByRole('button', { name: 'Confirm import', exact: true })
+        .getByRole('button', { name: 'Confirm Import', exact: true })
         .click();
     await expect(
         dialog.getByRole('heading', { name: 'Import complete' }),

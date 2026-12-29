@@ -159,45 +159,9 @@
         transition: none;
     }
 }
-.platform-table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--surface);
-}
+/* Shared table look (.hq-table); these only set the width and the cell text. */
 .platform-table {
-    width: 100%;
     min-width: 850px;
-    border-collapse: collapse;
-    font-size: 12px;
-}
-.platform-table th {
-    padding: 15px 18px;
-    text-align: left;
-    background: color-mix(in srgb, var(--primary) 4%, var(--surface));
-    color: var(--text-secondary);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.045em;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-.platform-table td {
-    padding: 18px;
-    border-top: 1px solid var(--border);
-    vertical-align: middle;
-    line-height: 1.6;
-}
-.platform-table tbody tr {
-    transition:
-        background-color 250ms ease,
-        box-shadow 250ms ease;
-}
-.platform-table tbody tr:hover,
-.platform-table tbody tr:focus-within {
-    background: color-mix(in srgb, var(--primary) 5%, var(--surface));
-    box-shadow: inset 2px 0 var(--primary);
 }
 .platform-table td strong {
     font-weight: 600;
@@ -222,22 +186,6 @@
     align-items: center;
     gap: 7px;
     cursor: pointer;
-}
-.platform-row-action {
-    color: var(--brand-text);
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    white-space: nowrap;
-    cursor: pointer;
-    min-height: 34px;
-    font-size: 11px;
-}
-.platform-row-action:has(+ .platform-row-delete) {
-    margin-right: 16px;
-}
-.platform-row-delete {
-    color: var(--error-text);
 }
 .platform-mode {
     font-size: 9px;
@@ -611,7 +559,7 @@
     grid-column: 1 / -1;
 }
 .platform-configuration .billing-form > button {
-    justify-self: start;
+    justify-self: end;
 }
 .platform-info-list {
     display: grid;
@@ -729,14 +677,6 @@
     gap: 5px;
     font-size: 10px;
     color: var(--brand-text);
-}
-.platform-document-actions {
-    display: flex;
-    gap: 12px;
-    color: var(--brand-text);
-}
-.platform-document-actions a {
-    padding: 5px;
 }
 .platform-footnote {
     font-size: 11px;

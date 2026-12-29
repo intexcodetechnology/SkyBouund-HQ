@@ -6,6 +6,9 @@ import {
     Trash2,
     UserCog,
     UserRound,
+    X,
+    Check,
+    RefreshCw,
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -243,6 +246,7 @@ function PasswordResetButton({ user }: { user: DirectoryUser }) {
                     disabled={sending}
                     onClick={() => setConfirming(false)}
                 >
+                    <X aria-hidden="true" />
                     Cancel
                 </Button>
             )}
@@ -257,8 +261,8 @@ function PasswordResetButton({ user }: { user: DirectoryUser }) {
                 {sending
                     ? 'Sending…'
                     : confirming
-                      ? 'Confirm and send'
-                      : 'Send password reset'}
+                      ? 'Confirm and Send'
+                      : 'Send Password Reset'}
             </Button>
         </div>
     );
@@ -481,6 +485,7 @@ function UserDetails({
                                             size="sm"
                                             onClick={() => setConfirming(false)}
                                         >
+                                            <X aria-hidden="true" />
                                             Cancel
                                         </Button>
                                         <Button
@@ -488,9 +493,10 @@ function UserDetails({
                                             size="sm"
                                             disabled={form.processing}
                                         >
+                                            <Check aria-hidden="true" />
                                             {form.processing
                                                 ? 'Saving…'
-                                                : 'Confirm change'}
+                                                : 'Confirm Change'}
                                         </Button>
                                     </>
                                 ) : (
@@ -503,7 +509,8 @@ function UserDetails({
                                             user.account_status
                                         }
                                     >
-                                        Update account status
+                                        <RefreshCw aria-hidden="true" />
+                                        Update Status
                                     </Button>
                                 )}
                             </div>
@@ -519,7 +526,7 @@ function UserDetails({
                             onClick={() => onDelete(user)}
                         >
                             <Trash2 size={14} />
-                            Delete {roleLabel(user)} account
+                            Delete {roleLabel(user)} Account
                         </Button>
                     ) : (
                         <span className="hq-muted text-xs">
@@ -529,6 +536,7 @@ function UserDetails({
                         </span>
                     )}
                     <Button type="button" variant="outline" onClick={onClose}>
+                        <X aria-hidden="true" />
                         Close
                     </Button>
                 </div>
@@ -551,7 +559,7 @@ export function DeleteUserDialog({
         <DeleteDialog
             url={user && `/platform/users/${user.id}`}
             title={`Delete ${user?.role ?? ''} account?`}
-            submit="Delete account"
+            submit="Delete Account"
             onClose={onClose}
             onDeleted={onDeleted}
             notes={
@@ -583,7 +591,7 @@ export function DeleteOrganizationDialog({
         <DeleteDialog
             url={organization && `/platform/organizations/${organization.id}`}
             title="Delete organization?"
-            submit="Delete organization"
+            submit="Delete Organization"
             onClose={onClose}
             onDeleted={onClose}
             notes={
@@ -697,6 +705,7 @@ function DeleteDialog({
                             disabled={deleting}
                             onClick={close}
                         >
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
                         <Button

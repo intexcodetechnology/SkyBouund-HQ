@@ -129,6 +129,13 @@
     font-weight: var(--font-weight-semibold) !important;
     letter-spacing: normal !important;
 }
+/* A sortable column heading looks like the plain headings beside it. */
+:root[data-theme-scope='authenticated'] .hq-table th button {
+    font-size: inherit !important;
+    font-weight: inherit !important;
+    letter-spacing: inherit !important;
+    text-transform: inherit;
+}
 :root[data-theme-scope='authenticated']
     :is(.hq-nav a, .hq-logout, .hq-my-profile, .settings-panel nav a) {
     font-size: var(--font-size-navigation) !important;

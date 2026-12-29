@@ -10,6 +10,9 @@ import {
     ShieldCheck,
     Trash2,
     X,
+    Eye,
+    Upload,
+    Check,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -547,13 +550,14 @@ export default function CustomerImportDialog({
                                 disabled={busy}
                                 onClick={() => void close()}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button
-                                className="hq-gold-button"
                                 disabled={busy || !file}
                             >
-                                {busy ? 'Reading file…' : 'Preview import'}
+                                <Eye aria-hidden="true" />
+                                {busy ? 'Reading file…' : 'Preview Import'}
                             </Button>
                         </div>
                     </form>
@@ -926,14 +930,15 @@ export default function CustomerImportDialog({
                                         disabled={busy}
                                         onClick={() => void close()}
                                     >
-                                        Cancel import
+                                        <X aria-hidden="true" />
+                                        Cancel
                                     </Button>
                                     <Button
-                                        className="hq-gold-button"
                                         disabled={busy || selectedCount === 0}
                                         onClick={() => void confirm()}
                                     >
-                                        {busy ? 'Importing…' : 'Confirm import'}
+                                        <Upload aria-hidden="true" />
+                                        {busy ? 'Importing…' : 'Confirm Import'}
                                     </Button>
                                 </div>
                             </>
@@ -944,9 +949,10 @@ export default function CustomerImportDialog({
                                     reportUrl={batch.report_url}
                                 />
                                 <Button
-                                    className="hq-gold-button justify-self-end"
+                                    className="justify-self-end"
                                     onClick={() => void close()}
                                 >
+                                    <Check aria-hidden="true" />
                                     Done
                                 </Button>
                             </>

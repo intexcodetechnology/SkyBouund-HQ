@@ -86,7 +86,7 @@ export function ProductPicturePicker({
                     className="hq-picture-clear"
                     onClick={() => onChange(null)}
                 >
-                    <X size={12} /> Remove picture
+                    <X size={12} /> Remove Picture
                 </button>
             )}
             {error && (
@@ -251,12 +251,11 @@ export function ProductQuickAdd({ categories }: { categories: string[] }) {
                 </div>
                 <div className="hq-tool-footer">
                     <Button asChild variant="outline" size="sm">
-                        <Link href="/products">Open Catalog</Link>
+                        <Link href="/products">
+                            <Package aria-hidden="true" /> Open Catalog
+                        </Link>
                     </Button>
-                    <Button
-                        className="hq-gold-button"
-                        disabled={form.processing}
-                    >
+                    <Button disabled={form.processing}>
                         <Save size={14} />
                         {form.processing ? 'Saving…' : 'Save Product'}
                     </Button>
@@ -339,7 +338,7 @@ export function WhatsAppTemplateCard({
                                     }
                                 >
                                     <Package size={14} aria-hidden="true" />
-                                    Insert product name, price and details
+                                    Insert Product Details
                                 </Button>
                             )}
                     </Field>
@@ -347,7 +346,10 @@ export function WhatsAppTemplateCard({
                         <span className="hq-wa-preview-label">Preview</span>
                         {form.data.body.trim() ? (
                             <div className="hq-wa-bubble hq-wa-bubble-media">
-                                <span className="hq-wa-media" aria-hidden="true">
+                                <span
+                                    className="hq-wa-media"
+                                    aria-hidden="true"
+                                >
                                     <ImageIcon size={22} />
                                     Product picture
                                 </span>
@@ -380,10 +382,7 @@ export function WhatsAppTemplateCard({
                             : 'Not saved yet. Default wording shown.'}
                     </span>
                     {template.can_edit ? (
-                        <Button
-                            className="hq-gold-button"
-                            disabled={form.processing || !form.isDirty}
-                        >
+                        <Button disabled={form.processing || !form.isDirty}>
                             <Save size={14} />
                             {form.processing ? 'Saving…' : 'Save Template'}
                         </Button>

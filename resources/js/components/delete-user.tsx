@@ -1,3 +1,4 @@
+import { Trash2, X } from 'lucide-react';
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -40,7 +41,8 @@ export default function DeleteUser() {
                             variant="destructive"
                             data-test="delete-user-button"
                         >
-                            Delete account
+                            <Trash2 aria-hidden="true" />
+                            Delete Account
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
@@ -87,11 +89,12 @@ export default function DeleteUser() {
                                     <DialogFooter className="gap-2">
                                         <DialogClose asChild>
                                             <Button
-                                                variant="secondary"
+                                                variant="outline"
                                                 onClick={() =>
                                                     resetAndClearErrors()
                                                 }
                                             >
+                                                <X aria-hidden="true" />
                                                 Cancel
                                             </Button>
                                         </DialogClose>
@@ -105,7 +108,8 @@ export default function DeleteUser() {
                                                 type="submit"
                                                 data-test="confirm-delete-user-button"
                                             >
-                                                Delete account
+                                                <Trash2 aria-hidden="true" />
+                                                Delete Account
                                             </button>
                                         </Button>
                                     </DialogFooter>

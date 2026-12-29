@@ -8,12 +8,12 @@ import {
     LayoutGrid,
     List as ListIcon,
     Rows3,
-    ChevronDown,
-    Check,
     ImagePlus,
+    X,
+    Save,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { FilterBar, FilterSearch, FilterSummary, type FilterChip } from "@/components/filter-bar";
+import { FilterBar, FilterSearch, FilterSummary, ViewMenu, type FilterChip } from "@/components/filter-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,13 +25,6 @@ import {
     DialogTitle,
     DialogDescription,
 } from "@/components/ui/dialog";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
     Panel,
     PageIntro,
@@ -216,17 +209,18 @@ export default function Products({
     }
     function actions(product: Product, compact = false) {
         if (!manage) return null;
-        const imageLabel = product.image_url ? "Change image" : "Upload image";
+        const imageLabel = product.image_url ? "Change Image" : "Upload Image";
         return (
             <div className="hq-product-actions">
                 <Button
                     size="sm"
-                    className="hq-edit-button"
+                    variant="outline"
                     onClick={() => edit(product)}
                     aria-label={compact ? `Edit ${product.name}` : undefined}
+                    title={compact ? "Edit" : undefined}
                 >
                     <Pencil size={13} />
-                    {!compact && "Edit Product"}
+                    {!compact && "Edit"}
                 </Button>
                 <Button asChild size="sm" variant="outline" className="hq-image-button">
                     <label title={imageLabel}>
@@ -252,21 +246,20 @@ export default function Products({
                 </Button>
                 <Button
                     size="sm"
-                    variant="outline"
-                    className="hq-delete-button"
+                    variant="destructive"
                     onClick={() => {
                         setRemoveError("");
                         setRemoving(product);
                     }}
                     aria-label={`Delete ${product.name}`}
-                    title="Delete product"
+                    title="Delete"
                 >
                     <Trash2 size={13} />
+                    {!compact && "Delete"}
                 </Button>
             </div>
         );
     }
-    const current = LAYOUTS.find((l) => l.value === layout) ?? LAYOUTS[0];
 
     return (
         <>
@@ -297,7 +290,7 @@ export default function Products({
                     description="Organisation-wide models and monthly pricing for customer recommendations."
                     action={
                         manage && (
-                            <Button className="hq-gold-button" onClick={() => edit()}>
+                            <Button onClick={() => edit()}>
                                 <Plus size={15} />
                                 Add Product
                             </Button>
@@ -346,34 +339,7 @@ export default function Products({
                             </option>
                         ))}
                     </select>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="hq-toolbar-button">
-                                <current.icon size={14} />
-                                View: {current.label}
-                                <ChevronDown size={13} />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="hq-view-menu w-56">
-                            <DropdownMenuLabel>Catalog layout</DropdownMenuLabel>
-                            {LAYOUTS.map((option) => (
-                                <DropdownMenuItem
-                                    key={option.value}
-                                    onSelect={() => chooseLayout(option.value)}
-                                    data-active={layout === option.value}
-                                >
-                                    <option.icon size={15} />
-                                    <span className="grid">
-                                        <span>{option.label}</span>
-                                        <small className="hq-muted">{option.hint}</small>
-                                    </span>
-                                    {layout === option.value && (
-                                        <Check size={14} className="ml-auto" />
-                                    )}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <ViewMenu options={LAYOUTS} value={layout} onChange={chooseLayout} />
                 </FilterBar>
                 <FilterSummary
                     chips={chips}
@@ -527,6 +493,7 @@ export default function Products({
                     )}
                     <div className="hq-form-footer">
                         <Button variant="outline" onClick={() => setRemoving(null)}>
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
                         <Button variant="destructive" disabled={deleting} onClick={confirmDelete}>
@@ -616,9 +583,11 @@ export default function Products({
                         )}
                         <div className="hq-form-footer">
                             <Button variant="outline" type="button" onClick={() => setOpen(false)}>
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
-                            <Button className="hq-gold-button" disabled={form.processing}>
+                            <Button disabled={form.processing}>
+                                <Save aria-hidden="true" />
                                 {form.processing ? "Saving…" : "Save Product"}
                             </Button>
                         </div>

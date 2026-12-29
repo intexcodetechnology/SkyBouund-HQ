@@ -1,5 +1,6 @@
 import { useWorkspaceClock } from "@/hooks/use-workspace-clock";
 import { Head, router, useForm } from "@inertiajs/react";
+import { FilterSummary } from "@/components/filter-bar";
 import CustomerImportDialog from "@/components/customer-import-dialog";
 import {
     Plus,
@@ -16,6 +17,7 @@ import {
     ClipboardList,
     Wrench,
     PhoneOff,
+    Save,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -321,7 +323,7 @@ export default function Customers({
                                 >
                                     <Upload size={15} /> Import Customers
                                 </Button>
-                                <Button className="hq-gold-button" onClick={() => edit(null)}>
+                                <Button onClick={() => edit(null)}>
                                     <Plus size={15} />
                                     Add Customer
                                 </Button>
@@ -454,47 +456,34 @@ export default function Customers({
                         ))}
                     </select>
                 </div>
-                <div className="hq-filter-summary" aria-live="polite">
-                    <span>
-                        {loading ? (
-                            "Updating…"
-                        ) : customers.total === 0 ? (
-                            "No customers"
-                        ) : (
-                            <>
-                                Showing{" "}
-                                <strong>
-                                    {customers.from}–{customers.to}
-                                </strong>{" "}
-                                of <strong>{customers.total}</strong> customer
-                                {customers.total === 1 ? "" : "s"} in <strong>{listLabel}</strong>
-                            </>
-                        )}
-                    </span>
-                    {chips.map((chip) => (
-                        <button
-                            key={chip.key}
-                            type="button"
-                            className="hq-filter-chip"
-                            aria-label={`Remove filter ${chip.label}`}
-                            onClick={() => {
-                                if (chip.key === "search") {
-                                    typed.current = false;
-                                    setSearch("");
-                                }
-                                applyFilters({ [chip.key]: "" });
-                            }}
-                        >
-                            {chip.label}
-                            <X size={12} aria-hidden="true" />
-                        </button>
-                    ))}
-                    {chips.length > 1 && (
-                        <button type="button" className="hq-filter-clear" onClick={clearFilters}>
-                            Clear all
-                        </button>
+                <FilterSummary
+                    chips={chips.map((chip) => ({
+                        label: chip.label,
+                        onRemove: () => {
+                    if (chip.key === "search") {
+                        typed.current = false;
+                        setSearch("");
+                    }
+                    applyFilters({ [chip.key]: "" });
+                },
+                    }))}
+                    onClear={clearFilters}
+                >
+                    {loading ? (
+                        "Updating…"
+                    ) : customers.total === 0 ? (
+                        "No customers"
+                    ) : (
+                        <>
+                            Showing{" "}
+                            <strong>
+                                {customers.from}–{customers.to}
+                            </strong>{" "}
+                            of <strong>{customers.total}</strong> customer
+                            {customers.total === 1 ? "" : "s"} in <strong>{listLabel}</strong>
+                        </>
                     )}
-                </div>
+                </FilterSummary>
                 <div
                     className="hq-table-wrap"
                     role="region"
@@ -597,7 +586,7 @@ export default function Customers({
                                                             href={`tel:${customer.phone}`}
                                                         >
                                                             <Phone size={13} />
-                                                            Call now
+                                                            Call Now
                                                         </a>
                                                         <a
                                                             className="hq-quick-action"
@@ -612,7 +601,7 @@ export default function Customers({
                                                 )}
                                                 {canUpdate && (
                                                     <Button
-                                                        variant="ghost"
+                                                        variant="outline"
                                                         size="sm"
                                                         title="Edit"
                                                         aria-label={`Edit ${customer.display_name}`}
@@ -623,9 +612,8 @@ export default function Customers({
                                                 )}
                                                 {canDelete && (
                                                     <Button
-                                                        variant="ghost"
+                                                        variant="destructive"
                                                         size="sm"
-                                                        className="hq-row-delete"
                                                         title="Delete"
                                                         aria-label={`Delete ${customer.display_name}`}
                                                         onClick={() => {
@@ -648,13 +636,9 @@ export default function Customers({
                     (chips.length > 0 ? (
                         <Empty>
                             No customers match these filters.{" "}
-                            <button
-                                type="button"
-                                className="hq-filter-clear"
-                                onClick={clearFilters}
-                            >
-                                Clear filters
-                            </button>
+                            <Button size="sm" variant="outline" onClick={clearFilters}>
+                                <X aria-hidden="true" /> Clear Filters
+                            </Button>
                         </Empty>
                     ) : (
                         <Empty>
@@ -707,6 +691,7 @@ export default function Customers({
                             disabled={deleting}
                             onClick={() => setRemoving(null)}
                         >
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
                         <Button
@@ -716,7 +701,7 @@ export default function Customers({
                             onClick={confirmDelete}
                         >
                             <Trash2 size={14} />
-                            {deleting ? "Deleting…" : "Delete customer"}
+                            {deleting ? "Deleting…" : "Delete Customer"}
                         </Button>
                     </div>
                 </DialogContent>
@@ -1035,8 +1020,8 @@ export default function Customers({
                             {editing && canDelete && (
                                 <Button
                                     type="button"
-                                    variant="ghost"
-                                    className="hq-row-delete mr-auto"
+                                    variant="destructive"
+                                    className="mr-auto"
                                     disabled={form.processing}
                                     onClick={() => {
                                         setRemoveError("");
@@ -1045,7 +1030,7 @@ export default function Customers({
                                     }}
                                 >
                                     <Trash2 size={14} />
-                                    Delete customer
+                                    Delete Customer
                                 </Button>
                             )}
                             <Button
@@ -1054,9 +1039,11 @@ export default function Customers({
                                 disabled={form.processing}
                                 onClick={() => setOpen(false)}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
-                            <Button className="hq-gold-button" disabled={form.processing}>
+                            <Button disabled={form.processing}>
+                                <Save aria-hidden="true" />
                                 {form.processing ? "Saving…" : "Save Customer"}
                             </Button>
                         </div>

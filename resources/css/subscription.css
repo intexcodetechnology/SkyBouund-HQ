@@ -82,17 +82,25 @@
     display: inline-flex;
     justify-content: center;
     align-items: center;
+    gap: 8px;
     min-height: 46px;
     padding: 11px 18px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--primary);
     border-radius: 10px;
     background: var(--primary);
     color: var(--text-on-primary);
     font-weight: 700;
     cursor: pointer;
 }
+.subscription-button svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+.subscription-button:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
 .subscription-button:disabled {
-    opacity: 0.5;
     cursor: wait;
 }
 .subscription-details-form .subscription-button {

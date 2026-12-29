@@ -279,7 +279,7 @@ export function DialerCustomerForm({
             <div className="hq-dial-form-actions">
                 <Button
                     type="submit"
-                    className="hq-gold-button hq-dial-btn"
+                    className="hq-dial-btn"
                     disabled={form.processing}
                 >
                     <Save size={15} />

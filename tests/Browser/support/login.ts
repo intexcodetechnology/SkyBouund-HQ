@@ -22,7 +22,7 @@ export async function login(page: Page, credentialsFile?: string) {
                 .getByLabel('Password', { exact: true })
                 .fill(credentials.password);
             await page
-                .getByRole('button', { name: 'Confirm password', exact: true })
+                .getByRole('button', { name: 'Confirm Password', exact: true })
                 .click();
         }
         await page.waitForURL(/\/(platform|super-admin)$/);

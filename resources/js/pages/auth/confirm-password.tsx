@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
@@ -48,8 +49,8 @@ export default function ConfirmPassword() {
                                 disabled={processing}
                                 data-test="confirm-password-button"
                             >
-                                {processing && <Spinner />}
-                                Confirm password
+                                {processing ? <Spinner /> : <Check aria-hidden="true" />}
+                                Confirm Password
                             </Button>
                         </div>
                     </div>

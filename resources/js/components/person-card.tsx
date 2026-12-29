@@ -45,7 +45,6 @@ export function PersonCard({
     badge,
     lines,
     actions,
-    buttons,
     menu,
     showAvatar = true,
 }: {
@@ -59,8 +58,6 @@ export function PersonCard({
     badge?: ReactNode;
     lines: CardLine[];
     actions: ReactNode;
-    /** Show the actions as full buttons, the first one as the main action. */
-    buttons?: boolean;
     menu?: ReactNode;
 }) {
     return (
@@ -90,7 +87,7 @@ export function PersonCard({
                     </div>
                 ))}
             </dl>
-            <div className="person-card-actions" data-buttons={buttons || undefined}>
+            <div className="person-card-actions">
                 {actions}
             </div>
         </li>
@@ -101,7 +98,10 @@ export function PersonCards({ children }: { children: ReactNode }) {
     return <ul className="person-cards">{children}</ul>;
 }
 
-/** An action in the card footer; `danger` for suspend or delete. */
+/**
+ * An action in the card footer, with an icon before its label. Set `danger` to
+ * "delete" for the solid red button, or "suspend" for the red outline.
+ */
 export function CardAction({
     children,
     onClick,
@@ -112,7 +112,7 @@ export function CardAction({
     children: ReactNode;
     onClick?: () => void;
     href?: string;
-    danger?: boolean;
+    danger?: "delete" | "suspend" | false;
     label?: string;
 }) {
     return href ? (

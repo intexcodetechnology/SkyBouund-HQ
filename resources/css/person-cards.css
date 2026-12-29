@@ -117,81 +117,60 @@ a.person-card-name:hover {
     color: var(--error-text);
 }
 .person-card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     margin-top: auto;
     padding-top: 12px;
     border-top: 1px solid var(--border);
 }
-.person-card-action {
-    padding: 0 10px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--brand-text, #b45309);
-    background: none;
-    border: 0;
-    border-left: 1px solid var(--border);
-    cursor: pointer;
-}
-.person-card-action:first-child {
-    padding-left: 0;
-    border-left: 0;
-}
-.person-card-action:hover {
-    text-decoration: underline;
-}
-.person-card-action[data-danger] {
-    color: var(--error-text);
-}
-.person-card-action:focus-visible {
-    outline: 2px solid var(--ring, #eab308);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-/* Full buttons (Agent Management): main action on top, the other two side by side. */
-.person-card-actions[data-buttons] {
+/* Card actions sit in pairs; with an odd number, the first one fills its row. */
+.person-card-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
 }
-.person-card-actions[data-buttons] .person-card-action {
+.person-card-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     min-height: 36px;
     padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--input);
+    border-radius: var(--button-radius);
+    background: var(--background);
     color: var(--text-primary);
     white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
 }
-.person-card-actions[data-buttons] .person-card-action:hover {
-    background: var(--accent);
-    border-color: var(--border-strong);
-    text-decoration: none;
-}
-.person-card-actions[data-buttons] .person-card-action:first-child {
+.person-card-action:first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
-    border-color: transparent;
-    background: var(--primary-gradient);
-    color: var(--primary-foreground);
 }
-.person-card-actions[data-buttons] .person-card-action:first-child:hover {
-    background: var(--primary-hover);
+.person-card-action:hover {
+    background: var(--accent);
 }
-.person-card-actions[data-buttons] .person-card-action[data-danger] {
+.person-card-action[data-danger='suspend'] {
+    border-color: var(--danger-border);
+    background: transparent;
     color: var(--error-text);
 }
-.person-card-actions[data-buttons] .person-card-action[data-danger]:hover {
+.person-card-action[data-danger='suspend']:hover {
     background: var(--danger-background);
-    border-color: var(--danger-border);
+}
+.person-card-action[data-danger='delete'] {
+    border-color: var(--destructive);
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+}
+.person-card-action[data-danger='delete']:hover {
+    background: var(--destructive-hover);
+}
+.person-card-action:focus-visible {
+    outline: 2px solid var(--ring, #eab308);
+    outline-offset: 2px;
 }
 .person-card-action svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
 }
 .person-card-accent {
@@ -199,68 +178,10 @@ a.person-card-name:hover {
     color: var(--brand-text, #b45309);
 }
 
-/* My Team (Agent Management): layout switch, filters, groups and the compact list. */
-.team-view {
-    display: inline-flex;
-    padding: 3px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-}
-.team-view button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 0 10px;
-    border-radius: 7px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted-foreground);
-    cursor: pointer;
-}
-.team-view button[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--foreground);
-}
-.team-view button:focus-visible,
+/* My Team (Agent Management): groups and the compact list. */
 .team-group summary:focus-visible {
     outline: 2px solid var(--ring, #eab308);
     outline-offset: 2px;
-}
-.team-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-}
-.team-filters .hq-input {
-    margin-top: 0;
-}
-.team-filters select.hq-input {
-    width: auto;
-    max-width: 220px;
-}
-.team-search {
-    position: relative;
-    flex: 1 1 260px;
-    max-width: 420px;
-}
-.team-search svg {
-    position: absolute;
-    top: 50%;
-    left: 12px;
-    color: var(--muted-foreground);
-    transform: translateY(-50%);
-    pointer-events: none;
-}
-.team-search input.hq-input {
-    padding-left: 36px;
-}
-.team-count {
-    margin-left: auto;
-    font-size: 13px;
-    color: var(--muted-foreground);
 }
 .team-group-wrap {
     position: relative;
@@ -297,9 +218,6 @@ a.person-card-name:hover {
 .team-group:not([open]) .team-group-chevron {
     transform: rotate(-90deg);
 }
-.team-list {
-    overflow-x: auto;
-}
 /* Fixed widths keep the columns lined up from one group to the next. */
 .team-list .hq-table {
     width: 100%;
@@ -313,10 +231,13 @@ a.person-card-name:hover {
     overflow-wrap: anywhere;
 }
 .team-list th:first-child {
-    width: 20%;
+    width: 16%;
+}
+.team-list th:nth-child(2) {
+    width: 130px;
 }
 .team-list th:last-child {
-    width: 180px;
+    width: 210px;
 }
 .team-list .person-card-name {
     font-size: 14px;

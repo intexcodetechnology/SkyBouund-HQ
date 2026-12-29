@@ -434,7 +434,7 @@ export default function Reports({
                     )}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button className="hq-gold-button hq-report-export">
+                            <Button className="hq-report-export">
                                 <Download size={14} />
                                 Export
                                 <ChevronDown size={13} />
@@ -591,7 +591,7 @@ export default function Reports({
                             onClick={() => setTable((v) => !v)}
                         >
                             {table ? <TrendingUp size={14} /> : <Table2 size={14} />}
-                            {table ? "Show chart" : "Show table"}
+                            {table ? "Show Chart" : "Show Table"}
                         </Button>
                     )
                 }

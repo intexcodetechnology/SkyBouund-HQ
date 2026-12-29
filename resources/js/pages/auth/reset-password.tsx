@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react';
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
@@ -82,8 +83,8 @@ export default function ResetPassword({ token, email, passwordRules, loginUrl = 
                             disabled={processing}
                             data-test="reset-password-button"
                         >
-                            {processing && <Spinner />}
-                            Reset password
+                            {processing ? <Spinner /> : <KeyRound aria-hidden="true" />}
+                            Reset Password
                         </Button>
                     </div>
                 )}

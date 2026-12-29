@@ -11,6 +11,7 @@ import {
     Workflow,
     Activity,
     Globe,
+    Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform-ui";
@@ -266,7 +267,8 @@ export default function Configuration({
                     <div className="platform-config-save">
                         <p>Save updates across these configuration sections.</p>
                         <Button disabled={form.processing}>
-                            {form.processing ? "Saving…" : "Save configuration"}
+                            <Save aria-hidden="true" />
+                            {form.processing ? "Saving…" : "Save Changes"}
                         </Button>
                     </div>
                 </form>
@@ -294,10 +296,12 @@ export default function Configuration({
                                 <dd>{systemStatus.currency}</dd>
                             </div>
                         </dl>
-                        <Link className="platform-row-action mt-5" href="/platform/plans">
-                            Manage subscription plan
+                        <Button asChild size="sm" variant="outline" className="mt-5">
+<Link href="/platform/plans">
+                            Manage Subscription Plan
                             <ArrowUpRight size={13} />
                         </Link>
+</Button>
                     </section>
                     <section className="platform-section">
                         <div className="platform-section-heading">

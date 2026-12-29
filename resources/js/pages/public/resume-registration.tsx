@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react';
 import { Link, useForm } from '@inertiajs/react';
 import SubscriptionShell from '@/components/subscription-shell';
 
@@ -36,7 +37,8 @@ export default function ResumeRegistration() {
                     className="subscription-button"
                     disabled={form.processing}
                 >
-                    Request secure registration link
+                    <Send aria-hidden="true" />
+                    Request Registration Link
                 </button>
                 <Link href="/login">Already registered? Subscriber Login</Link>
             </form>

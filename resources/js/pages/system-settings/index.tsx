@@ -15,6 +15,7 @@ import {
     Plus,
     Pencil,
     ShieldCheck,
+    X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import '../../../css/workspace-settings.css';
@@ -444,7 +445,7 @@ function SettingsView({
                                                                     )
                                                                 }
                                                             >
-                                                                Switch to branch{' '}
+                                                                Switch Branch{' '}
                                                                 <ArrowRight
                                                                     size={15}
                                                                 />
@@ -1128,6 +1129,7 @@ function SettingsView({
                                                         setEditing(false)
                                                     }
                                                 >
+                                                    <X aria-hidden="true" />
                                                     Cancel
                                                 </button>
                                             )}

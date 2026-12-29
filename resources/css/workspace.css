@@ -253,8 +253,12 @@
 .hq-summary b {
     color: var(--brand-text);
 }
+/* Every data table: bordered box, tinted heading row, centred cells. */
 .hq-table-wrap {
     overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
 }
 .hq-table {
     width: 100%;
@@ -274,7 +278,10 @@
 .hq-table td {
     padding: 14px 12px;
     border-bottom: 1px solid var(--border);
-    vertical-align: top;
+    vertical-align: middle;
+}
+.hq-table tbody tr:last-child td {
+    border-bottom: 0;
 }
 .hq-table tr:hover td {
     background: var(--accent);
@@ -319,11 +326,6 @@
 .hq-dialog select:focus-visible {
     outline: 2px solid var(--brand-text);
     outline-offset: 2px;
-}
-.hq-gold-button {
-    background: var(--primary-gradient) !important;
-    color: var(--primary-foreground) !important;
-    font-weight: 700 !important;
 }
 .hq-shell a:focus-visible,
 .hq-shell button:focus-visible {
@@ -629,17 +631,16 @@ button.hq-chip:not(:disabled):hover {
 .hq-product-list li[data-active='false'] {
     opacity: 0.7;
 }
-/* Edit on top, image and delete side by side below, so the buttons always fit the card. */
+/* Image on top, edit and delete side by side below, so the buttons always fit the card. */
 .hq-product-tile .hq-product-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr 1fr;
     margin-top: auto;
     padding-top: 16px;
 }
-.hq-product-tile .hq-product-actions > .hq-edit-button {
-    grid-column: 1 / -1;
-}
 .hq-product-tile .hq-image-button {
+    grid-column: 1 / -1;
+    order: -1;
     gap: 6px;
     padding-inline: 8px;
 }
@@ -655,23 +656,6 @@ button.hq-chip:not(:disabled):hover {
     display: flex;
     gap: 8px;
     align-items: center;
-}
-.hq-edit-button {
-    background: var(--primary) !important;
-    color: var(--primary-foreground) !important;
-    border: 1px solid var(--primary) !important;
-    font-weight: 700 !important;
-}
-.hq-edit-button:hover {
-    background: var(--primary-hover) !important;
-}
-.hq-delete-button {
-    background: var(--destructive) !important;
-    color: #ffffff !important;
-    border: 1px solid var(--destructive) !important;
-}
-.hq-delete-button:hover {
-    background: color-mix(in srgb, var(--destructive) 85%, #000) !important;
 }
 /* Product template: blue downloads, green imports. */
 .hq-template-download {
@@ -841,6 +825,9 @@ button.hq-chip:not(:disabled):hover {
     outline-offset: 2px;
 }
 .hq-filter-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 12px;
     font-weight: 600;
     color: var(--brand-text);
@@ -954,6 +941,9 @@ button.hq-chip:not(:disabled):hover {
     display: flex;
     gap: 7px;
     flex-wrap: wrap;
+}
+.hq-table .hq-actions {
+    flex-wrap: nowrap;
 }
 .hq-customer-card {
     display: flex;
@@ -1074,9 +1064,6 @@ button.hq-chip:not(:disabled):hover {
 /* Shared SkyBound identity; transparent artwork supports both appearances. */
 
 /* Customer table — prototype layout: coloured lifecycle status, inline action status, quick actions. */
-.hq-customer-table td {
-    vertical-align: middle;
-}
 .hq-customer-table td small {
     display: block;
     margin-top: 2px;
@@ -1432,11 +1419,11 @@ button.hq-chip:not(:disabled):hover {
     align-items: center;
     gap: 4px;
     align-self: flex-start;
-    color: var(--muted-foreground);
+    color: var(--error-text);
     font-size: 12px;
 }
 .hq-picture-clear:hover {
-    color: var(--destructive);
+    text-decoration: underline;
 }
 .hq-bulk-import {
     display: flex;
@@ -1521,25 +1508,10 @@ button.hq-chip:not(:disabled):hover {
 .hq-import-table {
     max-height: 240px;
     overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-}
-.hq-import-table table {
-    width: 100%;
-    font-size: 12px;
-    border-collapse: collapse;
-}
-.hq-import-table th,
-.hq-import-table td {
-    padding: 6px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
 }
 .hq-import-table th {
     position: sticky;
     top: 0;
-    background: var(--muted);
-    font-weight: 700;
 }
 .hq-dial-attachment {
     display: flex;

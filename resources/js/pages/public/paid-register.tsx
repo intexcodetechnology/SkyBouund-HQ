@@ -1,6 +1,6 @@
 import { useForm, Head } from "@inertiajs/react";
 import { useState } from "react";
-import { Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, UserPlus } from "lucide-react";
 import PortalLoginLayout from "@/layouts/portal-login-layout";
 import LegalLink from "@/components/legal-link";
 import type { Order } from "@/pages/billing/types";
@@ -117,7 +117,8 @@ export default function PaidRegister({
                         disabled={form.processing}
                         aria-busy={form.processing}
                     >
-                        {form.processing ? "Creating account…" : "Register & verify email"}
+                        <UserPlus aria-hidden="true" />
+                        {form.processing ? "Creating account…" : "Register & Verify Email"}
                     </button>
                     <p className="muted">Your workspace activates after email verification.</p>
                 </form>

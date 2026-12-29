@@ -166,12 +166,6 @@
     padding: 12px 14px;
     border-bottom: 1px solid var(--border);
 }
-.hq-table th:first-child {
-    border-top-left-radius: 10px;
-}
-.hq-table th:last-child {
-    border-top-right-radius: 10px;
-}
 .hq-table td {
     padding: 15px 14px;
 }
@@ -183,23 +177,13 @@
 .hq-shell select,
 .hq-dialog select {
     min-height: 40px;
-    border-radius: 10px;
+    border-radius: var(--button-radius);
     padding: 8px 12px;
 }
 .hq-shell :is(input, select, textarea):focus-visible,
 .hq-dialog :is(input, select, textarea):focus-visible {
     outline: 2px solid var(--brand-text);
     outline-offset: 1px;
-}
-.hq-gold-button {
-    letter-spacing: 0.01em;
-    box-shadow: none !important;
-    transition:
-        transform 120ms ease,
-        background-color 160ms ease;
-}
-.hq-gold-button:active:not(:disabled) {
-    transform: translateY(1px);
 }
 
 .hq-empty {
