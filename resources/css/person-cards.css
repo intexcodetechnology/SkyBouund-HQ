@@ -198,3 +198,144 @@ a.person-card-name:hover {
     font-weight: 700;
     color: var(--brand-text, #b45309);
 }
+
+/* My Team (Agent Management): layout switch, filters, groups and the compact list. */
+.team-view {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.team-view button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+.team-view button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--foreground);
+}
+.team-view button:focus-visible,
+.team-group summary:focus-visible {
+    outline: 2px solid var(--ring, #eab308);
+    outline-offset: 2px;
+}
+.team-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.team-filters .hq-input {
+    margin-top: 0;
+}
+.team-filters select.hq-input {
+    width: auto;
+    max-width: 220px;
+}
+.team-search {
+    position: relative;
+    flex: 1 1 260px;
+    max-width: 420px;
+}
+.team-search svg {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    color: var(--muted-foreground);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.team-search input.hq-input {
+    padding-left: 36px;
+}
+.team-count {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+.team-group-wrap {
+    position: relative;
+    min-width: 0;
+}
+.team-group-menu {
+    position: absolute;
+    top: -4px;
+    right: 0;
+}
+.team-group summary {
+    padding-right: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+    list-style: none;
+    cursor: pointer;
+}
+.team-group summary::-webkit-details-marker {
+    display: none;
+}
+.team-group summary h3 {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.team-group[open] summary {
+    margin-bottom: 12px;
+}
+.team-group-chevron {
+    transition: transform 0.15s ease;
+}
+.team-group:not([open]) .team-group-chevron {
+    transform: rotate(-90deg);
+}
+.team-list {
+    overflow-x: auto;
+}
+/* Fixed widths keep the columns lined up from one group to the next. */
+.team-list .hq-table {
+    width: 100%;
+    min-width: 980px;
+    table-layout: fixed;
+}
+.team-list .hq-table :is(th, td) {
+    padding-block: 8px;
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+.team-list th:first-child {
+    width: 20%;
+}
+.team-list th:last-child {
+    width: 180px;
+}
+.team-list .person-card-name {
+    font-size: 14px;
+}
+.team-status::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 999px;
+    background: #22c55e;
+}
+.team-status[data-status='pending']::before {
+    background: #f59e0b;
+}
+.team-status[data-status='suspended']::before {
+    background: var(--error-text);
+}
+.team-overdue {
+    color: var(--error-text);
+}

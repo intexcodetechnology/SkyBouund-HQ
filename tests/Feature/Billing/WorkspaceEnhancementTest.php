@@ -346,3 +346,48 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
         ->where('calling.0.attempts.count', 2)->where('calling.0.attempts.no_answer', 2)->where('calling.0.attempts.last_result', 'skipped')
         ->where('activity', fn ($items) => ! collect($items)->pluck('action')->contains('customer.call_attempt')));
 });
+
+it('creates a group with chosen agents and shows it on the agents page', function () {
+    $this->actingAs($this->owner)->post('/agents', ['email' => 'grouped@example.test'])->assertSessionHasNoErrors();
+    $agent = User::where('email', 'grouped@example.test')->firstOrFail();
+
+    $this->post('/agents/groups', ['name' => 'Empty'])->assertSessionHasNoErrors();
+    $this->post('/agents/groups', ['name' => 'Sales', 'agent_ids' => [$agent->id]])->assertSessionHasNoErrors();
+    $this->get('/agents')->assertInertia(fn ($p) => $p->has('groups', 2)->where('groups.1.name', 'Sales')->where('agents.0.group_name', 'Sales'));
+
+    // A repeated name is a form error, and someone outside the team cannot be added.
+    $this->post('/agents/groups', ['name' => 'Sales'])->assertSessionHasErrors('name');
+    $this->post('/agents/groups', ['name' => 'Other', 'agent_ids' => [User::factory()->create()->id]])->assertNotFound();
+    expect(DB::table('workspace_groups')->count())->toBe(2);
+});
+
+it('renames and deletes a group while keeping its agents', function () {
+    $this->actingAs($this->owner)->post('/agents', ['email' => 'grouped@example.test'])->assertSessionHasNoErrors();
+    $agent = User::where('email', 'grouped@example.test')->firstOrFail();
+    $this->post('/agents/groups', ['name' => 'Other'])->assertSessionHasNoErrors();
+    $this->post('/agents/groups', ['name' => 'Sales', 'agent_ids' => [$agent->id]])->assertSessionHasNoErrors();
+    $group = DB::table('workspace_groups')->where('name', 'Sales')->value('id');
+
+    $this->patch("/agents/groups/{$group}", ['name' => 'Other'])->assertSessionHasErrors('name');
+    $this->patch("/agents/groups/{$group}", ['name' => 'Coway'])->assertSessionHasNoErrors();
+    $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.group_name', 'Coway'));
+
+    // A group that also holds someone outside the Admin's team stays.
+    DB::table('branch_memberships')->where('user_id', $this->owner->id)->update(['group_id' => $group]);
+    $this->delete("/agents/groups/{$group}")->assertSessionHasErrors('group');
+    DB::table('branch_memberships')->where('user_id', $this->owner->id)->update(['group_id' => null]);
+
+    // Another workspace's group cannot be reached.
+    $org = (string) Str::uuid();
+    $branch = (string) Str::uuid();
+    $foreign = (string) Str::uuid();
+    DB::table('organisations')->insert(['id' => $org, 'name' => 'TEST Other', 'workspace_status' => 'ready']);
+    DB::table('branches')->insert(['id' => $branch, 'organisation_id' => $org, 'name' => 'Headquarters']);
+    DB::table('workspace_groups')->insert(['id' => $foreign, 'organisation_id' => $org, 'branch_id' => $branch, 'name' => 'Foreign']);
+    $this->patch("/agents/groups/{$foreign}", ['name' => 'Taken'])->assertNotFound();
+    $this->delete("/agents/groups/{$foreign}")->assertNotFound();
+
+    $this->delete("/agents/groups/{$group}")->assertSessionHasNoErrors();
+    expect(DB::table('workspace_groups')->where('id', $group)->exists())->toBeFalse();
+    expect(DB::table('branch_memberships')->where('user_id', $agent->id)->first())->group_id->toBeNull()->active->toBe(1);
+});
