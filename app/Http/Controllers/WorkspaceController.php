@@ -8,7 +8,6 @@ use App\Models\Lead;
 use App\Models\ProductModel;
 use App\Models\Task;
 use App\Models\WhatsAppTemplate;
-use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
@@ -38,7 +37,6 @@ class WorkspaceController extends Controller
         $user = $request->user();
         $shared = [
             'outcomes' => fn () => Lead::whereHas('customer')->select('action_status', DB::raw('count(*) as total'))->groupBy('action_status')->pluck('total', 'action_status'),
-            'reminders' => fn () => (clone $taskQuery)->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
             'outcomeLabels' => config('crm.outcomes'),
             // Customers that can be called now: not Do Not Call, latest outcome still open.
             'callQueue' => fn () => [
@@ -61,12 +59,6 @@ class WorkspaceController extends Controller
                     'active_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->where('m.active', true)->whereNotNull('u.agent_code')->where('u.account_status', 'active')->count(),
                     'total_agents' => DB::table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereNotNull('u.agent_code')->count(),
                 ],
-                // Reminders sent to the Admin's agents: open ones first, then the latest done.
-                'sentReminders' => fn () => AgentReminder::whereIn('agent_user_id', app(AgentTeam::class)->members($user))->with(['agent:id,name', 'sender:id,name'])
-                    ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")->orderByRaw('due_on IS NULL')->orderBy('due_on')->latest()->limit(8)->get()
-                    ->map(fn ($n) => ['id' => $n->id, 'agent_id' => $n->agent_user_id, 'agent' => $n->agent?->name, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic,
-                        'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'status' => $n->status, 'sender' => $n->sender?->name,
-                        'completed_at' => $n->completed_at?->toIso8601String()]),
             ]);
         }
 
@@ -77,6 +69,7 @@ class WorkspaceController extends Controller
                 'follow_up' => (clone $taskQuery)->whereIn('status', ['open', 'in_progress'])->count(),
                 'completed_follow_up' => (clone $taskQuery)->where('status', 'completed')->count(),
             ],
+            'reminders' => fn () => (clone $taskQuery)->with('lead.customer')->whereIn('status', ['open', 'in_progress'])->orderBy('due_on')->limit(8)->get(),
             // Notes from the agent's Admin about missed work.
             'managerReminders' => fn () => AgentReminder::where('agent_user_id', $user->id)->where('status', 'open')->with('sender:id,name')->orderByRaw('due_on IS NULL')->orderBy('due_on')->limit(10)->get()
                 ->map(fn ($n) => ['id' => $n->id, 'topic' => AgentReminder::TOPICS[$n->topic] ?? $n->topic, 'message' => $n->message, 'due_on' => $n->due_on?->format('Y-m-d'), 'sender' => $n->sender?->name]),

@@ -321,7 +321,7 @@ it('shows an admin their agent\'s work and lets the agent clear reminders', func
     $this->put('/tasks/whatsapp-template', ['body' => 'TEST branch wording', 'version' => null])->assertSessionHasNoErrors();
     $this->get('/agents/'.$agent->id)->assertOk()->assertInertia(fn ($p) => $p->where('template.body', 'TEST branch wording')->where('template.can_edit', true));
     $this->get('/agents')->assertInertia(fn ($p) => $p->where('agents.0.overdue', 1));
-    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('admin/dashboard')->missing('managerReminders')->has('sentReminders'));
+    $this->get('/dashboard')->assertInertia(fn ($p) => $p->component('admin/dashboard')->missing('managerReminders')->missing('sentReminders')->missing('reminders'));
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'calling', 'message' => 'Please call your list.', 'due_on' => now()->toDateString()])->assertSessionHasNoErrors();
     $this->post('/agents/'.$agent->id.'/nudge', ['topic' => 'nonsense', 'message' => 'x'])->assertSessionHasErrors('topic');
     $reminder = DB::table('agent_reminders')->where('agent_user_id', $agent->id)->sole();
