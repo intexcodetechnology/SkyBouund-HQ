@@ -8,6 +8,8 @@ export type Plan = {
     active: boolean;
     /** Shown on the public Plans page. */
     published?: boolean;
+    /** Set when the plan was taken off the catalogue. */
+    archived_at?: string | null;
     version: number;
     features: Record<string, boolean>;
     limits: Record<string, number>;

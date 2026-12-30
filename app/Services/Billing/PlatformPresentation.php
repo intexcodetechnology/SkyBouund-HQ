@@ -45,6 +45,7 @@ final class PlatformPresentation
         $f = $this->filters($request);
         $db = DB::connection('billing');
         $stats = [];
+        $extra = [];
         $statusColumn = 'status';
         $dateColumn = 'created_at';
         if ($section === 'Organizations') {
@@ -58,7 +59,7 @@ final class PlatformPresentation
                 AND (s2.created_at < s.created_at OR (s2.created_at = s.created_at AND s2.id < s.id))
                 AND (s2.activated_at IS NOT NULL OR EXISTS(SELECT 1 FROM payment_transactions p2 WHERE p2.subscription_id = s2.id AND p2.status IN ('paid', 'refunded')))";
             $q = $db->table('subscriptions as s')->leftJoin('users as u', 'u.id', '=', 's.buyer_id')->leftJoin('organisations as o', 'o.id', '=', 's.organisation_id')
-                ->select('s.id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 's.activated_at', 's.purchase_type', 's.parent_subscription_id', 'o.name as organization', 'u.name as subscriber', 'u.user_code')
+                ->select('s.id', 's.plan_id', 's.status', 's.cycle', 's.period_start', 's.period_end', 's.cancel_at_period_end', 's.payment_mode', 's.entitlement_source', 's.created_at', 's.activated_at', 's.purchase_type', 's.parent_subscription_id', 'o.name as organization', 'u.name as subscriber', 'u.user_code')
                 ->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(s.snapshot, '$.name')) as plan, JSON_UNQUOTE(JSON_EXTRACT(s.billing_details, '$.email')) as email")
                 ->selectRaw("CAST(JSON_EXTRACT(s.snapshot, '$.total') AS UNSIGNED) as amount, CAST(JSON_EXTRACT(s.snapshot, '$.extra_users.quantity') AS UNSIGNED) as extra_seats")
                 ->selectRaw("CASE WHEN s.purchase_type = 'extra_users' THEN 'extra_seats' WHEN s.organisation_id IS NOT NULL AND EXISTS({$earlierPlan}) THEN 'renewal' ELSE 'plan' END as purchase_kind")
@@ -68,6 +69,10 @@ final class PlatformPresentation
             foreach (['Total subscriptions' => null, 'Active' => 'active', 'Expired' => 'expired', 'Cancelled' => 'cancelled'] as $label => $status) {
                 $stats[$label] = $db->table('subscriptions')->when($status, fn ($q) => $q->where('status', $status))->count();
             }
+            // Every plan on the Plans page, sold or not, so filtering shows whether a plan has subscribers. Archived plans come last.
+            $configuration = app(BillingConfiguration::class);
+            $extra['planOptions'] = $configuration->catalogPlans()->concat($configuration->archivedPlans())
+                ->map(fn ($plan) => ['id' => $plan->id, 'name' => $plan->name, 'archived' => $plan->archived_at !== null])->values()->all();
             $stats['Pending setup'] = $db->table('subscriptions')->whereIn('status', ['pending_payment', 'pending_registration', 'pending_verification'])->count();
         } elseif ($section === 'Invoices') {
             $q = $db->table('invoices as i')->join('payment_transactions as p', 'p.id', '=', 'i.payment_id')->join('subscriptions as s', 's.id', '=', 'i.subscription_id')
@@ -85,12 +90,11 @@ final class PlatformPresentation
         }
         $query = $db->query()->fromSub($q, 'records');
         if ($section === 'Subscriptions') {
-            // Purchase filters exist only on this page, so they are checked here and the shared filters stay unchanged.
+            // The payment filter exists only on this page, so it is checked here and the shared filters stay unchanged.
             $f = [...$f, ...array_filter($request->validate([
-                'purchase' => 'nullable|in:plan,extra_seats,renewal',
                 'payment' => 'nullable|in:none,pending,processing,paid,failed,cancelled,refunded',
             ]), fn ($v) => $v !== null)];
-            $query->when($f['purchase'] ?? null, fn ($q, $v) => $q->where('purchase_kind', $v))
+            $query->when($f['plan'] ?? null, fn ($q, $v) => $q->where('plan_id', $v))
                 ->when($f['payment'] ?? null, fn ($q, $v) => $v === 'none' ? $q->whereNull('payment_status') : $q->where('payment_status', $v))
                 ->when($f['cycle'] ?? null, fn ($q, $v) => $q->where('cycle', $v))
                 ->when($f['ending'] ?? null, fn ($q, $v) => $q->whereBetween('period_end', [now()->utc()->format('Y-m-d H:i:s'), now()->utc()->addDays((int) $v)->format('Y-m-d H:i:s')]));
@@ -137,7 +141,7 @@ final class PlatformPresentation
         $page = (int) ($f['page'] ?? 1);
 
         return ['rows' => $query->orderBy($sort, $f['direction'] ?? 'desc')->orderByDesc('id')->offset(($page - 1) * 30)->limit(30)->get(),
-            'stats' => $stats, 'filters' => $f, 'total' => $total, 'page' => $page, 'hasMore' => $page * 30 < $total];
+            'stats' => $stats, 'filters' => $f, 'total' => $total, 'page' => $page, 'hasMore' => $page * 30 < $total, ...$extra];
     }
 
     /** Tenant role names (current and legacy) grouped into the Admin and Agent account roles. Branch managers count as Admins. */

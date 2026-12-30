@@ -5,12 +5,9 @@ import {
     ChevronDown,
     Download,
     Eye,
-    Package,
-    RefreshCw,
     Search,
     SlidersHorizontal,
     Trash2,
-    UserPlus,
     X,
 } from 'lucide-react';
 import { money } from '@/components/billing-ui';
@@ -80,7 +77,10 @@ export type RecordsProps = {
     page: number;
     total: number;
     hasMore: boolean;
+    /** Subscriptions only: every plan on the Plans page, archived ones last. */
+    planOptions?: PlanOption[];
 };
+type PlanOption = { id: string; name: string; archived: boolean };
 function mode(row: ManagementRow) {
     return row.provider === 'dummy' || row.payment_mode === 'dummy'
         ? 'Dummy / Test'
@@ -94,26 +94,6 @@ const purchaseLabels = {
     extra_seats: 'Extra Seats',
     renewal: 'Renewal',
 } as const;
-
-const purchaseIcons = {
-    plan: Package,
-    extra_seats: UserPlus,
-    renewal: RefreshCw,
-} as const;
-
-function PurchaseBadge({
-    kind = 'plan',
-}: {
-    kind?: ManagementRow['purchase_kind'];
-}) {
-    const Icon = purchaseIcons[kind];
-    return (
-        <span className={`platform-purchase is-${kind}`}>
-            <Icon size={11} aria-hidden="true" />
-            {purchaseLabels[kind]}
-        </span>
-    );
-}
 
 /** UUIDv7 IDs start with a timestamp, so the random tail tells purchases apart. Search still matches it. */
 function shortId(id: string) {
@@ -161,7 +141,6 @@ function SubscriptionsTable({
             <thead>
                 <tr>
                     <th>Subscription ID</th>
-                    <th>Purchase type</th>
                     <th>Plan / billing cycle</th>
                     <th>
                         <SortHeading
@@ -185,7 +164,7 @@ function SubscriptionsTable({
                         />
                     </th>
                     <th>Payment</th>
-                    <th>Workspace / buyer</th>
+                    <th>Organization / buyer</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -200,9 +179,6 @@ function SubscriptionsTable({
                                 {shortId(row.id)}
                             </strong>
                             <small>Purchased {timestamp(row.created_at)}</small>
-                        </td>
-                        <td>
-                            <PurchaseBadge kind={row.purchase_kind} />
                         </td>
                         <td>
                             <strong>{row.plan}</strong>
@@ -284,10 +260,10 @@ function SubscriptionDetails({ record }: { record: ManagementRow }) {
                     'Extra seats': record.extra_seats || undefined,
                 }}
             />
-            <h3 className="platform-section-subtitle">Workspace information</h3>
+            <h3 className="platform-section-subtitle">Organization information</h3>
             <Facts
                 entries={{
-                    'Workspace / company':
+                    'Organization / company':
                         record.organization ?? 'Not provisioned',
                     Subscriber: record.subscriber ?? 'Awaiting registration',
                     'User code': record.user_code ?? '—',
@@ -317,10 +293,10 @@ function SubscriptionDetails({ record }: { record: ManagementRow }) {
                     'End date': timestamp(record.period_end),
                     'Renewal information':
                         kind === 'renewal'
-                            ? 'Renews an earlier plan for this workspace'
+                            ? 'Renews an earlier plan for this organization'
                             : kind === 'extra_seats'
                               ? `Extra seats for subscription ${record.parent_subscription_id ?? '—'}, ending with that plan's period`
-                              : 'Initial plan purchase for this workspace',
+                              : 'Initial plan purchase for this organization',
                     'Cancellation information': record.cancel_at_period_end
                         ? `Scheduled · access ends ${timestamp(record.period_end)}`
                         : record.status === 'cancelled'
@@ -393,10 +369,12 @@ function SubscriptionFilters({
     filters,
     total,
     statuses,
+    plans,
 }: {
     filters: Filters;
     total: number;
     statuses: string[];
+    plans: PlanOption[];
 }) {
     const path = usePage().url.split('?')[0];
     const current = (key: string) => String(filters[key] ?? '');
@@ -452,9 +430,9 @@ function SubscriptionFilters({
             key: { search: '' },
             label: `Search: “${current('search')}”`,
         },
-        current('purchase') && {
-            key: { purchase: '' },
-            label: `Purchase: ${purchaseLabels[current('purchase') as keyof typeof purchaseLabels] ?? words(current('purchase'))}`,
+        current('plan') && {
+            key: { plan: '' },
+            label: `Plan: ${plans.find((p) => p.id === current('plan'))?.name ?? 'Unknown plan'}`,
         },
         current('status') && {
             key: { status: '' },
@@ -513,7 +491,7 @@ function SubscriptionFilters({
                     <span className="sr-only">Search subscriptions</span>
                     <input
                         type="search"
-                        placeholder="Search subscription ID, plan, workspace or user code"
+                        placeholder="Search subscription ID, plan, organization or user code"
                         maxLength={150}
                         value={search}
                         onChange={(e) => {
@@ -529,12 +507,12 @@ function SubscriptionFilters({
                     />
                 </label>
                 {select(
-                    'purchase',
-                    'Filter purchase type',
-                    'All purchase types',
-                    Object.entries(purchaseLabels).map(([value, label]) => ({
-                        value,
-                        label,
+                    'plan',
+                    'Filter plan type',
+                    'All plan types',
+                    plans.map((p) => ({
+                        value: p.id,
+                        label: p.archived ? `${p.name} (archived)` : p.name,
                     })),
                 )}
                 {select(
@@ -632,7 +610,7 @@ function SubscriptionFilters({
                                     Object.fromEntries(
                                         [
                                             'search',
-                                            'purchase',
+                                            'plan',
                                             'status',
                                             'from',
                                             'to',
@@ -994,6 +972,7 @@ export default function RecordsView(props: RecordsProps) {
                         filters={filters}
                         total={props.total}
                         statuses={statuses}
+                        plans={props.planOptions ?? []}
                     />
                 ) : (
                     <FiltersToolbar

@@ -83,32 +83,6 @@
 .platform-status > span {
     display: inline-flex;
 }
-/* Subscriptions page: tells a plan purchase, a renewal and an extra-seat order apart. */
-.platform-purchase {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 9px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-    color: var(--text-secondary);
-    background: var(--surface);
-}
-.platform-purchase.is-plan {
-    color: var(--brand-text);
-    border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
-    background: color-mix(in srgb, var(--primary) 14%, var(--surface));
-}
-.platform-purchase.is-renewal {
-    color: var(--brand-text);
-    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-}
-.platform-purchase.is-extra_seats {
-    border-style: dashed;
-}
 .platform-capitalize {
     text-transform: capitalize;
 }

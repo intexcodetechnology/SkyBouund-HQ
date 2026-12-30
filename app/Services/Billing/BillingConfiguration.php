@@ -32,6 +32,26 @@ final class BillingConfiguration
         return Plan::whereNull('archived_at')->cheapestFirst()->get();
     }
 
+    /** Plans taken off the catalogue, kept for their history. Most recently archived first. */
+    public function archivedPlans(): Collection
+    {
+        return Plan::whereNotNull('archived_at')->orderByDesc('archived_at')->orderBy('name')->orderBy('id')->get();
+    }
+
+    /**
+     * Plans with a subscription or a registration, pending ones included. These are never deleted.
+     *
+     * @return list<string>
+     */
+    public function orderedPlanIds(): array
+    {
+        $db = DB::connection('billing');
+
+        return $db->table('subscriptions')->whereNotNull('plan_id')->distinct()->pluck('plan_id')
+            ->merge($db->table('pending_organisation_registrations')->whereNotNull('plan_id')->distinct()->pluck('plan_id'))
+            ->unique()->values()->all();
+    }
+
     /** The plans shown on the public Plans page: catalogue plans the Super Admin has published. */
     public function publicPlans(): Collection
     {

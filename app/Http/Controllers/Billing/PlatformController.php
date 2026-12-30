@@ -44,6 +44,8 @@ final class PlatformController extends Controller
         return Inertia::render('super-admin/'.$page, [
             ...$data, 'section' => $section, 'configuration' => $section === 'Configuration' ? array_intersect_key($configuration->get(), array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id', 'invoice_prefix', 'payment_instructions', 'tax_mode', 'tax_basis_points', 'tax_label', 'terms_content', 'privacy_content', 'terms_url', 'privacy_url', 'policy_version', 'terms_title', 'privacy_title', 'terms_effective_date', 'privacy_effective_date', 'terms_updated_at', 'privacy_updated_at', 'policies_approved', 'phone_required', 'extra_agent_monthly_amount', 'region_timezone', 'region_date_format', 'region_time_format', 'region_phone_country_code'])) : [], 'ready' => $configuration->ready(),
             'plans' => in_array($section, ['Plans', 'Configuration']) ? $configuration->catalogPlans() : [],
+            'orderedPlanIds' => $section === 'Plans' ? $configuration->orderedPlanIds() : [],
+            'archivedPlans' => $section === 'Plans' ? $configuration->archivedPlans() : [],
             'timezones' => $section === 'Configuration' ? timezone_identifiers_list() : [],
             'systemStatus' => ['dummy_enabled' => $configuration->dummyEnabled(), 'mail_configured' => ! in_array(config('mail.default'), ['log', 'array'], true),
                 'infrastructure' => $section === 'Configuration' ? ['database' => DB::connection('billing')->getDriverName(), 'timezone' => config('app.timezone'), 'storage' => config('filesystems.default'), 'queue' => config('queue.default'), 'mailer' => config('mail.default'), 'session' => config('session.driver')] : [],
@@ -149,6 +151,21 @@ final class PlatformController extends Controller
             : 'Plan published. It will appear on the public Plans page once System Configuration is complete.');
     }
 
+    /** Returns an archived plan to the catalogue as an unpublished draft. Publishing it again is a separate action. */
+    public function unarchivePlan(Request $r, string $plan): RedirectResponse
+    {
+        $version = (int) $r->validate(['version' => 'required|integer|min:1'])['version'];
+        DB::connection('billing')->transaction(function () use ($r, $plan, $version) {
+            $model = Plan::whereKey($plan)->whereNotNull('archived_at')->lockForUpdate()->firstOrFail();
+            abort_unless($model->version === $version, 409, 'The plan changed. Refresh before unarchiving.');
+            // "active" is left alone, so subscribers who bought the plan can still renew.
+            $model->update(['archived_at' => null, 'published' => false, 'version' => $model->version + 1]);
+            app(BillingAccess::class)->audit($r->user()->id, 'plan.unarchived', $model->id, metadata: ['name' => $model->name]);
+        });
+
+        return back()->with('success', 'Plan unarchived as a draft. Press Publish to show it on the public Plans page.');
+    }
+
     /** Deletes a plan nobody has ordered; a plan with orders is archived so its history and renewals stay intact. */
     public function destroyPlan(Request $r, string $plan): RedirectResponse
     {
@@ -159,8 +176,8 @@ final class PlatformController extends Controller
             $db->table('billing_settings')->where('id', 1)->lockForUpdate()->first();
             $model = Plan::whereKey($plan)->whereNull('archived_at')->lockForUpdate()->firstOrFail();
             abort_unless($model->version === $version, 409, 'The plan changed. Refresh before deleting.');
-            $used = $db->table('subscriptions')->where('plan_id', $model->id)->exists()
-                || $db->table('pending_organisation_registrations')->where('plan_id', $model->id)->exists();
+            // The page hides Delete for these; an order may still arrive after the page was loaded.
+            $used = in_array($model->id, app(BillingConfiguration::class)->orderedPlanIds(), true);
             if ($used) {
                 $model->update(['archived_at' => now(), 'published' => false, 'version' => $model->version + 1]);
                 app(BillingAccess::class)->audit($r->user()->id, 'plan.archived', $model->id, metadata: ['name' => $model->name]);

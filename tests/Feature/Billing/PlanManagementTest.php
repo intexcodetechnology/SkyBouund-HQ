@@ -137,6 +137,47 @@ it('archives a plan that has orders instead of deleting it', function () {
     $this->delete('/platform/billing/plans/'.$archived->id, ['version' => $archived->version])->assertNotFound();
 });
 
+it('lists archived plans separately and unarchives them as unpublished drafts', function () {
+    $this->existing->update(['archived_at' => now(), 'published' => false]);
+    $this->get('/platform/plans')->assertInertia(fn ($page) => $page->has('plans', 0)->has('archivedPlans', 1)->where('archivedPlans.0.id', $this->existing->id));
+    $this->get('/plans')->assertInertia(fn ($page) => $page->has('plans', 0)->missing('archivedPlans'));
+
+    $this->post("/platform/billing/plans/{$this->existing->id}/unarchive", ['version' => 9])->assertStatus(409);
+    expect($this->existing->fresh()->archived_at)->not->toBeNull();
+
+    $this->post("/platform/billing/plans/{$this->existing->id}/unarchive", ['version' => 1])->assertRedirect()->assertSessionHas('success');
+    $plan = $this->existing->fresh();
+    expect($plan->archived_at)->toBeNull()
+        ->and($plan->published)->toBeFalse()
+        ->and($plan->active)->toBeTrue()
+        ->and($plan->version)->toBe(2)
+        ->and(DB::table('billing_audit_logs')->where('action', 'plan.unarchived')->where('entity_id', $plan->id)->exists())->toBeTrue();
+    $this->get('/platform/plans')->assertInertia(fn ($page) => $page->has('plans', 1)->has('archivedPlans', 0));
+    $this->get('/plans')->assertInertia(fn ($page) => $page->has('plans', 0));
+
+    $this->post("/platform/billing/plans/{$plan->id}/publish", ['published' => true, 'version' => 2])->assertRedirect();
+    $this->get('/plans')->assertInertia(fn ($page) => $page->has('plans', 1));
+    // Only an archived plan can be unarchived.
+    $this->post("/platform/billing/plans/{$plan->id}/unarchive", ['version' => 3])->assertNotFound();
+});
+
+it('tells the Plans page which plans have orders, so Delete is hidden for them', function () {
+    $this->get('/platform/plans')->assertInertia(fn ($page) => $page->where('orderedPlanIds', []));
+    Registration::create(['user_id' => User::factory()->create()->id, 'plan_id' => $this->existing->id, 'cycle' => 'monthly', 'company_name' => 'TEST ONLY workspace', 'legal_acceptance' => ['version' => 'test-v1']]);
+
+    $this->get('/platform/plans')->assertInertia(fn ($page) => $page->where('orderedPlanIds', [$this->existing->id]));
+});
+
+it('restricts unarchiving to a Super Admin who has confirmed their password', function () {
+    $this->existing->update(['archived_at' => now(), 'published' => false]);
+    $url = "/platform/billing/plans/{$this->existing->id}/unarchive";
+    $this->actingAs(User::factory()->create())->post($url, ['version' => 1])->assertForbidden();
+    $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => null])
+        ->post($url, ['version' => 1])->assertRedirectContains('confirm-password');
+
+    expect($this->existing->fresh()->archived_at)->not->toBeNull();
+});
+
 it('restricts plan deletion to a Super Admin who has confirmed their password', function () {
     $this->actingAs(User::factory()->create())->delete('/platform/billing/plans/'.$this->existing->id, ['version' => 1])->assertForbidden();
     $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => null])

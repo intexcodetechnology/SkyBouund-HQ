@@ -62,6 +62,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('/configuration', [PlatformController::class, 'configuration']);
         Route::post('/plans/{plan?}', [PlatformController::class, 'plan'])->whereUuid('plan');
         Route::post('/plans/{plan}/publish', [PlatformController::class, 'publishPlan'])->whereUuid('plan');
+        Route::post('/plans/{plan}/unarchive', [PlatformController::class, 'unarchivePlan'])->whereUuid('plan');
         Route::delete('/plans/{plan}',[PlatformController::class, 'destroyPlan'])->whereUuid('plan');
         Route::post('/payments/{payment}/review', [PlatformController::class, 'review'])->whereUuid('payment')->middleware('throttle:20,1');
         Route::post('/payments/{payment}/refund', [PlatformController::class, 'refund'])->whereUuid('payment');

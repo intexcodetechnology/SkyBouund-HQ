@@ -105,19 +105,30 @@ it('lists every subscription purchase as its own record labelled plan, renewal o
         ->and($rows[$seats->id]['purchase_kind'])->toBe('extra_seats')
         ->and((int) $rows[$seats->id]['extra_seats'])->toBe(2);
 
-    foreach (['plan' => $this->subscription->id, 'renewal' => $renewal->id, 'extra_seats' => $seats->id] as $kind => $id) {
-        $this->get('/platform/subscriptions?purchase='.$kind)->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $id));
-    }
     $this->get('/platform/subscriptions?payment=paid')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $this->subscription->id));
     $this->get('/platform/subscriptions?payment=none')->assertInertia(fn ($page) => $page->has('rows', 2));
     $this->get('/platform/subscriptions?cycle=yearly')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $renewal->id));
-    $this->get('/platform/subscriptions?ending=30&purchase=plan')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $this->subscription->id));
+    $this->get('/platform/subscriptions?ending=30&status=active')->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $this->subscription->id));
     $this->get('/platform/subscriptions?ending=7')->assertInertia(fn ($page) => $page->has('rows', 0));
     $this->get('/platform/subscriptions?search='.$code)->assertInertia(fn ($page) => $page->has('rows', 3));
     $short = 'SUB-'.strtoupper(substr(str_replace('-', '', $renewal->id), -8));
     $this->get('/platform/subscriptions?search='.$short)->assertInertia(fn ($page) => $page->has('rows', 1)->where('rows.0.id', $renewal->id));
     $this->get('/platform/subscriptions?sort=amount&direction=desc')->assertInertia(fn ($page) => $page->where('rows.0.id', $seats->id));
-    $this->get('/platform/subscriptions?purchase=duplicate')->assertSessionHasErrors('purchase');
+});
+
+it('filters subscriptions by any plan on the Plans page, sold or not', function () {
+    $copy = fn (Plan $plan) => Subscription::create([...$this->subscription->only(['buyer_id', 'organisation_id', 'cycle', 'payment_mode', 'snapshot', 'billing_details']), 'plan_id' => $plan->id, 'status' => 'expired']);
+    $limits = ['features' => ['dashboard' => true], 'limits' => ['users' => 2, 'agents' => 1, 'branches' => 1]];
+    $archived = Plan::create(['name' => 'TEST Archived Plan', 'archived_at' => now(), ...$limits]);
+    $unsold = Plan::create(['name' => 'TEST Unsold Plan', ...$limits]);
+    $other = $copy($archived);
+
+    $this->get('/platform/subscriptions')->assertInertia(fn ($page) => $page->has('rows', 2)->has('planOptions', 3)
+        ->where('planOptions.0.id', $this->plan->id)->where('planOptions.1.id', $unsold->id)->where('planOptions.1.archived', false)
+        ->where('planOptions.2.id', $archived->id)->where('planOptions.2.archived', true));
+    $this->get('/platform/subscriptions?plan='.$unsold->id)->assertInertia(fn ($page) => $page->has('rows', 0)->where('total', 0));
+    $this->get('/platform/subscriptions?plan='.$archived->id)->assertInertia(fn ($page) => $page->has('rows', 1)->where('total', 1)->where('rows.0.id', $other->id)->has('planOptions', 3));
+    $this->get('/platform/subscriptions?plan=not-a-plan')->assertSessionHasErrors('plan');
 });
 
 it('filters organizations by status and search', function () {

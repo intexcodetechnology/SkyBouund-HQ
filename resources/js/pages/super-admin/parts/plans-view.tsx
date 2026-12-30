@@ -1,8 +1,8 @@
 import { router } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { money } from "@/components/billing-ui";
-import { CardAction, PersonCard, PersonCards } from "@/components/person-card";
+import { date, money } from "@/components/billing-ui";
+import { CardAction, PersonCard, PersonCards, type CardLine } from "@/components/person-card";
 import { MetricCards, RecordDialog } from "@/components/platform-ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,13 +22,37 @@ const isPublished = (plan: Plan) => plan.published !== false;
 const price = (amount: number | null, period: string) =>
     amount ? `${money(amount)} / ${period}` : "Not offered";
 
-/** Subscription plans as cards, like the Users page: create, edit, publish and delete. */
+/** The facts shown on every plan card, current or archived. */
+const planLines = (plan: Plan): CardLine[] => [
+    {
+        label: "Monthly",
+        value: price(plan.monthly_amount, "month"),
+        accent: Boolean(plan.monthly_amount),
+    },
+    { label: "Yearly", value: price(plan.yearly_amount, "year") },
+    {
+        label: "Seats",
+        value: `${plan.limits.users} users · ${plan.limits.agents} agents`,
+    },
+    { label: "Branches", value: plan.limits.branches },
+    {
+        label: "Features",
+        value: `${Object.values(plan.features).filter(Boolean).length} of ${Object.keys(plan.features).length || 8}`,
+    },
+];
+
+/** Subscription plans as cards, like the Users page: create, edit, publish, delete and unarchive. */
 export default function PlansView({
     plans,
+    archivedPlans = [],
+    orderedPlanIds = [],
     ready,
     dummyEnabled,
 }: {
     plans: Plan[];
+    archivedPlans?: Plan[];
+    /** Plans someone has ordered: they cannot be deleted, so Delete is hidden. */
+    orderedPlanIds?: string[];
     ready: boolean;
     dummyEnabled: boolean;
 }) {
@@ -41,6 +65,17 @@ export default function PlansView({
         router.post(
             `/platform/billing/plans/${plan.id}/publish`,
             { published: value, version: plan.version },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(plan.id),
+                onFinish: () => setBusy(null),
+            },
+        );
+
+    const unarchive = (plan: Plan) =>
+        router.post(
+            `/platform/billing/plans/${plan.id}/unarchive`,
+            { version: plan.version },
             {
                 preserveScroll: true,
                 onStart: () => setBusy(plan.id),
@@ -86,7 +121,6 @@ export default function PlansView({
                 <PersonCards>
                     {plans.map((plan) => {
                         const live = isPublished(plan);
-                        const features = Object.values(plan.features).filter(Boolean).length;
                         return (
                             <PersonCard
                                 key={plan.id}
@@ -94,20 +128,7 @@ export default function PlansView({
                                 showAvatar={false}
                                 tone={live ? "ok" : "wait"}
                                 status={live ? "Published" : "Draft · not on the Plans page"}
-                                lines={[
-                                    {
-                                        label: "Monthly",
-                                        value: price(plan.monthly_amount, "month"),
-                                        accent: Boolean(plan.monthly_amount),
-                                    },
-                                    { label: "Yearly", value: price(plan.yearly_amount, "year") },
-                                    {
-                                        label: "Seats",
-                                        value: `${plan.limits.users} users · ${plan.limits.agents} agents`,
-                                    },
-                                    { label: "Branches", value: plan.limits.branches },
-                                    { label: "Features", value: `${features} of ${Object.keys(plan.features).length || 8}` },
-                                ]}
+                                lines={planLines(plan)}
                                 actions={
                                     <>
                                         <CardAction
@@ -122,13 +143,15 @@ export default function PlansView({
                                         >
                                             Edit
                                         </CardAction>
-                                        <CardAction
-                                            danger
-                                            onClick={() => setDeleting(plan)}
-                                            label={`Delete ${plan.name}`}
-                                        >
-                                            Delete
-                                        </CardAction>
+                                        {!orderedPlanIds.includes(plan.id) && (
+                                            <CardAction
+                                                danger
+                                                onClick={() => setDeleting(plan)}
+                                                label={`Delete ${plan.name}`}
+                                            >
+                                                Delete
+                                            </CardAction>
+                                        )}
                                     </>
                                 }
                             />
@@ -139,6 +162,44 @@ export default function PlansView({
                     <Empty>No plans yet. Press New Plan to create your first package.</Empty>
                 )}
             </Panel>
+
+            {archivedPlans.length > 0 && (
+                <Panel className="hq-users-panel mt-5">
+                    <details>
+                        <summary className="cursor-pointer font-semibold">
+                            Archived plans ({archivedPlans.length})
+                        </summary>
+                        <p className="my-4 text-sm text-muted-foreground">
+                            Customers cannot see or buy these plans; existing subscribers
+                            keep their terms. Unarchive returns a plan to the list above
+                            as a draft, ready to edit and publish.
+                        </p>
+                        <PersonCards>
+                            {archivedPlans.map((plan) => (
+                                <PersonCard
+                                    key={plan.id}
+                                    name={plan.name}
+                                    showAvatar={false}
+                                    tone="off"
+                                    status="Archived"
+                                    lines={[
+                                        ...planLines(plan),
+                                        { label: "Archived on", value: date(plan.archived_at) },
+                                    ]}
+                                    actions={
+                                        <CardAction
+                                            onClick={() => busy || unarchive(plan)}
+                                            label={`Unarchive ${plan.name}`}
+                                        >
+                                            {busy === plan.id ? "Saving…" : "Unarchive"}
+                                        </CardAction>
+                                    }
+                                />
+                            ))}
+                        </PersonCards>
+                    </details>
+                </Panel>
+            )}
 
             <RecordDialog
                 title={editing === "new" ? "Create subscription plan" : "Edit subscription plan"}
@@ -164,10 +225,8 @@ export default function PlansView({
                     <DialogHeader>
                         <DialogTitle>Delete {deleting?.name}?</DialogTitle>
                         <DialogDescription>
-                            If nobody has ordered this plan, it is deleted permanently. If it
-                            has orders, it is archived instead: it disappears from the public
-                            Plans page and this list, its history is kept, and existing
-                            subscribers keep the terms they purchased.
+                            Nobody has ordered this plan, so it will be deleted permanently.
+                            If an order arrives first, it moves to Archived plans instead.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="platform-dialog-actions">

@@ -8,6 +8,8 @@ import RecordsView, { type RecordsProps } from "./records-view";
 type Props = {
     section: string;
     plans: Plan[];
+    archivedPlans?: Plan[];
+    orderedPlanIds?: string[];
     configuration: Flat;
     ready: boolean;
     systemStatus: SystemStatus;
@@ -52,6 +54,8 @@ export default function Management(props: Props) {
             ) : props.section === "Plans" ? (
                 <PlansView
                     plans={props.plans}
+                    archivedPlans={props.archivedPlans}
+                    orderedPlanIds={props.orderedPlanIds}
                     ready={props.ready}
                     dummyEnabled={props.systemStatus.dummy_enabled}
                 />
