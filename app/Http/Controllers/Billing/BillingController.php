@@ -8,12 +8,17 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
+use App\Models\Customer;
+use App\Services\AgentTeam;
 use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingConfiguration;
+use App\Services\Billing\BillingHistory;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\SubscriberBilling;
+use App\Services\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,16 +28,25 @@ use Inertia\Response;
 
 final class BillingController extends Controller
 {
+    /** @return array{0: list<string>, 1: string|null, 2: Collection<int, Subscription>} The Admin's organizations, the selected one and its orders. */
+    private function selection(Request $r): array
+    {
+        $ids = app(BillingAccess::class)->organisationIds($r->user());
+        $r->validate(['organisation' => 'nullable|uuid']);
+        $selected = $r->filled('organisation') ? $r->string('organisation')->value() : ($ids[0] ?? null);
+        abort_if($selected && ! in_array($selected, $ids, true), 404);
+
+        return [$ids, $selected, Subscription::where(fn ($q) => $q->where('organisation_id', $selected)->when(! $selected, fn ($q) => $q->where('buyer_id', $r->user()->id)))->latest()->orderByDesc('id')->get()];
+    }
+
     public function index(Request $r): Response
     {
         $access = app(BillingAccess::class);
-        $ids = $access->organisationIds($r->user());
-        $selected = $r->validate(['organisation' => 'nullable|uuid'])['organisation'] ?? ($ids[0] ?? null);
-        abort_if($selected && ! in_array($selected, $ids, true), 404);
-        $orders = Subscription::where(fn ($q) => $q->where('organisation_id', $selected)->when(! $selected, fn ($q) => $q->where('buyer_id', $r->user()->id)))->latest()->orderByDesc('id')->get();
+        [$ids, $selected, $orders] = $this->selection($r);
+        $billingHistory = app(BillingHistory::class);
+        $filters = $billingHistory->filters($r);
         $current = ($selected ? $access->current($selected) : null) ?? $orders->first(fn ($order) => in_array($order->status, ['active', 'expired', 'cancelled', 'suspended'], true)) ?? $orders->first();
-        $history = Payment::whereIn('subscription_id', $orders->pluck('id'))->with(['subscription:id,cycle,snapshot,billing_details', 'invoice:id,number,payment_id'])
-            ->latest()->orderByDesc('id')->paginate(10)->withQueryString();
+        $history = $billingHistory->query($orders->pluck('id')->all(), $filters, $billingHistory->timezone($selected))->paginate(10)->withQueryString();
         $configuration = app(BillingConfiguration::class);
         $plan = $current && $current->purchase_type === 'subscription' ? Plan::find($current->plan_id) : $configuration->standardPlan();
         $state = app(SubscriberBilling::class)->state($selected);
@@ -47,10 +61,93 @@ final class BillingController extends Controller
             'payments' => $history->items(), 'transactionPagination' => ['current_page' => $history->currentPage(), 'last_page' => $history->lastPage(), 'total' => $history->total(), 'links' => $history->linkCollection()],
             'billingState' => $state,
             'capacityUsage' => $current && $current->purchase_type === 'subscription' ? app(AgentCapacity::class)->usage($current, $r->user()->id) : null,
+            'historyFilters' => $filters,
+            'seatPlan' => $selected ? $this->seatPlan($selected) : null,
+            'team' => $this->team($r, $selected),
             'availablePlan' => $configuration->ready() && $configuration->dummyEnabled() && $plan && $configuration->available($plan) ? $plan : null,
             'dummyEnabled' => $configuration->dummyEnabled(),
             'mailConfigured' => ! in_array(config('mail.default'), ['log', 'array'], true),
         ]);
+    }
+
+    /** @return array<string, mixed>|null What the Admin pays for seats now and from the next renewal. */
+    private function seatPlan(string $org): ?array
+    {
+        $current = app(BillingAccess::class)->current($org);
+        if (! $current || $current->purchase_type !== 'subscription') {
+            return null;
+        }
+        $capacity = app(AgentCapacity::class);
+        $extras = $capacity->extras($current);
+        $renewal = $capacity->renewal($current);
+
+        return ['extra' => $extras['quantity'], 'included' => $capacity->limits($current)['users'] - $extras['quantity'],
+            'removable' => $capacity->removable($current), 'reduction' => (int) $current->seat_reduction,
+            'rate' => (int) (app(BillingConfiguration::class)->get()['extra_agent_monthly_amount'] ?? 0), 'dummy_enabled' => app(BillingConfiguration::class)->dummyEnabled(),
+            'renewal_amount' => $renewal['subtotal'], 'renewal_users' => $renewal['limits']['users'], 'renews_on' => $current->period_end?->toIso8601String()];
+    }
+
+    /**
+     * The users who report to this Admin in the open workspace branch, or null when the selected
+     * organization is not the open workspace.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    private function team(Request $r, ?string $org): ?array
+    {
+        if (! $org || ! $r->attributes->has('workspace') || app(TenantContext::class)->current()['organisation_id'] !== $org) {
+            return null;
+        }
+        $scope = app(TenantContext::class)->current();
+        $members = app(AgentTeam::class)->members($r->user());
+        $customers = Customer::whereIn('assigned_user_id', $members)->groupBy('assigned_user_id')->selectRaw('assigned_user_id, COUNT(*) AS total')->pluck('total', 'assigned_user_id');
+
+        return DB::connection('billing')->table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->leftJoin('users as mg', 'mg.id', '=', 'm.manager_user_id')->leftJoin('workspace_groups as g', 'g.id', '=', 'm.group_id')
+            ->where('m.organisation_id', $scope['organisation_id'])->where('m.branch_id', $scope['branch_id'])->whereIn('u.id', $members)
+            ->select('u.id', 'u.name', 'u.email', 'u.phone', 'u.job_title', 'u.department', 'u.location', 'u.email_verified_at', 'u.last_login_at', 'm.created_at as joined_at', 'm.group_id', 'g.name as group_name', 'm.manager_user_id', 'mg.name as manager_name')
+            ->selectRaw('COALESCE(u.user_code, u.agent_code) AS code')
+            ->selectRaw("CASE WHEN m.active = 0 THEN 'suspended' ELSE u.account_status END AS status")
+            ->orderBy('u.name')->orderBy('u.id')->get()
+            ->map(fn ($u) => [...(array) $u, 'customers' => (int) ($customers[$u->id] ?? 0)])->values()->all();
+    }
+
+    /** Add seats (paid now through checkout) or give up extra seats from the next renewal. */
+    public function seats(Request $r, string $organisation): \Symfony\Component\HttpFoundation\Response
+    {
+        abort_unless(in_array($organisation, app(BillingAccess::class)->organisationIds($r->user()), true), 404);
+        $data = $r->validate(['action' => 'required|in:add,reduce', 'quantity' => ['required', 'integer', $r->input('action') === 'add' ? 'min:1' : 'min:0', 'max:1000']]);
+        $capacity = app(AgentCapacity::class);
+        if ($data['action'] === 'add') {
+            $current = app(BillingAccess::class)->current($organisation);
+            abort_unless($current && $current->purchase_type === 'subscription', 409, 'An active subscription is required.');
+
+            return redirect('/checkout/'.$capacity->checkout($r->user(), $current, (int) $data['quantity'])->id);
+        }
+        $capacity->reduce($r->user(), $organisation, (int) $data['quantity']);
+
+        return back()->with('success', $data['quantity'] ? $data['quantity'].' extra seat(s) will be removed at your next renewal. You can use them until then.' : 'All extra seats will be kept at your next renewal.');
+    }
+
+    public function historyPdf(Request $r): \Illuminate\Http\Response
+    {
+        [, $selected, $orders] = $this->selection($r);
+        $history = app(BillingHistory::class);
+        $filters = $history->filters($r);
+        $timezone = $history->timezone($selected);
+        $query = $history->query($orders->pluck('id')->all(), $filters, $timezone);
+        $html = view('billing.history', [
+            'organisation' => DB::connection('billing')->table('organisations')->where('id', $selected)->value('name') ?? $r->user()->name,
+            'email' => app(SubscriberBilling::class)->state($selected)['profile']['email'] ?? $r->user()->email,
+            'filters' => $filters, 'types' => BillingHistory::TYPES, 'timezone' => $timezone, 'generated' => now()->setTimezone($timezone)->format('d M Y H:i'),
+            'total' => (clone $query)->count(), 'hasTest' => (clone $query)->where('provider', 'dummy')->exists(),
+            'paidTotal' => (int) (clone $query)->reorder()->where('status', 'paid')->sum('amount'),
+            'payments' => (clone $query)->limit(BillingHistory::PDF_LIMIT)->get(),
+        ])->render();
+        $pdf = app(InvoicePdf::class)->document($html);
+        app(BillingAccess::class)->audit($r->user()->id, 'billing.history_exported', $selected, $selected, array_filter($filters));
+
+        return response($pdf)->header('Content-Type', 'application/pdf')->header('Content-Disposition', 'attachment; filename="billing-history-'.now()->setTimezone($timezone)->format('Ymd').'.pdf"')->header('Cache-Control', 'private, no-store');
     }
 
     public function preferences(Request $r, string $organisation): RedirectResponse

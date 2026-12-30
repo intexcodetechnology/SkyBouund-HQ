@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Task;
 use App\Models\User;
 use App\Notifications\AgentInvitation;
+use App\Services\AccountClosure;
 use App\Services\AgentTeam;
 use App\Services\AuditLog;
 use App\Services\Billing\AgentCapacity;
@@ -15,6 +16,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Tenancy\TenantContext;
 use App\Services\UserCodeGenerator;
 use App\Services\WorkspaceAuthority;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -179,10 +181,37 @@ final class AgentManagementController extends Controller
         return back()->with('success', 'Agent access updated.');
     }
 
+    /** Remove an agent from the workspace. Their seat becomes free and their customers move to the Admin. */
+    public function destroy(Request $r, int $agent): RedirectResponse
+    {
+        $scope = $this->scope($r);
+        $name = DB::connection('billing')->transaction(function () use ($r, $scope, $agent) {
+            $db = DB::connection('billing');
+            $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
+            $this->member($r, $agent);
+            $target = User::on('billing')->whereKey($agent)->lockForUpdate()->firstOrFail();
+            abort_unless($target->agent_code && ! $target->isSuperAdmin(), 403);
+            // This page shows one branch only, so work in another branch or workspace must not be closed from here.
+            abort_if($db->table('branch_memberships')->where('user_id', $agent)->where('branch_id', '!=', $scope['branch_id'])->exists(), 409, 'This user also works in another branch. Contact the Super Admin to delete the account.');
+            // Agents who reported to this one move up to the next supervisor.
+            $manager = $db->table('branch_memberships')->where($scope)->where('user_id', $agent)->value('manager_user_id');
+            $db->table('branch_memberships')->where($scope)->where('manager_user_id', $agent)->update(['manager_user_id' => $manager && (int) $manager !== $agent ? $manager : $r->user()->id, 'updated_at' => now()]);
+            app(AccountClosure::class)->close($target);
+            app(BillingAccess::class)->audit($r->user()->id, 'agent.removed', (string) $agent, $scope['organisation_id']);
+
+            return $target->name;
+        }, 3);
+        Customer::where('assigned_user_id', $agent)->update(['assigned_user_id' => $r->user()->id]);
+        Task::where('assigned_user_id', $agent)->whereIn('status', ['open', 'in_progress'])->update(['assigned_user_id' => $r->user()->id]);
+
+        return back()->with('success', "{$name} was removed and can no longer sign in. Their customers are now assigned to you, and the seat is free.");
+    }
+
     public function update(Request $r, int $agent)
     {
         $scope = $this->scope($r);
-        $data = $r->validate(['name' => 'required|string|max:255', 'group_id' => 'nullable|uuid', 'manager_user_id' => 'nullable|integer']);
+        $data = $r->validate(['name' => 'required|string|max:255', 'group_id' => 'nullable|uuid', 'manager_user_id' => 'nullable|integer',
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^\+?[0-9][0-9 ()-]{5,}$/'], 'job_title' => 'sometimes|nullable|string|max:100', 'department' => 'sometimes|nullable|string|max:100', 'location' => 'sometimes|nullable|string|max:150']);
         DB::connection('billing')->transaction(function () use ($r, $scope, $agent, $data) {
             $db = DB::connection('billing');
             $this->member($r, $agent);
@@ -196,7 +225,7 @@ final class AgentManagementController extends Controller
                 abort_unless($db->table('workspace_groups')->where($scope)->where('id', $data['group_id'])->exists(), 422);
             }
             app(AgentTeam::class)->assertSupervisor($r->user(), $data['manager_user_id'] ?? null, $agent);
-            $target->forceFill(['name' => $data['name']])->save();
+            $target->forceFill(array_intersect_key($data, array_flip(['name', 'phone', 'job_title', 'department', 'location'])))->save();
             $db->table('branch_memberships')->where($scope)->where('user_id', $agent)->update(['group_id' => $data['group_id'] ?? null, 'manager_user_id' => $data['manager_user_id'] ?? $r->user()->id, 'updated_at' => now()]);
             if ($capacity->overflow($capacity->seats($scope['organisation_id'], $current)) > $before) {
                 throw ValidationException::withMessages(['manager_user_id' => 'No seat is available under this supervisor. The agent is using an extra seat that belongs to their current Admin.']);

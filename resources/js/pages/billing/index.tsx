@@ -23,6 +23,9 @@ import {
     DialogDescription,
 } from "@/components/ui/dialog";
 import type { Order, Organisation, Payment, Plan } from "./types";
+import HistoryFilterBar, { historyQuery, type HistoryFilters } from "./parts/history-filters";
+import SeatsSection, { type SeatPlan, type SeatUsage } from "./parts/seats-section";
+import UsersSection, { type TeamUser } from "./parts/users-section";
 import "../../../css/subscriber-billing.css";
 
 type TestMethod = {
@@ -40,7 +43,10 @@ type BillingState = {
     default_method_id: string | null;
 };
 type Props = {
-    capacityUsage?: { purchased: number; occupied: number; available: number } | null;
+    capacityUsage?: SeatUsage | null;
+    seatPlan: SeatPlan | null;
+    team: TeamUser[] | null;
+    historyFilters: HistoryFilters;
     currentSubscription: Order | null;
     organisations: Organisation[];
     selectedOrganisation: string | null;
@@ -108,6 +114,9 @@ export default function Billing({
     dummyEnabled,
     mailConfigured,
     capacityUsage,
+    seatPlan,
+    team,
+    historyFilters,
 }: Props) {
     const { date } = useWorkspaceClock();
     const { auth } = usePage<{
@@ -172,20 +181,9 @@ export default function Billing({
     };
     const close = () => setDialog(null);
     const pageUrl = (page: number) =>
-        `/billing?${new URLSearchParams({ ...(org ? { organisation: org } : {}), page: String(page) })}`;
+        `/billing?${historyQuery(org, historyFilters, { page: String(page) })}`;
     return (
         <BillingLayout title="Billing">
-            {capacityUsage && (
-                <section className="subscriber-billing-card mb-6">
-                    <h2>Subscription Usage & Agent Capacity</h2>
-                    <p>
-                        Purchased user slots: {capacityUsage.purchased} · Occupied:{" "}
-                        {capacityUsage.occupied} · Available: {capacityUsage.available}. Your Admin
-                        account is included.
-                    </p>
-                    <Link href="/agents">Manage agents and purchase additional capacity</Link>
-                </section>
-            )}
             <div className="subscriber-billing subscriber-billing-cards">
                 {organisations.length > 1 && (
                     <label className="subscriber-billing-workspace">
@@ -340,6 +338,10 @@ export default function Billing({
                         </p>
                     )}
                 </section>
+                {org && seatPlan && capacityUsage && (
+                    <SeatsSection org={org} plan={seatPlan} usage={capacityUsage} />
+                )}
+                {team && <UsersSection team={team} available={capacityUsage?.available ?? 0} />}
                 <section
                     className="subscriber-billing-section"
                     aria-labelledby="transactions-heading"
@@ -348,12 +350,13 @@ export default function Billing({
                         <div>
                             <h3 id="transactions-heading">
                                 <ReceiptText size={19} aria-hidden="true" />
-                                Transaction history
+                                Billing history
                             </h3>
                             <p>Your latest payments and test transactions.</p>
                         </div>
                         <span className="subscriber-billing-note">{pagination.total} records</span>
                     </div>
+                    <HistoryFilterBar key={org} org={org} filters={historyFilters} />
                     <div className="subscriber-billing-transactions">
                         {payments.length ? (
                             payments.map((payment) => (
@@ -396,7 +399,9 @@ export default function Billing({
                             ))
                         ) : (
                             <p className="subscriber-billing-empty">
-                                No transactions recorded yet.
+                                {Object.values(historyFilters).some(Boolean)
+                                    ? "No transactions match these filters."
+                                    : "No transactions recorded yet."}
                             </p>
                         )}
                     </div>

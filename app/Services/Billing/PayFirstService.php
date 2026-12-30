@@ -40,7 +40,7 @@ final class PayFirstService
                 $workspace = DB::connection('billing')->table('organisations')->where('id', $org)->lockForUpdate()->firstOrFail();
                 abort_if($workspace->workspace_status === 'suspended', 403);
                 $current = app(BillingAccess::class)->current($org);
-                app(BillingService::class)->assertCapacity($org, $current && $current->plan_id === $plan->id ? app(AgentCapacity::class)->limits($current) : $plan->limits);
+                app(BillingService::class)->assertCapacity($org, $current && $current->plan_id === $plan->id ? app(AgentCapacity::class)->renewal($current)['limits'] : $plan->limits);
                 $pending = Subscription::where('organisation_id', $org)->where('status', 'pending_payment')->where('payment_mode', 'dummy')->where('plan_id', $plan->id)->where('cycle', $cycle)->first();
                 if ($pending && $pending->checkout_expires_at?->isFuture()) {
                     return $pending;
@@ -51,9 +51,9 @@ final class PayFirstService
             $renewing = $org ? Subscription::where('organisation_id', $org)->where('plan_id', $plan->id)->where('purchase_type', 'subscription')->whereIn('status', ['active', 'expired', 'cancelled'])->orderByDesc('period_end')->first() : null;
             $renewalSnapshot = null;
             if ($renewing && $renewing->plan_id === $plan->id && $renewing->cycle === $cycle) {
-                $subtotal = (int) $renewing->snapshot['subtotal'] + (int) $renewing->extra_monthly_amount * ($cycle === 'yearly' ? 12 : 1);
-                $renewalSnapshot = $renewing->snapshot;
-                $renewalSnapshot['limits'] = app(AgentCapacity::class)->limits($renewing);
+                $renewal = app(AgentCapacity::class)->renewal($renewing);
+                $subtotal = $renewal['subtotal'];
+                $renewalSnapshot = [...$renewing->snapshot, 'limits' => $renewal['limits'], 'extra_seats' => $renewal['extra_seats']];
             }
             $tax = ($c['tax_mode'] ?? 'none') === 'configured' ? intdiv($subtotal * (int) $c['tax_basis_points'] + 5000, 10000) : 0;
             $order = Subscription::create([
@@ -63,6 +63,8 @@ final class PayFirstService
                 'billing_details' => [...$details, 'address' => '', 'registration_number' => ''],
                 'snapshot' => ['name' => $plan->name, 'currency' => 'MYR', 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax,
                     'features' => $renewalSnapshot['features'] ?? $plan->features, 'limits' => $renewalSnapshot['limits'] ?? $plan->limits, 'terms' => $renewalSnapshot['terms'] ?? $plan->terms,
+                    // Extra seats already priced into this renewal, so the Admin can still give them up later.
+                    'extra_seats' => $renewalSnapshot['extra_seats'] ?? ['quantity' => 0, 'monthly_amount' => 0],
                     'tax_mode' => $c['tax_mode'], 'tax_basis_points' => $c['tax_basis_points'] ?? 0, 'tax_label' => $c['tax_label'] ?? null,
                     'issuer' => array_intersect_key($c, array_flip(['issuer_name', 'issuer_address', 'issuer_registration', 'issuer_tax_id'])),
                     'payment_instructions' => 'TEST ONLY — no real money is transferred.', 'test_document' => true,

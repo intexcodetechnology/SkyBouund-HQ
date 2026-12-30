@@ -529,6 +529,79 @@
     grid-column: 1 / -1;
     margin-bottom: 0;
 }
+.subscriber-billing-actions,
+.subscriber-billing-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.subscriber-billing-filters {
+    align-items: flex-end;
+    margin-bottom: 16px;
+}
+.subscriber-billing-filters label {
+    display: grid;
+    flex: 1 1 130px;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+.subscriber-billing-filters :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    color: var(--text-primary);
+}
+.subscriber-billing-user {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    margin-top: 8px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 220ms ease;
+}
+.subscriber-billing-user:hover {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.subscriber-billing-stepper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+}
+.subscriber-billing-stepper > span {
+    flex: 1;
+}
+.subscriber-billing-stepper output {
+    min-width: 28px;
+    text-align: center;
+    font-weight: 700;
+}
+.subscriber-billing-stepper button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.subscriber-billing-stepper button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
 @media (max-width: 650px) {
     .subscriber-billing-cards {
         grid-template-columns: minmax(0, 1fr);

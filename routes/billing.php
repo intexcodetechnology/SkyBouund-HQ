@@ -43,6 +43,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(function () {
     Route::middleware([RequireSubscriberAccount::class, RequireBillingOwner::class])->group(function () {
         Route::get('/billing', [BillingController::class, 'index'])->middleware(UseTenantWorkspace::class.':navigation')->name('billing');
+        Route::get('/billing/history.pdf', [BillingController::class, 'historyPdf'])->middleware('throttle:10,1');
+        Route::post('/billing/organisations/{organisation}/seats', [BillingController::class, 'seats'])->whereUuid('organisation')->middleware('throttle:20,1');
         Route::get('/billing/checkout', [BillingController::class, 'checkout'])->middleware(UseTenantWorkspace::class.':navigation');
         Route::post('/billing/checkout', [BillingController::class, 'place'])->middleware('throttle:10,1');
         Route::get('/billing/orders/{order}', [BillingController::class, 'show'])->middleware(UseTenantWorkspace::class.':navigation')->whereUuid('order');
