@@ -182,7 +182,7 @@ final class PlatformPresentation
             'admins' => array_values($seats['admins'])];
     }
 
-    /** Organisations with their branches, each branch's groups, and seats, for filtering users and granting extra seats. */
+    /** Organisations with their branches, each branch's groups, and seats, for filtering users. */
     public function workspaces(): array
     {
         $db = DB::connection('billing');

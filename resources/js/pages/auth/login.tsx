@@ -1,5 +1,12 @@
 import { Form, Head, Link } from "@inertiajs/react";
-import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import {
+    Eye,
+    EyeOff,
+    LockKeyhole,
+    Mail,
+    ShieldCheck,
+    LogIn,
+} from "lucide-react";
 import { useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import PortalLoginLayout from "@/layouts/portal-login-layout";
@@ -145,7 +152,9 @@ export default function Login({ status, canResetPassword, portal = "subscriber" 
                                             <Spinner /> Signing in…
                                         </>
                                     ) : (
-                                        <>Sign In</>
+                                        <>
+                                <LogIn size={18} aria-hidden="true" /> Sign In
+                            </>
                                     )}
                                 </button>
                             </>

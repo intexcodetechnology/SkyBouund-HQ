@@ -41,6 +41,7 @@ final class AgentManagementController extends Controller
     {
         $scope = $this->scope($r);
         $org = $scope['organisation_id'];
+        app(AgentCapacity::class)->cancelExpired($org);
         $current = app(BillingAccess::class)->current($org);
         $team = app(AgentTeam::class)->members($r->user());
         $db = DB::connection('billing');
@@ -101,7 +102,7 @@ final class AgentManagementController extends Controller
             app(AgentTeam::class)->assertSupervisor($r->user(), $data['manager_user_id'] ?? null);
             // The agent takes a shared seat, or an extra seat of the Admin they will report to.
             $usage = app(AgentCapacity::class)->usage($current, (int) ($data['manager_user_id'] ?? $r->user()->id));
-            abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot, or ask the Super Admin for extra seats, before creating an agent.');
+            abort_unless($usage['available'] > 0, 422, 'No seat is available for this agent. Purchase another slot before creating an agent.');
             $email = mb_strtolower($data['email']);
             // Until the agent finishes setup: a placeholder name and a random password nobody knows.
             $agent = User::on('billing')->make(['name' => Str::before($email, '@'), 'email' => $email, 'password' => Str::random(64)]);
@@ -235,11 +236,69 @@ final class AgentManagementController extends Controller
     public function group(Request $r)
     {
         $scope = $this->scope($r);
-        $name = $r->validate(['name' => 'required|string|max:120'])['name'];
-        DB::connection('billing')->table('workspace_groups')->insert(['id' => (string) Str::uuid(), ...$scope, 'name' => $name, 'created_at' => now(), 'updated_at' => now()]);
-        app(BillingAccess::class)->audit($r->user()->id, 'group.created', null, $scope['organisation_id']);
+        $data = $r->validate(['name' => 'required|string|max:120', 'agent_ids' => 'nullable|array', 'agent_ids.*' => 'integer|distinct']);
+        $agents = $data['agent_ids'] ?? [];
+        foreach ($agents as $agent) {
+            $this->member($r, (int) $agent);
+        }
+        DB::connection('billing')->transaction(function () use ($r, $scope, $data, $agents) {
+            $db = DB::connection('billing');
+            $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
+            if ($db->table('workspace_groups')->where($scope)->where('name', $data['name'])->exists()) {
+                throw ValidationException::withMessages(['name' => 'A group with this name already exists.']);
+            }
+            $id = (string) Str::uuid();
+            $db->table('workspace_groups')->insert(['id' => $id, ...$scope, 'name' => $data['name'], 'created_at' => now(), 'updated_at' => now()]);
+            if ($agents) {
+                $db->table('branch_memberships')->where($scope)->whereIn('user_id', $agents)->update(['group_id' => $id, 'updated_at' => now()]);
+            }
+            app(BillingAccess::class)->audit($r->user()->id, 'group.created', $id, $scope['organisation_id'], ['agent_ids' => $agents]);
+        });
 
         return back()->with('success', 'Group created.');
+    }
+
+    public function renameGroup(Request $r, string $group)
+    {
+        $scope = $this->scope($r);
+        $name = $r->validate(['name' => 'required|string|max:120'])['name'];
+        DB::connection('billing')->transaction(function () use ($r, $scope, $group, $name) {
+            $db = DB::connection('billing');
+            $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
+            $current = $db->table('workspace_groups')->where($scope)->where('id', $group)->first();
+            abort_unless($current, 404);
+            if ($db->table('workspace_groups')->where($scope)->where('name', $name)->where('id', '!=', $group)->exists()) {
+                throw ValidationException::withMessages(['name' => 'A group with this name already exists.']);
+            }
+            $db->table('workspace_groups')->where($scope)->where('id', $group)->update(['name' => $name, 'updated_at' => now()]);
+            app(BillingAccess::class)->audit($r->user()->id, 'group.renamed', $group, $scope['organisation_id'], ['from' => $current->name, 'to' => $name]);
+        });
+
+        return back()->with('success', 'Group renamed.');
+    }
+
+    /** Removes the group only; its agents stay in the team without a group. */
+    public function deleteGroup(Request $r, string $group)
+    {
+        $scope = $this->scope($r);
+        DB::connection('billing')->transaction(function () use ($r, $scope, $group) {
+            $db = DB::connection('billing');
+            $db->table('organisations')->where('id', $scope['organisation_id'])->lockForUpdate()->firstOrFail();
+            $current = $db->table('workspace_groups')->where($scope)->where('id', $group)->first();
+            abort_unless($current, 404);
+            // Groups are shared by every Admin in the branch, so one Admin cannot ungroup another's agents.
+            $others = $db->table('branch_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+                ->where('m.group_id', $group)->where('u.account_status', '!=', 'deleted')
+                ->whereNotIn('m.user_id', app(AgentTeam::class)->members($r->user()))->exists();
+            if ($others) {
+                throw ValidationException::withMessages(['group' => 'This group also has people outside your team, so it cannot be deleted.']);
+            }
+            $db->table('branch_memberships')->where('group_id', $group)->update(['group_id' => null, 'updated_at' => now()]);
+            $db->table('workspace_groups')->where($scope)->where('id', $group)->delete();
+            app(BillingAccess::class)->audit($r->user()->id, 'group.deleted', $group, $scope['organisation_id'], ['name' => $current->name]);
+        });
+
+        return back()->with('success', 'Group deleted.');
     }
 
     public function resetPassword(Request $r, int $agent)

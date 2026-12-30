@@ -117,84 +117,146 @@ a.person-card-name:hover {
     color: var(--error-text);
 }
 .person-card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     margin-top: auto;
     padding-top: 12px;
     border-top: 1px solid var(--border);
 }
-.person-card-action {
-    padding: 0 10px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--brand-text, #b45309);
-    background: none;
-    border: 0;
-    border-left: 1px solid var(--border);
-    cursor: pointer;
-}
-.person-card-action:first-child {
-    padding-left: 0;
-    border-left: 0;
-}
-.person-card-action:hover {
-    text-decoration: underline;
-}
-.person-card-action[data-danger] {
-    color: var(--error-text);
-}
-.person-card-action:focus-visible {
-    outline: 2px solid var(--ring, #eab308);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-/* Full buttons (Agent Management): main action on top, the other two side by side. */
-.person-card-actions[data-buttons] {
+/* Card actions sit in pairs; with an odd number, the first one fills its row. */
+.person-card-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
 }
-.person-card-actions[data-buttons] .person-card-action {
+.person-card-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     min-height: 36px;
     padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--input);
+    border-radius: var(--button-radius);
+    background: var(--background);
     color: var(--text-primary);
     white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
 }
-.person-card-actions[data-buttons] .person-card-action:hover {
-    background: var(--accent);
-    border-color: var(--border-strong);
-    text-decoration: none;
-}
-.person-card-actions[data-buttons] .person-card-action:first-child {
+.person-card-action:first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
-    border-color: transparent;
-    background: var(--primary-gradient);
-    color: var(--primary-foreground);
 }
-.person-card-actions[data-buttons] .person-card-action:first-child:hover {
-    background: var(--primary-hover);
+.person-card-action:hover {
+    background: var(--accent);
 }
-.person-card-actions[data-buttons] .person-card-action[data-danger] {
+.person-card-action[data-danger='suspend'] {
+    border-color: var(--danger-border);
+    background: transparent;
     color: var(--error-text);
 }
-.person-card-actions[data-buttons] .person-card-action[data-danger]:hover {
+.person-card-action[data-danger='suspend']:hover {
     background: var(--danger-background);
-    border-color: var(--danger-border);
+}
+.person-card-action[data-danger='delete'] {
+    border-color: var(--destructive);
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+}
+.person-card-action[data-danger='delete']:hover {
+    background: var(--destructive-hover);
+}
+.person-card-action:focus-visible {
+    outline: 2px solid var(--ring, #eab308);
+    outline-offset: 2px;
 }
 .person-card-action svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
 }
 .person-card-accent {
     font-weight: 700;
     color: var(--brand-text, #b45309);
+}
+
+/* My Team (Agent Management): groups and the compact list. */
+.team-group summary:focus-visible {
+    outline: 2px solid var(--ring, #eab308);
+    outline-offset: 2px;
+}
+.team-group-wrap {
+    position: relative;
+    min-width: 0;
+}
+.team-group-menu {
+    position: absolute;
+    top: -4px;
+    right: 0;
+}
+.team-group summary {
+    padding-right: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+    list-style: none;
+    cursor: pointer;
+}
+.team-group summary::-webkit-details-marker {
+    display: none;
+}
+.team-group summary h3 {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.team-group[open] summary {
+    margin-bottom: 12px;
+}
+.team-group-chevron {
+    transition: transform 0.15s ease;
+}
+.team-group:not([open]) .team-group-chevron {
+    transform: rotate(-90deg);
+}
+/* Fixed widths keep the columns lined up from one group to the next. */
+.team-list .hq-table {
+    width: 100%;
+    min-width: 980px;
+    table-layout: fixed;
+}
+.team-list .hq-table :is(th, td) {
+    padding-block: 8px;
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+.team-list th:first-child {
+    width: 16%;
+}
+.team-list th:nth-child(2) {
+    width: 130px;
+}
+.team-list th:last-child {
+    width: 210px;
+}
+.team-list .person-card-name {
+    font-size: 14px;
+}
+.team-status::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 999px;
+    background: #22c55e;
+}
+.team-status[data-status='pending']::before {
+    background: #f59e0b;
+}
+.team-status[data-status='suspended']::before {
+    background: var(--error-text);
+}
+.team-overdue {
+    color: var(--error-text);
 }

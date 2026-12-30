@@ -1,7 +1,25 @@
-import { Link, useForm } from "@inertiajs/react";
-import { Check, CreditCard, Landmark, ShieldCheck } from "lucide-react";
+import { Link, router, useForm } from "@inertiajs/react";
+import { useCallback, useState } from "react";
+import {
+    Check,
+    CreditCard,
+    Landmark,
+    ShieldCheck,
+    Ban,
+    ArrowLeft,
+} from "lucide-react";
 import SubscriptionShell from "@/components/subscription-shell";
+import CheckoutTimer, { type Timer } from "@/components/checkout-timer";
 import PaymentSuccess from "@/components/payment-success";
+import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { money } from "@/components/billing-ui";
 import type { Order, Payment } from "@/pages/billing/types";
 import "../../../css/dummy-payments.css";
@@ -12,12 +30,15 @@ export default function DummyBank({
     invoice,
     registrationUrl,
     backupAvailable = false,
+    timer = null,
 }: {
     order: Order;
     payment: Payment | null;
     invoice: { id: string; number: string } | null;
     registrationUrl: string | null;
     backupAvailable?: boolean;
+    /** Only for extra agents: these payments must be finished before the time runs out. */
+    timer?: Timer | null;
 }) {
     const checkout = useForm({
         payment_method: "",
@@ -31,6 +52,9 @@ export default function DummyBank({
         payment_id: payment?.id ?? "",
         outcome: "pending",
     });
+    // What to do once the customer confirms the cancellation.
+    const [confirming, setConfirming] = useState<{ proceed: () => void } | null>(null);
+    const askCancel = useCallback((proceed: () => void) => setConfirming({ proceed }), []);
     const paid =
         payment?.status === "paid" &&
         ["pending_registration", "pending_verification", "active", "completed"].includes(
@@ -46,6 +70,7 @@ export default function DummyBank({
             />
         );
     const pending = payment?.status === "pending";
+    const cancelled = order.purchase_type === "extra_users" && order.status === "cancelled";
     const card = pending
         ? payment.payment_method === "dummy_card"
         : checkout.data.payment_method === "dummy_card";
@@ -74,9 +99,12 @@ export default function DummyBank({
                     ? card
                         ? "Test card payment status"
                         : "Simulated bank authorization"
-                    : "Choose your payment method"
+                    : cancelled
+                      ? "Payment cancelled"
+                      : "Choose your payment method"
             }
         >
+            {timer && <CheckoutTimer orderId={order.id} timer={timer} onLeave={askCancel} />}
             <div className="dummy-test-banner">
                 <ShieldCheck size={18} aria-hidden="true" />
                 <p>
@@ -84,7 +112,7 @@ export default function DummyBank({
                     <span>Simulation only. No live card or FPX provider is connected.</span>
                 </p>
             </div>
-            {order.organisation_id && (
+            {order.organisation_id && order.purchase_type !== "extra_users" && (
                 <p className="dummy-renewal-note">
                     Subscription renewal test. Card renewal scenarios simulate a recurring cycle;
                     FPX requires a separate authorized payment each time. No financial charge is
@@ -117,12 +145,19 @@ export default function DummyBank({
                     </>
                 )}
                 <dt>Payment status</dt>
-                <dd role="status">{payment?.status ?? "Awaiting payment method"}</dd>
+                <dd role="status">{cancelled ? "cancelled" : (payment?.status ?? "Awaiting payment method")}</dd>
             </dl>
             {!pending && order.status !== "pending_payment" ? (
                 <p role="status" className="dummy-pending-note">
-                    This checkout is closed ({order.status}). Its payment record is preserved.
-                    Return to Billing or Plans to start an authorized new checkout.
+                    {cancelled ? (
+                        "This payment was cancelled because the time ran out or the payment page was closed. No money was taken and no agents were added. Go back to Agent Management to start again."
+                    ) : (
+                        <>
+                            This checkout is closed ({order.status}). Its payment record is
+                            preserved. Return to Billing or Plans to start an authorized new
+                            checkout.
+                        </>
+                    )}
                 </p>
             ) : pending ? (
                 <form
@@ -134,7 +169,7 @@ export default function DummyBank({
                 >
                     <p className="dummy-pending-note">
                         {payment.simulation_scenario === "pending"
-                            ? "This transaction is pending. No access has been activated. It stays pending until you explicitly complete or cancel the simulation."
+                            ? "This transaction is pending. No access has been activated. It stays pending until you explicitly complete or cancel the simulation." + (timer ? " It is cancelled automatically when the time runs out." : "")
                             : "Authorize or cancel this fictional transaction. Never enter real banking passwords, card credentials or OTPs."}
                     </p>
                     <label>
@@ -147,14 +182,16 @@ export default function DummyBank({
                         </select>
                     </label>
                     <button className="subscription-button" disabled={result.processing}>
+                        <ShieldCheck aria-hidden="true" />
                         Authorize Test Payment
                     </button>
                     <button
                         type="button"
                         className="dummy-secondary-button"
                         disabled={result.processing}
-                        onClick={() => submitOutcome("cancelled")}
+                        onClick={() => askCancel(() => submitOutcome("cancelled"))}
                     >
+                        <Ban aria-hidden="true" />
                         Cancel Test Payment
                     </button>
                     {Object.values(result.errors).map((error) => (
@@ -336,6 +373,7 @@ export default function DummyBank({
                         className="subscription-button"
                         disabled={checkout.processing || !checkout.data.payment_method}
                     >
+                        <CreditCard aria-hidden="true" />
                         {card ? "Pay Now — Test Payment" : "Continue to Online Banking"}
                     </button>
                     {Object.values(checkout.errors).map((error) => (
@@ -346,7 +384,18 @@ export default function DummyBank({
                 </form>
             )}
             <p className="dummy-back-link">
-                {order.purchase_type === "extra_users" ? (
+                {timer ? (
+                    <button
+                        type="button"
+                        className="dummy-secondary-button"
+                        onClick={() =>
+                            askCancel(() => router.post(`/checkout/${order.id}/cancel`))
+                        }
+                    >
+                        <Ban aria-hidden="true" />
+                        Cancel and Go Back
+                    </button>
+                ) : order.purchase_type === "extra_users" ? (
                     <Link href="/agents">Back to Agent Management</Link>
                 ) : (
                     <Link href={order.organisation_id ? "/billing" : "/plans"}>
@@ -354,6 +403,37 @@ export default function DummyBank({
                     </Link>
                 )}
             </p>
+            <Dialog
+                open={Boolean(confirming) && order.status === "pending_payment"}
+                onOpenChange={(open) => !open && setConfirming(null)}
+            >
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle>Cancel this payment?</DialogTitle>
+                        <DialogDescription>
+                            {timer
+                                ? "Your payment is not finished. If you cancel, no money is taken and no agents are added."
+                                : "Your payment is not finished. If you cancel, no money is taken."}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirming(null)}>
+                            <ArrowLeft aria-hidden="true" />
+                            Keep Paying
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                setConfirming(null);
+                                confirming?.proceed();
+                            }}
+                        >
+                            <Ban aria-hidden="true" />
+                            Cancel Payment
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </SubscriptionShell>
     );
 }

@@ -1,3 +1,4 @@
+import { Save, LogOut } from "lucide-react";
 import { Head, useForm, router } from "@inertiajs/react";
 import "../../../css/subscription.css";
 export default function TemporaryPassword() {
@@ -39,10 +40,11 @@ export default function TemporaryPassword() {
                         ),
                     )}
                     <button className="subscription-button" disabled={form.processing}>
-                        Save password
+                        <Save aria-hidden="true" />
+                        Save Password
                     </button>
                 </form>
-                <button className="mt-4 underline" type="button" onClick={()=>router.post('/logout')}>Log out</button>
+                <button className="mt-4 underline" type="button" onClick={()=>router.post('/logout')}><LogOut aria-hidden="true" /> Logout</button>
             </section>
         </main>
     );

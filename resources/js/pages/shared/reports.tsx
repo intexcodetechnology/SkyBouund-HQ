@@ -14,7 +14,6 @@ import {
     SlidersHorizontal,
     Table2,
     TrendingUp,
-    UserRound,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FilterSummary } from "@/components/filter-bar";
@@ -67,7 +66,7 @@ type WorkRecord = {
     from: string | null;
     to: string | null;
 };
-type Filters = { from: string; to: string; agent?: string | number | null };
+type Filters = { from: string; to: string; agent?: string | number | null; group?: string | null };
 
 /** Results that mean the customer was reached, and those that show interest. Same as WorkReport. */
 const CONTACTED = ["callback", "follow_up", "interested", "change_package", "not_interested", "closed"];
@@ -143,7 +142,7 @@ function BarList({ rows, max, label }: { rows: { key: string; label: string; val
     );
 }
 
-type SortKey = "name" | "customers" | "contacted" | "contact" | "positive" | "closed" | "conversion" | "due_today" | "overdue";
+type SortKey = "name" | "customers" | "contacted" | "contact" | "positive" | "closed" | "conversion" | "due_today";
 
 function leaderboardRow(row: AgentRow) {
     const sum = (keys: string[]) => keys.reduce((total, key) => total + (row.results[key] ?? 0), 0);
@@ -180,7 +179,6 @@ function Leaderboard({ rows, onAgent }: { rows: AgentRow[]; onAgent: (id: number
         ["closed", "Closed"],
         ["conversion", "Conversion"],
         ["due_today", "Due today"],
-        ["overdue", "Overdue"],
     ];
     return (
         <div className="hq-table-wrap" role="region" aria-label="Agent leaderboard" tabIndex={0}>
@@ -229,13 +227,6 @@ function Leaderboard({ rows, onAgent }: { rows: AgentRow[]; onAgent: (id: number
                             <td className="font-semibold">{row.closed}</td>
                             <td>{percent(row.conversion)}</td>
                             <td>{row.due_today}</td>
-                            <td>
-                                {row.overdue > 0 ? (
-                                    <span className="hq-badge hq-badge-danger">{row.overdue} overdue</span>
-                                ) : (
-                                    0
-                                )}
-                            </td>
                         </tr>
                     ))}
                 </tbody>
@@ -254,22 +245,25 @@ export default function Reports({
     summary,
     previous,
     trend,
-    overdue,
+    overdue = [],
     records,
     agentOptions = [],
+    groupOptions = [],
 }: {
     filters: Filters;
     isAdmin?: boolean;
     /** The report covers the whole team, so rows name their agent. */
     team?: boolean;
     agentOptions?: { id: number; name: string; active?: boolean }[];
+    groupOptions?: { id: string; name: string }[];
     outcomes: Record<string, string>;
     performance: AgentRow[];
     totals: Counts;
     summary: Summary;
     previous: Summary & { period: { from: string; to: string } };
     trend: { unit: "day" | "month"; points: TrendPoint[] };
-    overdue: Overdue[];
+    /** Agents only. */
+    overdue?: Overdue[];
     records: Paginated<WorkRecord>;
 }) {
     const { errors, workspace } = usePage<{
@@ -282,6 +276,7 @@ export default function Reports({
     const [busy, setBusy] = useState(false);
     const [table, setTable] = useState(false);
     const agent = String(filters.agent ?? "");
+    const group = filters.group ?? "";
     const today = todayIn(workspace?.regional?.timezone ?? "Asia/Kuala_Lumpur");
     const ranges = presets(today);
     const preset =
@@ -297,7 +292,7 @@ export default function Reports({
         router.get(
             "/reports",
             Object.fromEntries(
-                Object.entries({ from: filters.from, to: filters.to, agent, ...next }).filter(
+                Object.entries({ from: filters.from, to: filters.to, group, agent, ...next }).filter(
                     ([, v]) => v !== "" && v != null,
                 ),
             ),
@@ -316,11 +311,12 @@ export default function Reports({
     }
 
     // Downloads always match the results on screen, not unsaved filter edits.
-    const work = query({ from: filters.from, to: filters.to, agent });
+    const work = query({ from: filters.from, to: filters.to, group, agent });
     const period = `${clock.date(filters.from)} – ${clock.date(filters.to)}`;
     const before = `previous ${Math.round((Date.parse(filters.to) - Date.parse(filters.from)) / 86400000) + 1} days`;
     const agentName = agentOptions.find((a) => String(a.id) === agent)?.name;
-    const whose = !isAdmin ? "Your" : agentName ? `${agentName}’s` : "Your team’s";
+    const groupName = groupOptions.find((g) => g.id === group)?.name;
+    const whose = !isAdmin ? "Your" : agentName ? `${agentName}’s` : groupName ? `${groupName}’s` : "Your team’s";
     const hasTrend = trend.points.some((p) => p.worked > 0 || p.closed > 0);
     const outcomeRows = Object.entries(outcomes).map(([key, label]) => ({
         key,
@@ -403,7 +399,24 @@ export default function Reports({
                             }}
                         />
                     </label>
-                    {isAdmin && agentOptions.length > 0 && (
+                    {isAdmin && (
+                        <select
+                            aria-label="Filter by group"
+                            value={group}
+                            data-active={group !== ""}
+                            disabled={groupOptions.length === 0}
+                            // The chosen agent may not be in the new group.
+                            onChange={(e) => show({ group: e.target.value, agent: "" })}
+                        >
+                            <option value="">{groupOptions.length > 0 ? "All groups" : "No groups"}</option>
+                            {groupOptions.map((g) => (
+                                <option key={g.id} value={g.id}>
+                                    {g.name}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+                    {isAdmin && (agentOptions.length > 0 || group !== "") && (
                         <select
                             aria-label="Filter by agent"
                             value={agent}
@@ -421,7 +434,7 @@ export default function Reports({
                     )}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button className="hq-gold-button hq-report-export">
+                            <Button className="hq-report-export">
                                 <Download size={14} />
                                 Export
                                 <ChevronDown size={13} />
@@ -445,17 +458,25 @@ export default function Reports({
                     </DropdownMenu>
                 </div>
                 <FilterSummary
-                    chips={
-                        agent
+                    chips={[
+                        ...(group
+                            ? [
+                                  {
+                                      label: `Group: ${groupName ?? "Selected group"}`,
+                                      onRemove: () => show({ group: "" }),
+                                  },
+                              ]
+                            : []),
+                        ...(agent
                             ? [
                                   {
                                       label: `Agent: ${agentName ?? "Selected agent"}`,
                                       onRemove: () => show({ agent: "" }),
                                   },
                               ]
-                            : []
-                    }
-                    onClear={() => show({ agent: "" })}
+                            : []),
+                    ]}
+                    onClear={() => show({ group: "", agent: "" })}
                 >
                     {busy ? (
                         "Updating…"
@@ -479,55 +500,61 @@ export default function Reports({
                 </p>
             </Panel>
 
-            <KpiCardGrid
-                className="hq-report-stats"
-                metrics={[
-                    {
-                        label: "Customers worked",
-                        value: summary.worked.toLocaleString(),
-                        delta: <Delta now={summary.worked} before={previous.worked} period={before} />,
-                        description: "Added, updated or followed up",
-                    },
-                    {
-                        label: "Contact rate",
-                        value: percent(summary.contact_rate),
-                        delta: (
-                            <Delta now={summary.contact_rate} before={previous.contact_rate} unit=" pts" period={before} />
-                        ),
-                        description: `${summary.contacted.toLocaleString()} reached (not New or No Answer)`,
-                    },
-                    {
-                        label: "Interested or better",
-                        value: summary.positive.toLocaleString(),
-                        delta: <Delta now={summary.positive} before={previous.positive} period={before} />,
-                        description: "Interested, Change Package or Closed",
-                    },
-                    {
-                        label: "Closed",
-                        value: summary.closed.toLocaleString(),
-                        delta: <Delta now={summary.closed} before={previous.closed} period={before} />,
-                        description: `Conversion ${percent(summary.conversion_rate)} of contacted`,
-                    },
-                    {
-                        label: "Follow-ups due today",
-                        value: totals.due_today.toLocaleString(),
-                        description: `${totals.open.toLocaleString()} open in total, as of today`,
-                    },
-                    {
-                        label: "Overdue follow-ups",
-                        value: totals.overdue.toLocaleString(),
-                        description: totals.overdue > 0 ? "Past their due date: call these first" : "Nothing is overdue",
-                    },
-                ]}
-            />
+            {!isAdmin && (
+                <KpiCardGrid
+                    className="hq-report-stats"
+                    metrics={[
+                        {
+                            label: "Customers worked",
+                            value: summary.worked.toLocaleString(),
+                            delta: <Delta now={summary.worked} before={previous.worked} period={before} />,
+                            description: "Added, updated or followed up",
+                        },
+                        {
+                            label: "Contact rate",
+                            value: percent(summary.contact_rate),
+                            delta: (
+                                <Delta now={summary.contact_rate} before={previous.contact_rate} unit=" pts" period={before} />
+                            ),
+                            description: `${summary.contacted.toLocaleString()} reached (not New or No Answer)`,
+                        },
+                        {
+                            label: "Interested or better",
+                            value: summary.positive.toLocaleString(),
+                            delta: <Delta now={summary.positive} before={previous.positive} period={before} />,
+                            description: "Interested, Change Package or Closed",
+                        },
+                        {
+                            label: "Closed",
+                            value: summary.closed.toLocaleString(),
+                            delta: <Delta now={summary.closed} before={previous.closed} period={before} />,
+                            description: `Conversion ${percent(summary.conversion_rate)} of contacted`,
+                        },
+                        {
+                            label: "Follow-ups due today",
+                            value: totals.due_today.toLocaleString(),
+                            description: `${totals.open.toLocaleString()} open in total, as of today`,
+                        },
+                        {
+                            label: "Overdue follow-ups",
+                            value: totals.overdue.toLocaleString(),
+                            description: totals.overdue > 0 ? "Past their due date: call these first" : "Nothing is overdue",
+                        },
+                    ]}
+                />
+            )}
             <details className="hq-report-rules">
                 <summary>How these numbers are counted</summary>
                 <p>
                     Each customer counts once per agent, under the last result set in the period. Contacted means
-                    any result except New or No Answer. Conversion is Closed divided by Contacted. Changes compare
-                    with the {before} before this period ({clock.date(previous.period.from)} –{" "}
-                    {clock.date(previous.period.to)}). Follow-ups are as of today, whatever the period. Spreadsheet
-                    imports are not counted.
+                    any result except New or No Answer. Conversion is Closed divided by Contacted.{" "}
+                    {!isAdmin && (
+                        <>
+                            Changes compare with the {before} before this period ({clock.date(previous.period.from)} –{" "}
+                            {clock.date(previous.period.to)}).{" "}
+                        </>
+                    )}
+                    Follow-ups are as of today, whatever the period. Spreadsheet imports are not counted.
                 </p>
             </details>
 
@@ -564,7 +591,7 @@ export default function Reports({
                             onClick={() => setTable((v) => !v)}
                         >
                             {table ? <TrendingUp size={14} /> : <Table2 size={14} />}
-                            {table ? "Show chart" : "Show table"}
+                            {table ? "Show Chart" : "Show Table"}
                         </Button>
                     )
                 }
@@ -597,16 +624,15 @@ export default function Reports({
                 )}
             </Panel>
 
-            <div className={isAdmin ? "hq-report-grid is-wide" : undefined}>
-                {isAdmin && (
-                    <Panel title="Agent leaderboard">
-                        {performance.length > 0 ? (
-                            <Leaderboard rows={performance} onAgent={(id) => show({ agent: String(id) })} />
-                        ) : (
-                            <Empty>No agents have work in {period}.</Empty>
-                        )}
-                    </Panel>
-                )}
+            {isAdmin ? (
+                <Panel title="Agent leaderboard">
+                    {performance.length > 0 ? (
+                        <Leaderboard rows={performance} onAgent={(id) => show({ agent: String(id) })} />
+                    ) : (
+                        <Empty>No agents have work in {period}.</Empty>
+                    )}
+                </Panel>
+            ) : (
                 <Panel
                     title="Overdue follow-ups"
                     className="hq-overdue-panel"
@@ -645,13 +671,6 @@ export default function Reports({
                                         <small className="hq-overdue-meta">
                                             <CalendarDays size={11} aria-hidden="true" />
                                             Due {clock.date(task.due_on)}
-                                            {isAdmin && (
-                                                <>
-                                                    <span aria-hidden="true">·</span>
-                                                    <UserRound size={11} aria-hidden="true" />
-                                                    {task.assignee}
-                                                </>
-                                            )}
                                         </small>
                                     </div>
                                 </li>
@@ -673,7 +692,7 @@ export default function Reports({
                         </Link>
                     )}
                 </Panel>
-            </div>
+            )}
 
             <Panel title="Work records">
                 {records.data.length > 0 ? (

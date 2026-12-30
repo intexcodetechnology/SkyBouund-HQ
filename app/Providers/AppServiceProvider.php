@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Auth\SingleDeviceGuard;
+use App\Http\Middleware\EnsureSingleDevice;
 use App\Http\Responses\VerifiedSubscriberResponse;
 use App\Models\Billing\Subscription;
+use App\Models\User;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\DummyPaymentProvider;
@@ -18,12 +21,14 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\VerifyEmailResponse;
 
@@ -42,18 +47,52 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PaymentProvider::class, DummyPaymentProvider::class);
     }
 
+    /** The standard session guard, set up as Laravel does, with one "Remember me" cookie valid at a time. */
+    private function configureSingleDeviceGuard(): void
+    {
+        Auth::extend('single-device', function ($app, string $name, array $config) {
+            $guard = new SingleDeviceGuard(
+                $name,
+                Auth::createUserProvider($config['provider'] ?? null),
+                $app['session.store'],
+                rehashOnLogin: $app['config']->get('hashing.rehash_on_login', true),
+                timeboxDuration: $app['config']->get('auth.timebox_duration', 200000),
+                hashKey: $app['config']->get('app.key'),
+            );
+            $guard->setCookieJar($app['cookie']);
+            $guard->setDispatcher($app['events']);
+            $guard->setRequest($app->refresh('request', $guard, 'setRequest'));
+
+            return $guard;
+        });
+    }
+
     /**
      * Bootstrap any application services.
      */
     public function boot(): void
     {
         $this->configureDefaults();
-        foreach (['subscription-checkout' => 10, 'dummy-bank' => 20, 'paid-registration' => 5, 'registration-recovery' => 3] as $name => $limit) {
+        foreach (['subscription-checkout' => 10, 'dummy-bank' => 20, 'checkout-leave' => 60, 'paid-registration' => 5, 'registration-recovery' => 3] as $name => $limit) {
             RateLimiter::for($name, fn ($request) => Limit::perMinute($limit)->by($request->ip()));
         }
+        $this->configureSingleDeviceGuard();
         Event::listen(Login::class, function (Login $event) {
-            $event->user->forceFill(['last_login_at' => Date::now()])->saveQuietly();
-            app(BillingAccess::class)->audit($event->user->id, 'auth.login_succeeded');
+            $user = $event->user;
+            if (! $user instanceof User) {
+                return;
+            }
+            $changes = ['last_login_at' => Date::now()];
+            // A return through the "Remember me" cookie is the same device, so it keeps the current key.
+            if (! Auth::guard('web')->viaRemember() || ! $user->active_device_key) {
+                $changes['active_device_key'] = Str::random(40);
+                if (! $event->remember) {
+                    $changes['remember_token'] = Str::random(60);
+                }
+            }
+            $user->forceFill($changes)->saveQuietly();
+            session()->put(EnsureSingleDevice::SESSION_KEY, $user->active_device_key);
+            app(BillingAccess::class)->audit($user->id, 'auth.login_succeeded');
         });
         Event::listen(Failed::class, function ($event) {
             app(BillingAccess::class)->audit($event->user?->id, 'auth.login_failed');

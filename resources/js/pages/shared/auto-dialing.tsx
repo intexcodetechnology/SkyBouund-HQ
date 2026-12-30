@@ -19,6 +19,8 @@ import {
     UserRoundSearch,
     Wind,
     type LucideIcon,
+    CheckCheck,
+    X,
 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
@@ -130,6 +132,7 @@ export default function AutoDialing({
     outcomes,
     callingPreferences,
     askPermission = true,
+    showCallStats = false,
 }: {
     customers: Customer[];
     selected: Customer | null;
@@ -144,6 +147,8 @@ export default function AutoDialing({
     };
     /** Ask to confirm contact permission before WhatsApp can be opened. */
     askPermission?: boolean;
+    /** Show the running totals of this calling session above the queue. */
+    showCallStats?: boolean;
 }) {
     /* ---------- Open customer ---------- */
     // The queue already carries full profiles, so opening one is instant. The
@@ -390,6 +395,31 @@ export default function AutoDialing({
 
     const liveId = current === -1 ? null : customers[current]?.id;
 
+    // This session's list: everyone ticked, plus anyone already called and then unticked.
+    // The customer being rung still counts as remaining until the call ends.
+    const listed = callable.filter(
+        (c) => picked.includes(c.id) || (calls[c.id] ?? "idle") !== "idle",
+    );
+    const ended = (state: CallState) => listed.filter((c) => calls[c.id] === state).length;
+    const answered = ended("done");
+    const missed = ended("missed");
+    const skipped = ended("skipped");
+    const callStats = [
+        { key: "listed", label: "In List", value: listed.length },
+        { key: "answered", label: "Answered", value: answered },
+        {
+            key: "missed",
+            label: "Not Answered",
+            value: missed,
+            note: skipped > 0 ? `+ ${skipped} skipped` : undefined,
+        },
+        {
+            key: "remaining",
+            label: "Remaining Calls",
+            value: listed.length - answered - missed - skipped,
+        },
+    ];
+
     return (
         <>
             <Head title="Auto Dialing" />
@@ -411,6 +441,20 @@ export default function AutoDialing({
                     {callingPreferences.max_attempts} attempts. Automatic enforcement remains
                     pending telephony integration. Do Not Call restrictions always apply.
                 </p>
+            )}
+
+            {showCallStats && (
+                <dl className="hq-dial-stats" aria-label="Calling progress">
+                    {callStats.map((stat) => (
+                        <div key={stat.key} data-stat={stat.key}>
+                            <dt>{stat.label}</dt>
+                            <dd>
+                                {stat.value}
+                                {stat.note && <small>{stat.note}</small>}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
             )}
 
             <div className="hq-dial-grid">
@@ -438,9 +482,11 @@ export default function AutoDialing({
                                     type="button"
                                     onClick={() => setPicked(callable.map((c) => c.id))}
                                 >
-                                    Select all
+                                    <CheckCheck aria-hidden="true" />
+                                    Select All
                                 </button>
                                 <button type="button" onClick={() => setPicked([])}>
+                                    <X aria-hidden="true" />
                                     Clear
                                 </button>
                             </span>
@@ -504,7 +550,7 @@ export default function AutoDialing({
                                             type="button"
                                             className="hq-dial-call"
                                             aria-label={`Call ${customer.display_name} now`}
-                                            title="Call now"
+                                            title="Call Now"
                                             disabled={
                                                 customer.do_not_call ||
                                                 (index === current && dialer === "running")
@@ -548,7 +594,7 @@ export default function AutoDialing({
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                             <Button
-                                className="hq-gold-button hq-dial-btn"
+                                className="hq-dial-btn"
                                 disabled={dialer === "running" || nextDialable(0) === -1}
                                 onClick={start}
                             >
@@ -761,7 +807,7 @@ export default function AutoDialing({
                     <div className="hq-dial-send">
                         {canSend ? (
                             <>
-                                <Button asChild className="hq-gold-button hq-dial-btn w-full">
+                                <Button asChild className="hq-dial-btn w-full">
                                     <a
                                         href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
                                         target="_blank"
@@ -792,7 +838,7 @@ export default function AutoDialing({
                             </>
                         ) : (
                             <>
-                                <Button className="hq-gold-button hq-dial-btn w-full" disabled>
+                                <Button className="hq-dial-btn w-full" disabled>
                                     <MessageCircle size={17} />
                                     Send Directly to WhatsApp
                                 </Button>

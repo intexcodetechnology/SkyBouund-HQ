@@ -39,11 +39,12 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $avatar_preset
  * @property string|null $pending_email
  * @property string|null $remember_token
+ * @property string|null $active_device_key Matches the session of the one device allowed to stay signed in
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password', 'job_title', 'department', 'phone', 'location'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'avatar_path', 'profile_photo_path'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'active_device_key', 'avatar_path', 'profile_photo_path'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** Ready-made avatars in public/avatars, as file name => label. */

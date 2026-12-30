@@ -29,8 +29,11 @@ final class BillingController extends Controller
         $ids = $access->organisationIds($r->user());
         $selected = $r->validate(['organisation' => 'nullable|uuid'])['organisation'] ?? ($ids[0] ?? null);
         abort_if($selected && ! in_array($selected, $ids, true), 404);
+        if ($selected) {
+            app(AgentCapacity::class)->cancelExpired($selected);
+        }
         $orders = Subscription::where(fn ($q) => $q->where('organisation_id', $selected)->when(! $selected, fn ($q) => $q->where('buyer_id', $r->user()->id)))->latest()->orderByDesc('id')->get();
-        $current = ($selected ? $access->current($selected) : null) ?? $orders->first(fn ($order) => in_array($order->status, ['active', 'expired', 'cancelled', 'suspended'], true)) ?? $orders->first();
+        $current = ($selected ? $access->current($selected) : null) ?? $orders->first(fn ($order) => $order->purchase_type !== 'extra_users' && in_array($order->status, ['active', 'expired', 'cancelled', 'suspended'], true)) ?? $orders->first();
         $history = Payment::whereIn('subscription_id', $orders->pluck('id'))->with(['subscription:id,cycle,snapshot,billing_details', 'invoice:id,number,payment_id'])
             ->latest()->orderByDesc('id')->paginate(10)->withQueryString();
         $configuration = app(BillingConfiguration::class);

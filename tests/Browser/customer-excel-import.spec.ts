@@ -72,7 +72,7 @@ test('real xlsx and xls files preview valid invalid and duplicate rows, confirm 
             buffer: workbook(format, rows),
         });
         await dialog
-            .getByRole('button', { name: 'Preview import', exact: true })
+            .getByRole('button', { name: 'Preview Import', exact: true })
             .click();
         // Review rows has no summary cards: count the row status badges instead.
         await expect(dialog.locator('.customer-import-counts')).toHaveCount(0);
@@ -95,7 +95,7 @@ test('real xlsx and xls files preview valid invalid and duplicate rows, confirm 
             dialog.getByRole('link', { name: /Download error report/ }),
         ).toHaveCount(0);
         await dialog
-            .getByRole('button', { name: 'Confirm import', exact: true })
+            .getByRole('button', { name: 'Confirm Import', exact: true })
             .click();
         await expect(
             dialog.getByRole('heading', {
@@ -162,7 +162,7 @@ test('an existing customer is updated only after explicitly selecting the duplic
         ]),
     });
     await dialog
-        .getByRole('button', { name: 'Preview import', exact: true })
+        .getByRole('button', { name: 'Preview Import', exact: true })
         .click();
     const action = dialog.getByLabel('Duplicate action for row 2', {
         exact: true,
@@ -173,7 +173,7 @@ test('an existing customer is updated only after explicitly selecting the duplic
         dialog.getByText(/You selected 1 existing customer/),
     ).toBeVisible();
     await dialog
-        .getByRole('button', { name: 'Confirm import', exact: true })
+        .getByRole('button', { name: 'Confirm Import', exact: true })
         .click();
     await expect(count(dialog, 'updated')).toHaveText('1');
     await expect(count(dialog, 'imported')).toHaveText('0');

@@ -57,7 +57,7 @@ export default function Register({
                             policy_version: policyVersion,
                         }}
                         fields={fields}
-                        submit="Register & verify email"
+                        submit="Register & Verify Email"
                     />
                     <p>
                         <a

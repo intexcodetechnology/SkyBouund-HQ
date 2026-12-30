@@ -1,3 +1,4 @@
+import { Save } from 'lucide-react';
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
@@ -89,12 +90,13 @@ export default function UpdatePasswordForm({
                         <InputError message={errors.password_confirmation} />
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="hq-form-footer">
                         <Button
                             disabled={processing}
                             data-test="update-password-button"
                         >
-                            Save
+                            <Save aria-hidden="true" />
+                            Save Changes
                         </Button>
                     </div>
                 </>

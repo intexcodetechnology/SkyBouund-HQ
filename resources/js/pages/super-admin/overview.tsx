@@ -3,6 +3,7 @@ import { Activity, ArrowRight, CreditCard, Users } from "lucide-react";
 import { money } from "@/components/billing-ui";
 import { KpiCardGrid } from "@/components/kpi-card";
 import { EmptyState, PlatformShell } from "@/components/platform-ui";
+import { Button } from "@/components/ui/button";
 
 type Trend = { month: string; subscribers: number; live: number; test: number };
 type Props = {
@@ -44,10 +45,12 @@ export default function Overview({
             title="Platform Overview"
             description="A clear view of your subscribers, workspaces, subscription health and recorded payment activity."
             action={
-                <Link href="/platform/users" className="platform-row-action">
-                    Manage users
+                <Button asChild size="sm" variant="outline">
+<Link href="/platform/users">
+                    Manage Users
                     <ArrowRight size={14} />
                 </Link>
+</Button>
             }
         >
             <KpiCardGrid

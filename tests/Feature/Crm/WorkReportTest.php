@@ -213,15 +213,19 @@ it('reports contact and conversion rates, the trend, the previous period and ove
     ($this->outcome)($this->manager, $won, 'closed');
     ($this->outcome)($this->manager, $missed, 'no_answer');
     ($this->outcome)($this->manager, $later, 'callback');
-    $task = fn (string $customer, string $due, string $title) => DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch,
-        'lead_id' => DB::table('leads')->where('customer_id', $customer)->value('id'), 'assigned_user_id' => $this->manager->id, 'title' => $title, 'status' => 'open', 'due_on' => $due, 'created_at' => now(), 'updated_at' => now()]);
+    $task = fn (string $customer, string $due, string $title, ?User $for = null) => DB::table('tasks')->insert(['id' => (string) Str::uuid(), 'organisation_id' => $this->org, 'branch_id' => $this->branch,
+        'lead_id' => DB::table('leads')->where('customer_id', $customer)->value('id'), 'assigned_user_id' => ($for ?? $this->manager)->id, 'title' => $title, 'status' => 'open', 'due_on' => $due, 'created_at' => now(), 'updated_at' => now()]);
     $task($missed, '2026-12-15', 'Call again');
     $task($later, '2026-12-18', 'Call back today');
 
     $props = ($this->report)($this->manager);
     expect($props['summary'])->toEqual(['worked' => 3, 'contacted' => 2, 'positive' => 1, 'closed' => 1, 'contact_rate' => 66.7, 'conversion_rate' => 50.0]);
     expect($props['totals'])->toMatchArray(['overdue' => 1, 'due_today' => 1]);
-    expect($props['overdue'])->toHaveCount(1)->and($props['overdue'][0])->toMatchArray(['customer' => 'Missed Customer', 'title' => 'Call again', 'due_on' => '2026-12-15', 'days' => 3]);
+    // Overdue follow-ups are listed for agents, not on the Admin's report.
+    expect($props)->not->toHaveKey('overdue');
+    $task($missed, '2026-12-15', 'Call again', $this->agent);
+    $own = ($this->report)($this->agent);
+    expect($own['overdue'])->toHaveCount(1)->and($own['overdue'][0])->toMatchArray(['customer' => 'Missed Customer', 'title' => 'Call again', 'due_on' => '2026-12-15', 'days' => 3]);
     expect($props['previous'])->toMatchArray(['period' => ['from' => '2026-11-13', 'to' => '2026-11-30'], 'worked' => 0, 'contact_rate' => null]);
     expect($props['trend']['unit'])->toBe('day')->and($props['trend']['points'])->toHaveCount(18);
     expect(end($props['trend']['points']))->toBe(['date' => '2026-12-18', 'worked' => 3, 'closed' => 1]);
@@ -230,4 +234,36 @@ it('reports contact and conversion rates, the trend, the previous period and ove
     $months = ($this->report)($this->manager, '?from=2026-09-01&to=2026-12-18')['trend'];
     expect($months['unit'])->toBe('month')->and(array_column($months['points'], 'date'))->toBe(['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01']);
     expect(end($months['points'])['worked'])->toBe(3);
+});
+
+it('filters the report and its downloads to one group', function () {
+    $second = ($this->member)('Agent Two', 'agent');
+    $group = fn (string $org, string $branch, string $name) => tap((string) Str::uuid(), fn ($id) => DB::table('workspace_groups')->insert(['id' => $id, 'organisation_id' => $org, 'branch_id' => $branch, 'name' => $name]));
+    $north = $group($this->org, $this->branch, 'North');
+    $empty = $group($this->org, $this->branch, 'Empty');
+    $sibling = $group($this->org, $this->sibling, 'Sibling');
+    $foreign = $group($this->otherOrg, $this->foreign, 'Foreign');
+    DB::table('branch_memberships')->where('user_id', $this->agent->id)->update(['group_id' => $north]);
+    ($this->add)('North Customer', $this->agent);
+    ($this->add)('Other Customer', $second);
+
+    $all = ($this->report)($this->manager);
+    expect($all['totals']['customers'])->toBe(2)->and(array_column($all['groupOptions'], 'name'))->toBe(['Empty', 'North']);
+    $props = ($this->report)($this->manager, '?group='.$north);
+    expect($props['filters']['group'])->toBe($north)->and(array_column($props['performance'], 'name'))->toBe(['Agent One'])
+        ->and(array_column($props['agentOptions'], 'name'))->toBe(['Agent One'])
+        ->and($props['totals']['customers'])->toBe(1)->and($props['records']['total'])->toBe(1)
+        ->and(array_sum(array_column($props['trend']['points'], 'worked')))->toBe(1);
+    $none = ($this->report)($this->manager, '?group='.$empty);
+    expect($none['performance'])->toBe([])->and($none['records']['total'])->toBe(0);
+
+    $csv = $this->get('/reports/work.csv?group='.$north)->assertOk()->getContent();
+    expect($csv)->toContain('North Customer')->not->toContain('Other Customer');
+    $this->get('/reports/work.pdf?group='.$north)->assertOk();
+
+    // Groups of other branches and organisations cannot be read; agents keep to their own work.
+    $this->get('/reports?group='.$sibling)->assertNotFound();
+    $this->get('/reports?group='.$foreign)->assertNotFound();
+    $own = ($this->report)($second, '?group='.$north);
+    expect($own['records']['data'][0]['customer'])->toBe('Other Customer')->and($own['groupOptions'])->toBe([]);
 });

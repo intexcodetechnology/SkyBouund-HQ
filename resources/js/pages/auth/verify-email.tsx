@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react';
 // Components
 import { Form, Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
@@ -39,17 +40,16 @@ export default function VerifyEmail({
                             type="submit"
                             className="w-full"
                             disabled={processing}
-                            variant="secondary"
                         >
-                            {processing && <Spinner />}
-                            Resend verification email
+                            {processing ? <Spinner /> : <Send aria-hidden="true" />}
+                            Resend Verification Email
                         </Button>
 
                         <TextLink
                             href={logout()}
                             className="mx-auto block text-sm"
                         >
-                            Log out
+                            Logout
                         </TextLink>
                     </>
                 )}

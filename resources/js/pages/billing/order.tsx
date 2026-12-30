@@ -1,3 +1,4 @@
+import { Ban } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import {
@@ -114,7 +115,7 @@ export default function OrderPage({
                                     required: true,
                                 },
                             ]}
-                            submit="Submit payment reference"
+                            submit="Submit Payment Reference"
                         />
                     )}
                 </Panel>
@@ -143,7 +144,7 @@ export default function OrderPage({
                                 : 'Cancel this unpaid checkout before submitting a payment. Your account and selected plan remain available.'}
                         </p>
                         <Button
-                            variant="outline"
+                            variant="destructive"
                             disabled={pending || order.cancel_at_period_end}
                             onClick={() => {
                                 if (
@@ -156,7 +157,8 @@ export default function OrderPage({
                                     );
                             }}
                         >
-                            Request cancellation
+                            <Ban aria-hidden="true" />
+                            Request Cancellation
                         </Button>
                     </Panel>
                 )}

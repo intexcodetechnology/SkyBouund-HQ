@@ -84,6 +84,8 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::get('agents/{agent}', [AgentWorkController::class, 'show'])->whereNumber('agent')->name('agents.show');
         Route::post('agents/{agent}/nudge', [AgentWorkController::class, 'nudge'])->whereNumber('agent')->middleware('throttle:30,1');
         Route::post('agents/groups', [AgentManagementController::class, 'group']);
+        Route::patch('agents/groups/{group}', [AgentManagementController::class, 'renameGroup'])->whereUuid('group');
+        Route::delete('agents/groups/{group}', [AgentManagementController::class, 'deleteGroup'])->whereUuid('group');
         Route::post('agents/extra-capacity', [AgentManagementController::class, 'purchase'])->middleware('throttle:10,1');
         Route::get('system-settings/logo', [WorkspaceSettingsController::class, 'logo']);
         Route::get('system-settings', [WorkspaceSettingsController::class, 'index'])->name('system.settings');

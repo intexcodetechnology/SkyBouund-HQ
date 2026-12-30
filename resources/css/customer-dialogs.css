@@ -388,19 +388,18 @@
     place-items: center;
     width: 30px;
     height: 30px;
-    border-radius: 8px;
-    color: #ef4444;
+    border-radius: var(--button-radius);
+    color: var(--error-text);
     transition:
         background 150ms ease,
         transform 150ms ease;
 }
 .hq-import-remove:hover:not(:disabled) {
-    color: #dc2626;
-    background: color-mix(in srgb, #ef4444 16%, transparent);
+    background: var(--danger-background);
     transform: scale(1.08);
 }
 .hq-import-remove:focus-visible {
-    outline: 2px solid #ef4444;
+    outline: 2px solid var(--error-text);
     outline-offset: 2px;
 }
 .hq-import-remove:disabled {
@@ -823,21 +822,14 @@
 }
 
 /* ---------- Customer list: delete ---------- */
-.hq-row-delete {
-    color: #ef4444 !important;
-}
-.hq-row-delete:hover:not(:disabled) {
-    color: #dc2626 !important;
-    background: color-mix(in srgb, #ef4444 14%, transparent) !important;
-}
 .hq-dialog.hq-delete-dialog {
     width: min(480px, calc(100vw - 24px)) !important;
     max-width: min(480px, calc(100vw - 24px)) !important;
 }
 .hq-dialog-icon.hq-dialog-icon-danger {
-    color: #ef4444;
-    background: color-mix(in srgb, #ef4444 14%, transparent);
-    border-color: color-mix(in srgb, #ef4444 40%, transparent);
+    color: var(--error-text);
+    background: var(--danger-background);
+    border-color: var(--danger-border);
 }
 .hq-delete-dialog [data-slot='dialog-description'] strong {
     color: var(--foreground);

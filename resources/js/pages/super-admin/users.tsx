@@ -1,16 +1,14 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    Armchair,
-    Check,
-    ChevronDown,
     ChevronRight,
     LayoutGrid,
     List as ListIcon,
     Rows3,
     Search,
+    Eye,
     SlidersHorizontal,
+    Trash2,
     Users,
-    X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -22,7 +20,6 @@ import {
 } from '@/components/platform-ui';
 import {
     DeleteUserDialog,
-    ManageSeatsDialog,
     RoleBadge,
     StatusPill,
     UserDetailsDialog,
@@ -33,14 +30,8 @@ import {
     type DirectoryUser,
     type Workspace,
 } from '@/components/platform-user-dialogs';
+import { FilterSummary, ViewMenu } from '@/components/filter-bar';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Empty, Panel } from '@/components/workspace';
 import { CardAction, PersonCard, PersonCards } from '@/components/person-card';
 
@@ -66,47 +57,6 @@ const LAYOUTS: {
     },
 ];
 const LAYOUT_KEY = 'skybound.users-layout';
-
-/** Tiles, list or table, remembered on this device like the Product Catalog layout. */
-function LayoutMenu({
-    layout,
-    onChange,
-}: {
-    layout: Layout;
-    onChange: (layout: Layout) => void;
-}) {
-    const current = LAYOUTS.find((l) => l.value === layout) ?? LAYOUTS[0];
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="hq-toolbar-button">
-                    <current.icon size={14} />
-                    View: {current.label}
-                    <ChevronDown size={13} />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="hq-view-menu w-56">
-                <DropdownMenuLabel>User layout</DropdownMenuLabel>
-                {LAYOUTS.map((option) => (
-                    <DropdownMenuItem
-                        key={option.value}
-                        onSelect={() => onChange(option.value)}
-                        data-active={layout === option.value}
-                    >
-                        <option.icon size={15} />
-                        <span className="grid">
-                            <span>{option.label}</span>
-                            <small className="hq-muted">{option.hint}</small>
-                        </span>
-                        {layout === option.value && (
-                            <Check size={14} className="ml-auto" />
-                        )}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
 
 const subscription = (row: DirectoryUser) =>
     row.platform_role === 'super_admin'
@@ -430,58 +380,40 @@ export function DirectoryFilters({
                 {view}
             </div>
             <div className="platform-directory-bar">
-                <div className="hq-filter-summary" aria-live="polite">
-                    <span>
-                        {loading ? (
-                            'Updating…'
-                        ) : (
-                            <>
-                                <strong>{total.toLocaleString()}</strong>{' '}
-                                {noun}
-                                {total === 1 ? '' : 's'}
-                            </>
-                        )}
-                    </span>
-                    {chips.map((chip) => (
-                        <button
-                            key={chip.label}
-                            type="button"
-                            className="hq-filter-chip"
-                            aria-label={`Remove filter ${chip.label}`}
-                            onClick={() => {
-                                if ('search' in chip.key) {
-                                    typed.current = false;
-                                    setSearch('');
-                                }
-                                apply(chip.key);
-                            }}
-                        >
-                            {chip.label}
-                            <X size={12} aria-hidden="true" />
-                        </button>
-                    ))}
-                    {chips.length > 1 && (
-                        <button
-                            type="button"
-                            className="hq-filter-clear"
-                            onClick={() => {
+                <FilterSummary
+                    chips={chips.map((chip) => ({
+                        label: chip.label,
+                        onRemove: () => {
+                            if ('search' in chip.key) {
                                 typed.current = false;
                                 setSearch('');
-                                apply({
-                                    search: '',
-                                    status: '',
-                                    role: '',
-                                    admin: '',
-                                    organization: '',
-                                    branch: '',
-                                    group: '',
-                                });
-                            }}
-                        >
-                            Clear all
-                        </button>
+                            }
+                            apply(chip.key);
+                        },
+                    }))}
+                    onClear={() => {
+                        typed.current = false;
+                        setSearch('');
+                        apply({
+                            search: '',
+                            status: '',
+                            role: '',
+                            admin: '',
+                            organization: '',
+                            branch: '',
+                            group: '',
+                        });
+                    }}
+                >
+                    {loading ? (
+                        'Updating…'
+                    ) : (
+                        <>
+                            <strong>{total.toLocaleString()}</strong> {noun}
+                            {total === 1 ? '' : 's'}
+                        </>
                     )}
-                </div>
+                </FilterSummary>
                 {children}
             </div>
         </div>
@@ -510,7 +442,6 @@ export default function Directory({
     workspaces?: Workspace[];
 }) {
     const [selected, setSelected] = useState<number | null>(null);
-    const [managingSeats, setManagingSeats] = useState(false);
     const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
     const [layout, setLayout] = useState<Layout>(() => {
         const saved =
@@ -539,23 +470,48 @@ export default function Directory({
                 onClick={() => setSelected(row.id)}
                 label={`View details for ${row.name}`}
             >
-                View Details
+                <Eye aria-hidden="true" /> View Details
             </CardAction>
             {deletable(row) && (
                 <CardAction
-                    danger
+                    danger="delete"
                     onClick={() => setDeleting(row)}
                     label={`Delete ${row.name}`}
                 >
-                    Delete
+                    <Trash2 aria-hidden="true" /> Delete
                 </CardAction>
+            )}
+        </>
+    );
+    // The same actions as icon buttons, for the rows of the list and the table.
+    const rowActions = (row: DirectoryUser) => (
+        <>
+            <Button
+                size="sm"
+                variant="outline"
+                title="View Details"
+                aria-label={`View details for ${row.name}`}
+                onClick={() => setSelected(row.id)}
+            >
+                <Eye aria-hidden="true" />
+            </Button>
+            {deletable(row) && (
+                <Button
+                    size="sm"
+                    variant="destructive"
+                    title="Delete"
+                    aria-label={`Delete ${row.name}`}
+                    onClick={() => setDeleting(row)}
+                >
+                    <Trash2 aria-hidden="true" />
+                </Button>
             )}
         </>
     );
     return (
         <PlatformShell
             title="User Management"
-            description="Admins and Agents across every workspace. Grant extra paid seats and manage account access."
+            description="Admins and Agents across every workspace. Manage account access."
         >
             <MetricCards stats={stats} />
             <Panel className="hq-users-panel">
@@ -567,19 +523,13 @@ export default function Directory({
                     roles={roleOptions}
                     workspaces={workspaces}
                     view={
-                        <LayoutMenu layout={layout} onChange={chooseLayout} />
+                        <ViewMenu
+                            options={LAYOUTS}
+                            value={layout}
+                            onChange={chooseLayout}
+                        />
                     }
-                >
-                    <div className="flex flex-wrap gap-3">
-                        <Button
-                            className="hq-gold-button"
-                            onClick={() => setManagingSeats(true)}
-                        >
-                            <Armchair size={15} />
-                            Manage seats
-                        </Button>
-                    </div>
-                </DirectoryFilters>
+                />
                 {layout === 'tiles' && (
                     <PersonCards>
                         {rows.map((row) => (
@@ -666,7 +616,7 @@ export default function Directory({
                                 <RoleBadge user={row} />
                                 <StatusPill value={row.account_status} />
                                 <div className="hq-product-actions">
-                                    {actions(row)}
+                                    {rowActions(row)}
                                 </div>
                             </li>
                         ))}
@@ -674,7 +624,7 @@ export default function Directory({
                 )}
                 {layout === 'details' && rows.length > 0 && (
                     <div className="hq-table-wrap mt-5">
-                        <table className="hq-table">
+                        <table className="hq-table hq-users-table">
                             <thead>
                                 <tr>
                                     {[
@@ -697,7 +647,11 @@ export default function Directory({
                             <tbody>
                                 {rows.map((row) => (
                                     <tr key={row.id}>
-                                        <td className="hq-name">{row.name}</td>
+                                        <td className="min-w-44">
+                                            <span className="hq-name">
+                                                {row.name}
+                                            </span>
+                                        </td>
                                         <td className="whitespace-nowrap">
                                             {row.user_code ?? '—'}
                                         </td>
@@ -713,7 +667,7 @@ export default function Directory({
                                         <td className="whitespace-nowrap">
                                             {row.phone || 'Not set'}
                                         </td>
-                                        <td>
+                                        <td className="min-w-56">
                                             {row.company_name ??
                                                 'No linked workspace'}
                                         </td>
@@ -730,7 +684,7 @@ export default function Directory({
                                         </td>
                                         <td>
                                             <div className="hq-product-actions">
-                                                {actions(row)}
+                                                {rowActions(row)}
                                             </div>
                                         </td>
                                     </tr>
@@ -759,13 +713,6 @@ export default function Directory({
                 onClose={() => setSelected(null)}
                 onDelete={(target) => setDeleting(target)}
             />
-            {managingSeats && (
-                <ManageSeatsDialog
-                    open={managingSeats}
-                    onOpenChange={setManagingSeats}
-                    workspaces={workspaces}
-                />
-            )}
             <DeleteUserDialog
                 user={
                     deleting && {

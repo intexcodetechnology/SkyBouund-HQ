@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureSingleDevice;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireTemporaryPasswordChange;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             SignOutDeletedAccount::class,
+            EnsureSingleDevice::class,
             HandleAppearance::class,
             RequireTemporaryPasswordChange::class,
             HandleInertiaRequests::class,

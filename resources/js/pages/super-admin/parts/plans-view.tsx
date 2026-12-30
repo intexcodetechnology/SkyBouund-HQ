@@ -1,5 +1,12 @@
 import { router } from "@inertiajs/react";
-import { Plus, Trash2 } from "lucide-react";
+import {
+    Plus,
+    Trash2,
+    X,
+    Pencil,
+    Eye,
+    EyeOff,
+} from "lucide-react";
 import { useState } from "react";
 import { date, money } from "@/components/billing-ui";
 import { CardAction, PersonCard, PersonCards, type CardLine } from "@/components/person-card";
@@ -113,7 +120,7 @@ export default function PlansView({
                             : "Checkout stays closed until System Configuration is complete."}
                         {dummyEnabled && " Development payments are simulations; no real money moves."}
                     </p>
-                    <Button className="hq-gold-button" onClick={() => setEditing("new")}>
+                    <Button onClick={() => setEditing("new")}>
                         <Plus size={15} />
                         New Plan
                     </Button>
@@ -132,24 +139,25 @@ export default function PlansView({
                                 actions={
                                     <>
                                         <CardAction
-                                            onClick={() => busy || publish(plan, !live)}
-                                            label={`${live ? "Unpublish" : "Publish"} ${plan.name}`}
-                                        >
-                                            {busy === plan.id ? "Saving…" : live ? "Unpublish" : "Publish"}
-                                        </CardAction>
-                                        <CardAction
                                             onClick={() => setEditing(plan)}
                                             label={`Edit ${plan.name}`}
                                         >
-                                            Edit
+                                            <Pencil aria-hidden="true" /> Edit
+                                        </CardAction>
+                                        <CardAction
+                                            onClick={() => busy || publish(plan, !live)}
+                                            label={`${live ? "Unpublish" : "Publish"} ${plan.name}`}
+                                        >
+                                            {live ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                                            {busy === plan.id ? "Saving…" : live ? "Unpublish" : "Publish"}
                                         </CardAction>
                                         {!orderedPlanIds.includes(plan.id) && (
                                             <CardAction
-                                                danger
+                                                danger="delete"
                                                 onClick={() => setDeleting(plan)}
                                                 label={`Delete ${plan.name}`}
                                             >
-                                                Delete
+                                                <Trash2 aria-hidden="true" /> Delete
                                             </CardAction>
                                         )}
                                     </>
@@ -231,11 +239,12 @@ export default function PlansView({
                     </DialogHeader>
                     <div className="platform-dialog-actions">
                         <Button variant="outline" disabled={busy !== null} onClick={() => setDeleting(null)}>
-                            Keep plan
+                            <X aria-hidden="true" />
+                            Cancel
                         </Button>
                         <Button variant="destructive" disabled={busy !== null} onClick={remove}>
                             <Trash2 size={14} />
-                            {busy ? "Deleting…" : "Delete plan"}
+                            {busy ? "Deleting…" : "Delete Plan"}
                         </Button>
                     </div>
                 </DialogContent>

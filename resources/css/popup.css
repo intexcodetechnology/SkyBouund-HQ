@@ -1,19 +1,14 @@
 /* System-wide result popup (success / failure). Uses the shared theme tokens. */
 :root {
     --popup-pass: #4ade80;
-    --popup-pass-ink: #052e16;
     --popup-fail: #f87171;
-    --popup-fail-ink: #450a0a;
 }
 :root:not(.dark)[data-appearance] {
     --popup-pass: #16a34a;
-    --popup-pass-ink: #ffffff;
     --popup-fail: #dc2626;
-    --popup-fail-ink: #ffffff;
 }
 .hq-popup {
     --tone: var(--popup-pass);
-    --tone-ink: var(--popup-pass-ink);
     background: var(--card) !important;
     color: var(--foreground);
     border: 1px solid var(--border-strong) !important;
@@ -24,11 +19,9 @@
 }
 .hq-popup[data-kind='error'] {
     --tone: var(--popup-fail);
-    --tone-ink: var(--popup-fail-ink);
 }
 .hq-popup[data-kind='info'] {
     --tone: var(--brand-text);
-    --tone-ink: var(--primary-foreground);
 }
 .hq-popup-header {
     align-items: center;
@@ -69,10 +62,4 @@
     justify-content: center;
     gap: 10px;
     margin-top: 6px;
-}
-.hq-popup-primary {
-    background: var(--tone) !important;
-    color: var(--tone-ink) !important;
-    font-weight: 700 !important;
-    min-width: 110px;
 }

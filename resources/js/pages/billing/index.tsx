@@ -12,6 +12,15 @@ import {
     ShieldX,
     Mail,
     ContactRound,
+    RotateCcw,
+    Ban,
+    Pencil,
+    Plus,
+    Check,
+    Trash2,
+    ArrowLeft,
+    X,
+    Save,
 } from "lucide-react";
 import { BillingLayout, money } from "@/components/billing-ui";
 import CheckoutLink from "@/components/checkout-link";
@@ -323,13 +332,15 @@ export default function Billing({
                                     })
                                 }
                             >
-                                Resume renewal
+                                <RotateCcw aria-hidden="true" />
+                                Resume Renewal
                             </button>
                         ) : (
                             <button
                                 className="subscriber-billing-button is-danger"
                                 onClick={() => setDialog("cancel")}
                             >
+                                <Ban aria-hidden="true" />
                                 Cancel Plan
                             </button>
                         ))}
@@ -474,6 +485,7 @@ export default function Billing({
                                 setDialog("edit");
                             }}
                         >
+                            <Pencil aria-hidden="true" />
                             Edit
                         </button>
                     </div>
@@ -519,7 +531,8 @@ export default function Billing({
                                 setDialog("add");
                             }}
                         >
-                            Add New
+                            <Plus aria-hidden="true" />
+                            Add Payment Method
                         </button>
                     </div>
                     {state.methods.length ? (
@@ -555,9 +568,11 @@ export default function Billing({
                                                 changeMethod("default", card.id);
                                             }}
                                         >
+                                            <Check aria-hidden="true" />
                                             Set as Default
                                         </button>
                                         <button
+                                            className="is-danger"
                                             disabled={method.processing || !dummyEnabled}
                                             onClick={(event) => {
                                                 event.currentTarget
@@ -567,6 +582,7 @@ export default function Billing({
                                                 setDialog("remove");
                                             }}
                                         >
+                                            <Trash2 aria-hidden="true" />
                                             Remove Payment Method
                                         </button>
                                     </div>
@@ -692,7 +708,8 @@ export default function Billing({
                                 </p>
                                 <div className="subscriber-billing-dialog-actions">
                                     <button className="subscriber-billing-button" onClick={close}>
-                                        Keep plan
+                                        <ArrowLeft aria-hidden="true" />
+                                        Keep Plan
                                     </button>
                                     <button
                                         className="subscriber-billing-button is-danger"
@@ -707,6 +724,7 @@ export default function Billing({
                                             )
                                         }
                                     >
+                                        <Ban aria-hidden="true" />
                                         Confirm Cancellation
                                     </button>
                                 </div>
@@ -802,13 +820,15 @@ export default function Billing({
                                         className="subscriber-billing-button"
                                         onClick={close}
                                     >
+                                        <X aria-hidden="true" />
                                         Cancel
                                     </button>
                                     <button
                                         className="subscriber-billing-button is-primary"
                                         disabled={bill.processing}
                                     >
-                                        Save billing information
+                                        <Save aria-hidden="true" />
+                                        Save Changes
                                     </button>
                                 </div>
                             </form>
@@ -849,13 +869,16 @@ export default function Billing({
                                             </select>
                                         </label>
                                         {testCards.length ? (
-                                            <button
-                                                className="subscriber-billing-button is-primary"
-                                                disabled={method.processing}
-                                                onClick={() => changeMethod("add")}
-                                            >
-                                                Save Test Card
-                                            </button>
+                                            <div className="subscriber-billing-dialog-actions">
+                                                <button
+                                                    className="subscriber-billing-button is-primary"
+                                                    disabled={method.processing}
+                                                    onClick={() => changeMethod("add")}
+                                                >
+                                                    <Save aria-hidden="true" />
+                                                    Save Test Card
+                                                </button>
+                                            </div>
                                         ) : (
                                             <p className="subscriber-billing-note">
                                                 All available fictional cards are already saved.
@@ -893,13 +916,15 @@ export default function Billing({
                                 </p>
                                 <div className="subscriber-billing-dialog-actions">
                                     <button className="subscriber-billing-button" onClick={close}>
-                                        Keep method
+                                        <X aria-hidden="true" />
+                                        Cancel
                                     </button>
                                     <button
                                         className="subscriber-billing-button is-danger"
                                         disabled={method.processing}
                                         onClick={() => changeMethod("remove", removing.id)}
                                     >
+                                        <Trash2 aria-hidden="true" />
                                         Remove Payment Method
                                     </button>
                                 </div>

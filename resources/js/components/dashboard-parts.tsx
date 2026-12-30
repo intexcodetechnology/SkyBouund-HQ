@@ -1,10 +1,8 @@
 import { Link } from "@inertiajs/react";
-import { Bell, ContactRound, PhoneCall, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import "../../css/dashboard.css";
-import { Button } from "@/components/ui/button";
-import { Empty, Panel } from "@/components/workspace";
-import type { TaskRecord } from "@/pages/shared/catalogue-template";
+import { Panel } from "@/components/workspace";
 
 /* Building blocks shared by the Admin and Agent dashboards (pages/admin/dashboard.tsx, pages/agent/dashboard.tsx). */
 
@@ -16,7 +14,7 @@ function greeting() {
 }
 
 /** "Good afternoon, Aisyah" with today's date, a line of context and quick actions. */
-export function DashboardWelcome({ name, subtitle, actions }: { name: string; subtitle: string; actions: ReactNode }) {
+export function DashboardWelcome({ name, subtitle, actions }: { name: string; subtitle: string; actions?: ReactNode }) {
     return (
         <section className="db-welcome">
             <div>
@@ -29,7 +27,7 @@ export function DashboardWelcome({ name, subtitle, actions }: { name: string; su
                     {subtitle}
                 </p>
             </div>
-            <div className="db-actions">{actions}</div>
+            {actions && <div className="db-actions">{actions}</div>}
         </section>
     );
 }
@@ -110,97 +108,18 @@ export function LeadPipeline({
 
 export type CallQueueInfo = { ready: number; connected: boolean };
 
-/** How many customers can be called now, and whether the phone line is connected. */
-export function CallQueueCard({ queue, action }: { queue: CallQueueInfo; action?: ReactNode }) {
+/** One line: how many customers can be called now, and whether the phone line is connected. */
+export function CallQueueStrip({ queue }: { queue: CallQueueInfo }) {
     return (
-        <Panel title="Call queue" action={action}>
-            <div className="db-queue">
-                <b>{queue.ready}</b>
-                <span>
-                    customer{queue.ready === 1 ? "" : "s"} ready to call
-                    <small>New, No Answer, Call Back or Follow Up · Do Not Call excluded</small>
-                </span>
-            </div>
-            <p className="db-telephony" data-connected={queue.connected}>
-                <i aria-hidden="true" />
-                {queue.connected ? "Phone line connected" : "Phone line not connected yet: call counts appear here once it is."}
+        <section className="db-queue" aria-label="Call queue">
+            <p title="New, No Answer, Call Back or Follow Up. Do Not Call customers are excluded.">
+                <b>{queue.ready}</b> customer{queue.ready === 1 ? "" : "s"} ready to call
+                <small>New, No Answer, Call Back or Follow Up · Do Not Call excluded</small>
             </p>
-        </Panel>
-    );
-}
-
-/** Open follow-up tasks with a link to each customer. */
-export function ActivityReminders({ reminders, title = "Customer Activity Reminders" }: { reminders: TaskRecord[]; title?: string }) {
-    return (
-        <Panel
-            title={title}
-            action={<Bell size={17} className="hq-brand-text" />}
-        >
-            <div className="hq-table-wrap">
-                <table className="hq-table">
-                    <thead>
-                        <tr>
-                            <th>Customer</th>
-                            <th>Task</th>
-                            <th>Due Date</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {reminders.map((task) => (
-                            <tr key={task.id}>
-                                <td className="font-semibold">
-                                    {task.lead.customer?.display_name ??
-                                        "Archived customer"}
-                                </td>
-                                <td>{task.title}</td>
-                                <td>{task.due_on}</td>
-                                <td>
-                                    <span className="hq-badge">
-                                        {task.status === "in_progress"
-                                            ? "In Progress"
-                                            : "Open"}
-                                    </span>
-                                </td>
-                                <td>
-                                    <Button
-                                        asChild
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        <Link
-                                            href={
-                                                task.lead.customer
-                                                    ? `/customers?search=${encodeURIComponent(task.lead.customer.display_name)}`
-                                                    : "/customers"
-                                            }
-                                        >
-                                            View Customer
-                                        </Link>
-                                    </Button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-            {reminders.length === 0 && (
-                <Empty>
-                    <ContactRound className="mx-auto mb-3" />
-                    No outstanding follow-up tasks.
-                </Empty>
-            )}
-        </Panel>
-    );
-}
-
-export function StartCallingButton() {
-    return (
-        <Button asChild className="hq-gold-button">
-            <Link href="/auto-dialing">
-                <PhoneCall size={16} /> Start calling
-            </Link>
-        </Button>
+            <span className="db-telephony" data-connected={queue.connected}>
+                <i aria-hidden="true" />
+                {queue.connected ? "Phone line connected" : "Phone line not connected yet"}
+            </span>
+        </section>
     );
 }

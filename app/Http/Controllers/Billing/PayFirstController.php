@@ -9,6 +9,7 @@ use App\Models\Billing\Plan;
 use App\Models\Billing\Registration;
 use App\Models\Billing\Subscription;
 use App\Models\User;
+use App\Services\Billing\AgentCapacity;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingConfiguration;
 use App\Services\Billing\InvoicePdf;
@@ -18,7 +19,9 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -85,14 +88,47 @@ final class PayFirstController extends Controller
 
     public function show(Request $r, string $order)
     {
-        $order = $this->owned($r, $order);
+        $order = app(AgentCapacity::class)->resumeCheckout($this->owned($r, $order));
+        $timer = null;
+        if ($order->purchase_type === 'extra_users' && $order->status === 'pending_payment') {
+            // Each opening of the page gets its own id, so a late "leave" from before a refresh is ignored.
+            $timer = ['view' => (string) Str::uuid(), 'seconds' => (int) ceil(now()->diffInSeconds($order->checkout_expires_at))];
+            Cache::put('checkout-view:'.$order->id, $timer['view'], now()->addMinutes(AgentCapacity::PAYMENT_MINUTES + 5));
+        }
         $token = $r->session()->get('onboarding.'.$order->id);
 
-        return Inertia::render('public/dummy-bank', ['order' => $order,
+        return Inertia::render('public/dummy-bank', ['order' => $order, 'timer' => $timer,
             'backupAvailable' => $order->organisation_id && app(SubscriberBilling::class)->state($order->organisation_id)['preferences']['backup_methods'],
             'payment' => Payment::where('subscription_id', $order->id)->latest('id')->first(),
             'invoice' => Invoice::where('subscription_id', $order->id)->first(['id', 'number']),
             'registrationUrl' => $token && $order->status === 'pending_registration' ? '/onboarding/'.$order->id.'/'.$token : null]);
+    }
+
+    /** Sent by the browser when the payment page is closed, refreshed or left for another page. */
+    public function leave(Request $r, string $order)
+    {
+        $checkout = $this->owned($r, $order);
+        $data = $r->validate(['view' => 'required|uuid', 'final' => 'required|boolean']);
+        if (Cache::get('checkout-view:'.$checkout->id) === $data['view']) {
+            $data['final'] ? app(AgentCapacity::class)->cancelCheckout($checkout, 'left') : app(AgentCapacity::class)->leaveCheckout($checkout);
+        }
+
+        return response()->noContent();
+    }
+
+    public function cancel(Request $r, string $order)
+    {
+        $checkout = $this->owned($r, $order);
+        abort_unless($checkout->purchase_type === 'extra_users', 404);
+        $checkout = app(AgentCapacity::class)->cancelCheckout($checkout, 'cancelled');
+
+        return redirect('/agents')->with('success', $checkout->status === 'cancelled' ? 'Payment cancelled. No extra agents were added.' : null);
+    }
+
+    /** An extra-agent payment that ran out or was cancelled goes back to its page, which explains what happened. */
+    private function closed(Subscription $checkout): bool
+    {
+        return $checkout->purchase_type === 'extra_users' && ($checkout->status === 'cancelled' || ($checkout->status === 'pending_payment' && ! $checkout->checkout_expires_at?->isFuture()));
     }
 
     public function bank(Request $r, string $order)
@@ -106,6 +142,9 @@ final class PayFirstController extends Controller
     public function payment(Request $r, string $order)
     {
         $checkout = $this->owned($r, $order);
+        if ($this->closed($checkout)) {
+            return redirect('/checkout/'.$order);
+        }
         // Never accept or flash arbitrary card fields. The browser submits only these synthetic selectors.
         abort_if(array_diff(array_keys($r->all()), ['payment_method', 'bank', 'test_profile', 'scenario', 'use_saved_methods', 'backup_scenario', '_token']), 422, 'Only synthetic test selectors are accepted.');
         $data = $r->validate([
@@ -159,6 +198,9 @@ final class PayFirstController extends Controller
     public function outcome(Request $r, string $order)
     {
         $checkout = $this->owned($r, $order);
+        if ($this->closed($checkout)) {
+            return redirect('/checkout/'.$order);
+        }
         abort_if(array_diff(array_keys($r->all()), ['payment_id', 'outcome', '_token']), 422);
         $data = $r->validate(['payment_id' => 'required|uuid', 'outcome' => 'required|in:paid,declined,failed,cancelled,pending']);
         $service = app(PayFirstService::class);

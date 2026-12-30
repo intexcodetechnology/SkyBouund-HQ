@@ -26,13 +26,13 @@ class ReportController extends Controller
         return $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'organisation_id' => ['prohibited'], 'branch_id' => ['prohibited'],
-            'agent' => ['nullable', 'integer'],
+            'agent' => ['nullable', 'integer'], 'group' => ['nullable', 'uuid'],
         ]);
     }
 
     /**
-     * Agents see only their own work, whatever agent value the address carries. Admins see the whole
-     * branch, or one member of it when an agent is chosen.
+     * Agents see only their own work, whatever agent or group the address carries. Admins see the
+     * whole branch, one group of it, or one member when an agent is chosen.
      *
      * @param  array<string, mixed>  $filters
      */
@@ -44,7 +44,12 @@ class ReportController extends Controller
             abort_unless(DB::table('branch_memberships')->where(app(TenantContext::class)->current())->where('user_id', $agent)->exists(), 404);
         }
 
-        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $agent);
+        $group = $admin ? ($filters['group'] ?? null) : null;
+        if ($group) {
+            abort_unless(DB::table('workspace_groups')->where(app(TenantContext::class)->current())->where('id', $group)->exists(), 404);
+        }
+
+        return new WorkReport(app(TenantContext::class), app(WorkspacePreferences::class), $filters['from'] ?? null, $filters['to'] ?? null, $agent, $group);
     }
 
     public function index(Request $request): Response
@@ -57,17 +62,19 @@ class ReportController extends Controller
         $admin = app(WorkspaceAuthority::class)->admin($request->user());
 
         return Inertia::render(app(WorkspaceAuthority::class)->page('reports', ['admin']), [
-            'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null],
+            'filters' => [...$report->period(), 'agent' => $filters['agent'] ?? null, 'group' => $admin ? ($filters['group'] ?? null) : null],
             'isAdmin' => $admin,
             'team' => $report->team(),
             'agentOptions' => $admin ? $report->agents() : [],
+            'groupOptions' => $admin ? $report->groups() : [],
             'outcomes' => config('crm.outcomes'),
             'performance' => $performance,
             'totals' => $totals,
             'summary' => $report->summary($totals),
             'previous' => ['period' => $previous->period(), ...$previous->summary($previous->totals($previous->performance()))],
             'trend' => $report->trend(),
-            'overdue' => $report->overdue(),
+            // Admins follow overdue work up in Agent Management.
+            ...($admin ? [] : ['overdue' => $report->overdue()]),
             'records' => $report->page(),
         ]);
     }

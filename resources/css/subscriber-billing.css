@@ -38,11 +38,11 @@
     justify-content: center;
     align-items: center;
     gap: 8px;
-    padding: 9px 15px;
-    min-height: 38px;
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    background: var(--surface);
+    padding: 6px 15px;
+    min-height: 36px;
+    border: 1px solid var(--input);
+    border-radius: var(--button-radius);
+    background: var(--background);
     color: var(--text-primary);
     font-size: 12px;
     font-weight: 650;
@@ -54,12 +54,15 @@
         background 200ms;
     text-decoration: none;
 }
+.subscriber-billing-button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
 .subscriber-billing-button:hover {
-    border-color: var(--primary);
-    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+    background: var(--accent);
 }
 .subscriber-billing-button:disabled {
-    opacity: 0.5;
     cursor: not-allowed;
 }
 .subscriber-billing-button.is-primary {
@@ -67,13 +70,16 @@
     background: var(--primary);
     border-color: var(--primary);
 }
+.subscriber-billing-button.is-primary:hover {
+    background: var(--primary-hover);
+}
 .subscriber-billing-button.is-danger {
     background: var(--destructive);
     color: var(--destructive-foreground, #fff);
     border-color: var(--destructive);
 }
 .subscriber-billing-button.is-danger:hover {
-    filter: brightness(1.08);
+    background: var(--destructive-hover);
 }
 .subscriber-billing-plan {
     display: flex;
@@ -320,14 +326,24 @@
     border-radius: 9px;
     box-shadow: 0 8px 20px color-mix(in srgb, var(--background) 40%, transparent);
 }
+.subscriber-billing-menu button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
 .subscriber-billing-menu button {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     text-align: left;
     font-size: 12px;
     width: 100%;
     padding: 10px;
     border-radius: 6px;
     cursor: pointer;
+}
+.subscriber-billing-menu button.is-danger {
+    color: var(--error-text);
 }
 .subscriber-billing-menu button:hover {
     background: var(--accent);
@@ -374,10 +390,11 @@
 .subscriber-billing-workspace select,
 .subscriber-billing-dialog select,
 .subscriber-billing-dialog input {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    background: var(--background);
+    min-height: 40px;
+    border: 1px solid var(--input);
+    border-radius: var(--button-radius);
+    padding: 8px 12px;
+    background: var(--field-background);
     color: var(--text-primary);
     width: 100%;
     min-width: 0;

@@ -14,7 +14,7 @@ type ManagerReminder = {
     sender: string | null;
 };
 
-/** A follow-up task with the customer's contact details, for the Call now and WhatsApp buttons. */
+/** A follow-up task with the customer's contact details, for the Call Now and WhatsApp buttons. */
 type AgentTask = Omit<TaskRecord, "lead"> & {
     lead: { customer: { display_name: string; phone: string; do_not_call: boolean } | null };
 };
@@ -210,7 +210,7 @@ function AgentReminders({ reminders }: { reminders: ManagerReminder[] }) {
     );
 }
 
-/** Open follow-up tasks with quick Call now and WhatsApp buttons. */
+/** Open follow-up tasks with quick Call Now and WhatsApp buttons. */
 function CustomerReminders({ reminders }: { reminders: AgentTask[] }) {
     return (
         <Panel
@@ -249,7 +249,7 @@ function CustomerReminders({ reminders }: { reminders: AgentTask[] }) {
                                         ) : (
                                             <div className="hq-actions hq-quick-actions">
                                                 <a className="hq-quick-action" href={`tel:${customer.phone}`}>
-                                                    <Phone size={13} /> Call now
+                                                    <Phone size={13} /> Call Now
                                                 </a>
                                                 <a
                                                     className="hq-quick-action"

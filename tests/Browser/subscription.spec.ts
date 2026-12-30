@@ -30,7 +30,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
     await page.getByLabel('Password (12+', { exact: false }).fill(password);
     await page.getByLabel('Confirm Password', { exact: true }).fill(password);
     await page.getByLabel('I accept the published').check();
-    await page.getByRole('button', { name: 'Register & verify email' }).click();
+    await page.getByRole('button', { name: 'Register & Verify Email' }).click();
     await page.waitForURL('**/email/verify');
     const url = execFileSync(
         'php',
@@ -46,7 +46,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
         .getByLabel('Billing address', { exact: true })
         .fill('TEST ONLY billing address');
     await page
-        .getByRole('button', { name: 'Create pending payment order' })
+        .getByRole('button', { name: 'Create Pending Payment Order' })
         .click();
     await page.waitForURL('**/billing/orders/*');
     const orderUrl = page.url();
@@ -57,7 +57,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
         .getByLabel('Bank transfer / payment reference')
         .fill(paymentReference);
     await page
-        .getByRole('button', { name: 'Submit payment reference' })
+        .getByRole('button', { name: 'Submit Payment Reference' })
         .click();
     await expect(
         page.getByText('Your submission is awaiting administrator review.', {
@@ -81,7 +81,7 @@ test('pay-first journey uses real pending states, administrator approval, PDF in
             .getByLabel('Password', { exact: true })
             .fill(credentials.password);
         await admin
-            .getByRole('button', { name: 'Confirm password', exact: true })
+            .getByRole('button', { name: 'Confirm Password', exact: true })
             .click();
     }
     const payment = admin

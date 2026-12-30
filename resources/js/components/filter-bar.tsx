@@ -1,5 +1,21 @@
-import { CalendarDays, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+    CalendarDays,
+    Check,
+    ChevronDown,
+    Search,
+    SlidersHorizontal,
+    X,
+    type LucideIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 /** The filter bar shared by every Super Admin, Admin and Agent page. Styles: workspace.css. */
 export function FilterBar({
@@ -97,6 +113,56 @@ export function FilterDate({
     );
 }
 
+export type ViewOption<T extends string> = {
+    value: T;
+    label: string;
+    hint: string;
+    icon: LucideIcon;
+};
+
+/** Switches between cards, compact rows and the table, at the end of the filter bar. */
+export function ViewMenu<T extends string>({
+    options,
+    value,
+    onChange,
+}: {
+    options: ViewOption<T>[];
+    value: T;
+    onChange: (value: T) => void;
+}) {
+    const current = options.find((o) => o.value === value) ?? options[0];
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="hq-toolbar-button">
+                    <current.icon aria-hidden="true" />
+                    View: {current.label}
+                    <ChevronDown aria-hidden="true" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="hq-view-menu w-56">
+                <DropdownMenuLabel>Layout</DropdownMenuLabel>
+                {options.map((option) => (
+                    <DropdownMenuItem
+                        key={option.value}
+                        onSelect={() => onChange(option.value)}
+                        data-active={value === option.value}
+                    >
+                        <option.icon aria-hidden="true" />
+                        <span className="grid">
+                            <span>{option.label}</span>
+                            <small className="hq-muted">{option.hint}</small>
+                        </span>
+                        {value === option.value && (
+                            <Check className="ml-auto" aria-hidden="true" />
+                        )}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 /** A complete year-month-day. Typing a year passes through 0002, 0020 and so on. */
 export const completeDate = (value: string) =>
     value === '' || /^(19|20)\d\d-\d\d-\d\d$/.test(value);
@@ -134,7 +200,7 @@ export function FilterSummary({
                     className="hq-filter-clear"
                     onClick={onClear}
                 >
-                    Clear all
+                    <X size={12} aria-hidden="true" /> Clear Filters
                 </button>
             )}
         </div>

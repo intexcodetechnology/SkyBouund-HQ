@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react';
 import { Form, Link } from '@inertiajs/react';
 import EmailController from '@/actions/App/Http/Controllers/Settings/EmailController';
 import InputError from '@/components/input-error';
@@ -72,9 +73,12 @@ export default function ChangeEmailForm({
                             />
                             <InputError message={errors.email_password} />
                         </div>
-                        <Button disabled={processing}>
-                            Send confirmation link
-                        </Button>
+                        <div className="hq-form-footer">
+                            <Button disabled={processing}>
+                                <Send aria-hidden="true" />
+                                Send Confirmation Link
+                            </Button>
+                        </div>
                     </>
                 )}
             </Form>

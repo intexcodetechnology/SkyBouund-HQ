@@ -1,4 +1,4 @@
-/* Dashboard (Admin and Agent): greeting, four key figures, pipeline beside reminders. */
+/* Dashboard (Admin and Agent): greeting, four key figures, call queue, pipeline. */
 
 .db-welcome {
     display: flex;
@@ -23,6 +23,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+/* Admin page: one even gap between every section. */
+.db-admin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+.db-admin > :is(.db-welcome, .db-kpis) {
+    margin-bottom: 0;
 }
 
 /* ---------- Key figures */
@@ -97,19 +107,7 @@ a.db-kpi:focus-visible {
     color: var(--muted-foreground);
 }
 
-/* ---------- Pipeline beside reminders and the call queue */
-.db-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-    margin-bottom: 20px;
-}
-.db-side {
-    display: grid;
-    gap: 20px;
-    min-width: 0;
-}
+/* ---------- Lead pipeline */
 .db-muted {
     font-size: 12.5px;
     color: var(--muted-foreground);
@@ -168,36 +166,33 @@ a.db-kpi:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Call queue strip */
 .db-queue {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
-}
-.db-queue > b {
-    font-size: 34px;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-}
-.db-queue > span {
-    display: grid;
-    gap: 2px;
+    justify-content: space-between;
+    gap: 8px 20px;
+    padding: 12px 20px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
     font-size: 13px;
+}
+.db-queue p {
+    margin: 0;
     font-weight: 600;
 }
 .db-queue small {
+    margin-left: 10px;
     font-size: 12px;
     font-weight: 400;
     color: var(--muted-foreground);
 }
 .db-telephony {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin: 14px 0 0;
-    padding: 9px 12px;
-    border-radius: 10px;
-    background: var(--muted);
     font-size: 12px;
     color: var(--muted-foreground);
 }
@@ -217,20 +212,19 @@ a.db-kpi:focus-visible {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
-@media (max-width: 1000px) {
-    .db-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
 @media (max-width: 560px) {
     .db-kpis {
-        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
     }
     .db-bars li {
         grid-template-columns: 96px minmax(0, 1fr) 30px;
     }
     .db-bar-share {
         display: none;
+    }
+    .db-queue small {
+        display: block;
+        margin: 2px 0 0;
     }
 }
 @media (prefers-reduced-motion: reduce) {

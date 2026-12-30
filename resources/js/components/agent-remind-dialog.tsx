@@ -1,3 +1,4 @@
+import { X, Send, CalendarPlus } from "lucide-react";
 import { useForm } from "@inertiajs/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -208,9 +209,11 @@ export default function AgentRemindDialog({
                                 variant="outline"
                                 onClick={onClose}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={work.processing}>
+                                <Send aria-hidden="true" />
                                 Send Reminder
                             </Button>
                         </DialogFooter>
@@ -298,9 +301,11 @@ export default function AgentRemindDialog({
                                 variant="outline"
                                 onClick={onClose}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={followUp.processing}>
+                                <CalendarPlus aria-hidden="true" />
                                 Assign Follow-up
                             </Button>
                         </DialogFooter>

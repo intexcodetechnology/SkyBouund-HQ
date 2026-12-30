@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { Download, FileSpreadsheet, ImageIcon, Upload } from 'lucide-react';
+import {
+    Download,
+    FileSpreadsheet,
+    ImageIcon,
+    Upload,
+    FileCheck,
+    RefreshCw,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -214,11 +221,8 @@ export default function ProductImport() {
                     )}
 
                     {!preview && (
-                        <Button
-                            className="hq-gold-button"
-                            disabled={busy || !workbook}
-                            onClick={check}
-                        >
+                        <Button disabled={busy || !workbook} onClick={check}>
+                            <FileCheck aria-hidden="true" />
                             {busy ? 'Checking…' : 'Check File'}
                         </Button>
                     )}
@@ -232,8 +236,8 @@ export default function ProductImport() {
                                 duplicates skipped
                             </p>
                             {preview.rows.length > 0 && (
-                                <div className="hq-import-table">
-                                    <table>
+                                <div className="hq-table-wrap hq-import-table">
+                                    <table className="hq-table">
                                         <thead>
                                             <tr>
                                                 <th>Code</th>
@@ -272,13 +276,14 @@ export default function ProductImport() {
                                     disabled={busy}
                                     onClick={() => setPreview(null)}
                                 >
+                                    <RefreshCw aria-hidden="true" />
                                     Change Files
                                 </Button>
                                 <Button
-                                    className="hq-gold-button"
                                     disabled={busy || !preview.valid}
                                     onClick={confirm}
                                 >
+                                    <Upload aria-hidden="true" />
                                     {busy
                                         ? 'Importing…'
                                         : `Import ${preview.valid} Product${preview.valid === 1 ? '' : 's'}`}

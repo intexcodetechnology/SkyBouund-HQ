@@ -9,6 +9,8 @@ import {
     Circle,
     RefreshCw,
     Search,
+    ChevronsLeft,
+    X,
 } from 'lucide-react';
 import {
     useEffect,
@@ -438,14 +440,15 @@ export function Pagination({
                             disabled={!filters.cursor}
                             onClick={() => go(1)}
                         >
-                            Latest activities
+                            <ChevronsLeft aria-hidden="true" />
+                            Latest Activities
                         </Button>
                         <Button
                             variant="outline"
                             disabled={!nextCursor}
                             onClick={() => go(page + 1, nextCursor!)}
                         >
-                            Older activities
+                            Older Activities
                             <ChevronRight size={14} />
                         </Button>
                     </>
@@ -587,7 +590,8 @@ export function ConfirmedEditor(
                             variant="outline"
                             onClick={() => setOpen(false)}
                         >
-                            Keep current settings
+                            <X aria-hidden="true" />
+                            Cancel
                         </Button>
                         <Button
                             onClick={() => {
@@ -596,7 +600,7 @@ export function ConfirmedEditor(
                                 form.current?.requestSubmit();
                             }}
                         >
-                            Confirm change
+                            Confirm Change
                             <ArrowRight size={14} />
                         </Button>
                     </div>

@@ -1,20 +1,28 @@
-import { Head, router, useForm, usePoll } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePoll } from "@inertiajs/react";
 import {
     ArrowRight,
     Ban,
     BellPlus,
+    ChevronDown,
     CircleCheck,
     Eye,
     FolderPlus,
     KeyRound,
+    LayoutGrid,
+    Rows3,
     MailCheck,
     MoreHorizontal,
     Pencil,
     Minus,
     Plus,
     Rocket,
+    Trash2,
     UserPlus,
     Users,
+    X,
+    Save,
+    Send,
+    CreditCard,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/components/billing-ui";
@@ -36,6 +44,13 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Empty, Field, PageIntro, Panel } from "@/components/workspace";
+import {
+    FilterBar,
+    FilterSearch,
+    FilterSummary,
+    ViewMenu,
+    type ViewOption,
+} from "@/components/filter-bar";
 import { CardAction, PersonCard, PersonCards } from "@/components/person-card";
 
 type Agent = {
@@ -177,25 +192,12 @@ export default function Agents({
                         <Plus size={16} /> Add Extra Agent
                     </Button>
                 </section>
-                <Panel title="My Team" action={<NewGroup />}>
-                    {agents.length ? (
-                        <PersonCards>
-                            {agents.map((a) => (
-                                <AgentCard
-                                    key={a.id}
-                                    agent={a}
-                                    me={me}
-                                    onOpen={setOpen}
-                                />
-                            ))}
-                        </PersonCards>
-                    ) : (
-                        <Empty>
-                            <Users className="mx-auto mb-3" />
-                            No agents in your team yet.
-                        </Empty>
-                    )}
-                </Panel>
+                <MyTeam
+                    agents={agents}
+                    groups={groups}
+                    me={me}
+                    onOpen={setOpen}
+                />
             </div>
             <CreateAgent
                 open={creating}
@@ -236,6 +238,562 @@ function rm(cents: number) {
     return `RM${(cents / 100).toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
 }
 
+type View = "cards" | "list";
+const VIEW_KEY = "skybound.agents.view";
+/** Above this many agents the list opens first, until the Admin picks a view. */
+const LIST_FROM = 12;
+
+function savedView(meId: number): View | null {
+    try {
+        const value = localStorage.getItem(`${VIEW_KEY}.${meId}`);
+        return value === "cards" || value === "list" ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+const statusOf = (a: Agent) =>
+    a.account_status !== "active"
+        ? "suspended"
+        : a.email_verified_at
+            ? "active"
+            : "pending";
+const statusText = {
+    active: "Active",
+    pending: "Invite pending",
+    suspended: "Suspended",
+};
+
+const VIEWS: ViewOption<View>[] = [
+    { value: "cards", label: "Tiles", hint: "Cards with every detail", icon: LayoutGrid },
+    { value: "list", label: "Details", hint: "Table with every field", icon: Rows3 },
+];
+const statusNames: Record<string, string> = {
+    active: "Active",
+    pending: "Invite pending",
+    suspended: "Suspended",
+};
+
+function MyTeam({
+    agents,
+    groups,
+    me,
+    onOpen,
+}: {
+    agents: Agent[];
+    groups: Group[];
+    me: Person;
+    onOpen: (panel: OpenPanel) => void;
+}) {
+    const [search, setSearch] = useState("");
+    const [status, setStatus] = useState("");
+    const [picked, setGroup] = useState("");
+    // A group deleted while it is the filter falls back to all groups.
+    const group =
+        picked === "none" || groups.some((g) => g.id === picked) ? picked : "";
+    const [chosen, setChosen] = useState<View | null>(null);
+    // Read after mount: the server render has no access to the browser storage.
+    useEffect(() => setChosen(savedView(me.id)), [me.id]);
+    const view = chosen ?? (agents.length > LIST_FROM ? "list" : "cards");
+    const choose = (next: View) => {
+        setChosen(next);
+        try {
+            localStorage.setItem(`${VIEW_KEY}.${me.id}`, next);
+        } catch {
+            // Storage can be blocked; the view still changes for this visit.
+        }
+    };
+    const query = search.trim().toLowerCase();
+    const filtering = Boolean(query || status || group);
+    const shown = agents.filter(
+        (a) =>
+            (!query ||
+                [a.name, a.email, a.phone, a.agent_code].some((v) =>
+                    v?.toLowerCase().includes(query),
+                )) &&
+            (!status || statusOf(a) === status) &&
+            (!group || (a.group_id ?? "none") === group),
+    );
+    const chips = [
+        ...(query
+            ? [{ label: `Search: “${search.trim()}”`, onRemove: () => setSearch("") }]
+            : []),
+        ...(status
+            ? [{ label: `Status: ${statusNames[status]}`, onRemove: () => setStatus("") }]
+            : []),
+        ...(group
+            ? [
+                  {
+                      label: `Group: ${groups.find((g) => g.id === group)?.name ?? "No group"}`,
+                      onRemove: () => setGroup(""),
+                  },
+              ]
+            : []),
+    ];
+    const clear = () => {
+        setSearch("");
+        setStatus("");
+        setGroup("");
+    };
+    return (
+        <Panel
+            title="My Team"
+            action={
+                <div className="flex flex-wrap items-center gap-2">
+                    <NewGroup agents={agents} />
+                </div>
+            }
+        >
+            {agents.length > 0 && (
+                <>
+                    <FilterBar label="Filter agents">
+                        <FilterSearch
+                            label="Search agents"
+                            placeholder="Search name, email, phone or agent ID"
+                            value={search}
+                            onChange={setSearch}
+                        />
+                        <select
+                            aria-label="Filter by status"
+                            value={status}
+                            data-active={status !== ""}
+                            onChange={(e) => setStatus(e.target.value)}
+                        >
+                            <option value="">All statuses</option>
+                            {Object.entries(statusNames).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                        {groups.length > 0 && (
+                            <select
+                                aria-label="Filter by group"
+                                value={group}
+                                data-active={group !== ""}
+                                onChange={(e) => setGroup(e.target.value)}
+                            >
+                                <option value="">All groups</option>
+                                {groups.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                        {g.name}
+                                    </option>
+                                ))}
+                                <option value="none">No group</option>
+                            </select>
+                        )}
+                        <ViewMenu options={VIEWS} value={view} onChange={choose} />
+                    </FilterBar>
+                    <FilterSummary chips={chips} onClear={clear}>
+                        <strong>{shown.length}</strong> agent
+                        {shown.length === 1 ? "" : "s"}
+                    </FilterSummary>
+                </>
+            )}
+            {!agents.length && !groups.length ? (
+                <Empty>
+                    <Users className="mx-auto mb-3" />
+                    No agents in your team yet.
+                </Empty>
+            ) : filtering && !shown.length ? (
+                <Empty>
+                    <Users className="mx-auto mb-3" />
+                    No agents match these filters.
+                </Empty>
+            ) : (
+                <TeamGroups
+                    agents={shown}
+                    groups={groups}
+                    hideEmpty={filtering}
+                    view={view}
+                    me={me}
+                    onOpen={onOpen}
+                />
+            )}
+        </Panel>
+    );
+}
+
+/** The team split by group; groups without agents still show, so a new one is visible right away. */
+function TeamGroups({
+    agents,
+    groups,
+    hideEmpty,
+    view,
+    me,
+    onOpen,
+}: {
+    agents: Agent[];
+    groups: Group[];
+    hideEmpty: boolean;
+    view: View;
+    me: Person;
+    onOpen: (panel: OpenPanel) => void;
+}) {
+    const people = (list: Agent[]) =>
+        view === "list" ? (
+            <div className="hq-table-wrap team-list">
+                <table className="hq-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Agent</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col">Reports to</th>
+                            <th scope="col">Leads</th>
+                            <th scope="col">Interested</th>
+                            <th scope="col">Follow-up</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {list.map((a) => (
+                            <AgentRow key={a.id} agent={a} me={me} onOpen={onOpen} />
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        ) : (
+            <PersonCards>
+                {list.map((a) => (
+                    <AgentCard key={a.id} agent={a} me={me} onOpen={onOpen} />
+                ))}
+            </PersonCards>
+        );
+    const [dialog, setDialog] = useState<{
+        kind: "rename" | "delete";
+        group: Group;
+    } | null>(null);
+    if (!groups.length) return people(agents);
+    const known = new Set(groups.map((g) => g.id));
+    const ungrouped = agents.filter((a) => !a.group_id || !known.has(a.group_id));
+    const sections = groups
+        .map((g) => ({
+            ...g,
+            members: agents.filter((a) => a.group_id === g.id),
+        }))
+        .filter((g) => !hideEmpty || g.members.length);
+    if (ungrouped.length)
+        sections.push({ id: "none", name: "No group", members: ungrouped });
+    return (
+        <div className="grid gap-6">
+            {sections.map((g) => (
+                <div key={g.id} className="team-group-wrap">
+                    <details className="team-group" open>
+                        <summary>
+                            <Users size={16} aria-hidden="true" />
+                            <h3>{g.name}</h3>
+                            <span className="text-sm font-normal text-muted-foreground">
+                                {g.members.length} agent
+                                {g.members.length === 1 ? "" : "s"}
+                            </span>
+                            <ChevronDown
+                                size={16}
+                                className="team-group-chevron"
+                                aria-hidden="true"
+                            />
+                        </summary>
+                        {g.members.length ? (
+                            people(g.members)
+                        ) : (
+                            <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                                None of your agents are in this group yet. Use Edit
+                                Agent to add them.
+                            </p>
+                        )}
+                    </details>
+                    {g.id !== "none" && (
+                        <div className="team-group-menu">
+                            <DropdownMenu modal={false}>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        aria-label={`Manage group ${g.name}`}
+                                    >
+                                        <MoreHorizontal size={16} />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                        onSelect={() =>
+                                            setDialog({ kind: "rename", group: g })
+                                        }
+                                    >
+                                        <Pencil size={14} /> Rename Group
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() =>
+                                            setDialog({ kind: "delete", group: g })
+                                        }
+                                    >
+                                        <Trash2 size={14} /> Delete Group
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    )}
+                </div>
+            ))}
+            {dialog?.kind === "rename" && (
+                <RenameGroup
+                    group={dialog.group}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+            {dialog?.kind === "delete" && (
+                <DeleteGroup
+                    group={dialog.group}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+function RenameGroup({ group, onClose }: { group: Group; onClose: () => void }) {
+    const form = useForm({ name: group.name });
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Rename group</DialogTitle>
+                    <DialogDescription>
+                        The agents in this group stay where they are.
+                    </DialogDescription>
+                </DialogHeader>
+                <form
+                    className="grid gap-4"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.patch(`/agents/groups/${group.id}`, {
+                            preserveScroll: true,
+                            onSuccess: onClose,
+                        });
+                    }}
+                >
+                    <Field
+                        name="rename_group"
+                        label="Group name"
+                        error={form.errors.name}
+                        required
+                    >
+                        <input
+                            id="rename_group"
+                            className="hq-input"
+                            required
+                            maxLength={120}
+                            value={form.data.name}
+                            onChange={(e) => form.setData("name", e.target.value)}
+                        />
+                    </Field>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={onClose}>
+                            <X aria-hidden="true" />
+                            Cancel
+                        </Button>
+                        <Button disabled={form.processing}><Save aria-hidden="true" /> Save Name</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function DeleteGroup({ group, onClose }: { group: Group; onClose: () => void }) {
+    const [error, setError] = useState("");
+    const [deleting, setDeleting] = useState(false);
+    const remove = () => {
+        setDeleting(true);
+        setError("");
+        router.delete(`/agents/groups/${group.id}`, {
+            preserveScroll: true,
+            onSuccess: onClose,
+            onError: (errors) =>
+                setError(errors.group ?? "The group could not be deleted."),
+            onFinish: () => setDeleting(false),
+        });
+    };
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Delete {group.name}?</DialogTitle>
+                    <DialogDescription>
+                        Only the group is deleted. Its agents keep their accounts
+                        and leads, and move to No group.
+                    </DialogDescription>
+                </DialogHeader>
+                {error && (
+                    <p role="alert" className="hq-error">
+                        {error}
+                    </p>
+                )}
+                <DialogFooter>
+                    <Button type="button" variant="outline" onClick={onClose}>
+                        <X aria-hidden="true" />
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="destructive"
+                        disabled={deleting}
+                        onClick={remove}
+                    >
+                        <Trash2 aria-hidden="true" />
+                        Delete Group
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function managerOf(a: Agent, me: Person) {
+    if (!a.manager_user_id) return "Unassigned";
+    return a.manager_user_id === me.id
+        ? "You"
+        : (a.manager_name ?? a.manager_code ?? "—");
+}
+
+function toggleAccess(a: Agent) {
+    const active = a.account_status === "active";
+    if (
+        active &&
+        !confirm(`Suspend ${a.name}? They will not be able to sign in.`)
+    )
+        return;
+    router.post(
+        `/agents/${a.id}/status`,
+        { status: active ? "suspended" : "active" },
+        { preserveScroll: true },
+    );
+}
+
+/** One agent as a compact row, with the same actions as the card. */
+function AgentRow({
+    agent: a,
+    me,
+    onOpen,
+}: {
+    agent: Agent;
+    me: Person;
+    onOpen: (panel: OpenPanel) => void;
+}) {
+    const active = a.account_status === "active";
+    return (
+        <tr>
+            <td>
+                <Link href={`/agents/${a.id}`} className="person-card-name">
+                    {a.name}
+                </Link>
+                <small className="text-muted-foreground">{a.agent_code}</small>
+            </td>
+            <td>
+                <span className="team-status" data-status={statusOf(a)}>
+                    {statusText[statusOf(a)]}
+                </span>
+            </td>
+            <td>{a.phone || "Not set"}</td>
+            <td>{managerOf(a, me)}</td>
+            <td>{a.customers}</td>
+            <td>{a.interested}</td>
+            <td>
+                {a.follow_ups}
+                {a.overdue > 0 && (
+                    <span className="team-overdue"> ({a.overdue} overdue)</span>
+                )}
+            </td>
+            <td>
+                <div className="hq-actions flex-nowrap">
+                    <Button size="sm" variant="outline" asChild>
+                        <Link
+                            href={`/agents/${a.id}`}
+                            aria-label={`View work of ${a.name}`}
+                            title="View Work"
+                        >
+                            <Eye size={16} />
+                        </Link>
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Edit ${a.name}`}
+                        title="Edit"
+                        onClick={() => onOpen({ kind: "edit", agent: a })}
+                    >
+                        <Pencil size={16} />
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant={active ? "destructive-outline" : "outline"}
+                        aria-label={`${active ? "Suspend" : "Activate"} ${a.name}`}
+                        title={active ? "Suspend" : "Activate"}
+                        onClick={() => toggleAccess(a)}
+                    >
+                        {active ? <Ban size={16} /> : <CircleCheck size={16} />}
+                    </Button>
+                    <AgentMenu agent={a} onOpen={onOpen} />
+                </div>
+            </td>
+        </tr>
+    );
+}
+
+function AgentMenu({
+    agent: a,
+    onOpen,
+}: {
+    agent: Agent;
+    onOpen: (panel: OpenPanel) => void;
+}) {
+    return (
+        <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={`More actions for ${a.name}`}
+                >
+                    <MoreHorizontal size={16} />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                    disabled={a.account_status !== "active"}
+                    onSelect={() => onOpen({ kind: "remind", agent: a })}
+                >
+                    <BellPlus size={14} /> Send Reminder
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    onSelect={() =>
+                        router.post(
+                            `/agents/${a.id}/password-reset`,
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    <KeyRound size={14} /> Send Password Reset
+                </DropdownMenuItem>
+                {!a.email_verified_at && (
+                    <DropdownMenuItem
+                        onSelect={() =>
+                            router.post(
+                                `/agents/${a.id}/verification`,
+                                {},
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        <MailCheck size={14} /> Resend Invitation Email
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 function AgentCard({
     agent: a,
     me,
@@ -247,23 +805,6 @@ function AgentCard({
 }) {
     const active = a.account_status === "active";
     const verified = Boolean(a.email_verified_at);
-    const manager = a.manager_user_id
-        ? a.manager_user_id === me.id
-            ? "You"
-            : (a.manager_name ?? a.manager_code ?? "—")
-        : "Unassigned";
-    const toggle = () => {
-        if (
-            active &&
-            !confirm(`Suspend ${a.name}? They will not be able to sign in.`)
-        )
-            return;
-        router.post(
-            `/agents/${a.id}/status`,
-            { status: active ? "suspended" : "active" },
-            { preserveScroll: true },
-        );
-    };
     return (
         <PersonCard
             name={a.name}
@@ -274,8 +815,8 @@ function AgentCard({
                 !active
                     ? "Agent suspended"
                     : verified
-                      ? "Agent active"
-                      : "Invite pending"
+                        ? "Agent active"
+                        : "Invite pending"
             }
             lines={[
                 { label: "Phone", value: a.phone || "Not set" },
@@ -293,68 +834,23 @@ function AgentCard({
                     ),
                 },
                 { label: "Agent ID", value: a.agent_code },
-                { label: "Reports to", value: manager },
+                { label: "Reports to", value: managerOf(a, me) },
                 {
                     label: "Total Leads",
                     value: `${a.customers} Lead${a.customers === 1 ? "" : "s"}`,
                     accent: true,
                 },
             ]}
-            menu={
-                <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`More actions for ${a.name}`}
-                        >
-                            <MoreHorizontal size={16} />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                            disabled={!active}
-                            onSelect={() => onOpen({ kind: "remind", agent: a })}
-                        >
-                            <BellPlus size={14} /> Send reminder
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() =>
-                                router.post(
-                                    `/agents/${a.id}/password-reset`,
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            <KeyRound size={14} /> Send password reset
-                        </DropdownMenuItem>
-                        {!verified && (
-                            <DropdownMenuItem
-                                onSelect={() =>
-                                    router.post(
-                                        `/agents/${a.id}/verification`,
-                                        {},
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                <MailCheck size={14} /> Resend invitation email
-                            </DropdownMenuItem>
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            }
-            buttons
+            menu={<AgentMenu agent={a} onOpen={onOpen} />}
             actions={
                 <>
                     <CardAction href={`/agents/${a.id}`}>
                         <Eye aria-hidden="true" /> View Work
                     </CardAction>
                     <CardAction onClick={() => onOpen({ kind: "edit", agent: a })}>
-                        <Pencil aria-hidden="true" /> Edit Agent
+                        <Pencil aria-hidden="true" /> Edit
                     </CardAction>
-                    <CardAction danger={active} onClick={toggle}>
+                    <CardAction danger={active && "suspend"} onClick={() => toggleAccess(a)}>
                         {active ? <Ban aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                         {active ? "Suspend" : "Activate"}
                     </CardAction>
@@ -505,9 +1001,10 @@ function CreateAgent({
                     </Field>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={close}>
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Send invitation</Button>
+                        <Button disabled={form.processing}><Send aria-hidden="true" /> Send Invitation</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -711,9 +1208,11 @@ function ExtraAgent({
                         </p>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={close}>
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={!quote || loading || paying} onClick={confirm}>
+                                <CreditCard aria-hidden="true" />
                                 {paying ? "Opening payment…" : "Confirm & Pay"}
                             </Button>
                         </DialogFooter>
@@ -807,9 +1306,10 @@ function EditAgent({
                             variant="outline"
                             onClick={onClose}
                         >
+                            <X aria-hidden="true" />
                             Cancel
                         </Button>
-                        <Button disabled={form.processing}>Save Changes</Button>
+                        <Button disabled={form.processing}><Save aria-hidden="true" /> Save Changes</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -817,9 +1317,12 @@ function EditAgent({
     );
 }
 
-function NewGroup() {
+function NewGroup({ agents }: { agents: Agent[] }) {
     const [open, setOpen] = useState(false);
-    const form = useForm({ name: "" });
+    const form = useForm<{ name: string; agent_ids: number[] }>({
+        name: "",
+        agent_ids: [],
+    });
     const close = () => {
         form.reset();
         form.clearErrors();
@@ -827,13 +1330,13 @@ function NewGroup() {
     };
     return (
         <>
-            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-                <FolderPlus size={15} /> New group
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <FolderPlus size={15} /> New Group
             </Button>
             <Dialog open={open} onOpenChange={(o) => !o && close()}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle>New group</DialogTitle>
+                        <DialogTitle>New Group</DialogTitle>
                         <DialogDescription>
                             Groups help you organise agents, for example by team
                             or area.
@@ -866,15 +1369,56 @@ function NewGroup() {
                                 }
                             />
                         </Field>
+                        {agents.length > 0 && (
+                            <fieldset className="grid gap-2">
+                                <legend className="mb-2 text-sm font-medium">
+                                    Agents in this group (optional)
+                                </legend>
+                                <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border p-2">
+                                    {agents.map((a) => (
+                                        <label
+                                            key={a.id}
+                                            className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={form.data.agent_ids.includes(a.id)}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        "agent_ids",
+                                                        e.target.checked
+                                                            ? [...form.data.agent_ids, a.id]
+                                                            : form.data.agent_ids.filter(
+                                                                (id) => id !== a.id,
+                                                            ),
+                                                    )
+                                                }
+                                            />
+                                            <span className="min-w-0 wrap-break-words">
+                                                {a.name}
+                                                {a.group_name && (
+                                                    <span className="text-muted-foreground">
+                                                        {" "}
+                                                        · moves from {a.group_name}
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        )}
                         <DialogFooter>
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={close}
                             >
+                                <X aria-hidden="true" />
                                 Cancel
                             </Button>
                             <Button disabled={form.processing}>
+                                <FolderPlus aria-hidden="true" />
                                 Create Group
                             </Button>
                         </DialogFooter>

@@ -1,5 +1,13 @@
 import { Link, router } from '@inertiajs/react';
-import { CircleAlert, CircleCheck, Info } from 'lucide-react';
+import {
+    CircleAlert,
+    CircleCheck,
+    Info,
+    X,
+    Check,
+    Pencil,
+    ArrowRight,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -208,9 +216,14 @@ export function SystemPopup() {
                         <div className="hq-popup-footer">
                             {popup.kind === 'error' ? (
                                 <Button
-                                    className="hq-popup-primary"
+                                    className="min-w-[110px]"
                                     onClick={() => setPopup(null)}
                                 >
+                                    {popup.errors ? (
+                                        <Pencil aria-hidden="true" />
+                                    ) : (
+                                        <X aria-hidden="true" />
+                                    )}
                                     {popup.errors ? 'Review Form' : 'Close'}
                                 </Button>
                             ) : popup.action ? (
@@ -219,25 +232,25 @@ export function SystemPopup() {
                                         variant="outline"
                                         onClick={() => setPopup(null)}
                                     >
+                                        <X aria-hidden="true" />
                                         Close
                                     </Button>
-                                    <Button
-                                        asChild
-                                        className="hq-popup-primary"
-                                    >
+                                    <Button asChild className="min-w-[110px]">
                                         <Link
                                             href={popup.action.url}
                                             onClick={() => setPopup(null)}
                                         >
                                             {popup.action.label}
+                                            <ArrowRight aria-hidden="true" />
                                         </Link>
                                     </Button>
                                 </>
                             ) : (
                                 <Button
-                                    className="hq-popup-primary"
+                                    className="min-w-[110px]"
                                     onClick={() => setPopup(null)}
                                 >
+                                    <Check aria-hidden="true" />
                                     OK
                                 </Button>
                             )}
