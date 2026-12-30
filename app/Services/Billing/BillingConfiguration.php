@@ -87,8 +87,9 @@ final class BillingConfiguration
         foreach (['monthly', 'yearly'] as $cycle) {
             $saved = Subscription::whereIn('organisation_id', app(BillingAccess::class)->organisationIds($actor))->where('plan_id', $plan->id)->where('cycle', $cycle)->where('purchase_type', 'subscription')->whereIn('status', ['active', 'expired', 'cancelled'])->orderByDesc('period_end')->first();
             if ($saved) {
-                $copy->{$cycle.'_amount'} = (int) $saved->snapshot['subtotal'] + (int) $saved->extra_monthly_amount * ($cycle === 'yearly' ? 12 : 1);
-                $copy->limits = app(AgentCapacity::class)->limits($saved);
+                $renewal = app(AgentCapacity::class)->renewal($saved);
+                $copy->{$cycle.'_amount'} = $renewal['subtotal'];
+                $copy->limits = $renewal['limits'];
                 $copy->features = $saved->snapshot['features'];
             }
         }

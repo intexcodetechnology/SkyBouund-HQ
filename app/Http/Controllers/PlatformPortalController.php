@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Subscription;
 use App\Models\User;
+use App\Services\AccountClosure;
 use App\Services\Billing\BillingAccess;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\PlatformPresentation;
@@ -88,12 +89,7 @@ final class PlatformPortalController extends Controller
                 throw ValidationException::withMessages(['reason' => 'This Admin owns the workspace subscription. Cancel or transfer the subscription before deleting the owner.']);
             }
             $organisations = $db->table('branch_memberships')->where('user_id', $target->id)->distinct()->pluck('organisation_id');
-            $db->table('branch_memberships')->where('user_id', $target->id)->update(['active' => false, 'updated_at' => now()]);
-            $db->table('organisation_members')->where('user_id', $target->id)->update(['active' => false, 'updated_at' => now()]);
-            $db->table('model_has_roles')->where('model_id', $target->id)->where('model_type', $target->getMorphClass())->delete();
-            // Release the email address for reuse and make the account impossible to sign in to.
-            $target->forceFill(['account_status' => 'deleted', 'email' => 'deleted-'.$target->id.'-'.Str::lower(Str::random(8)).'@deleted.invalid',
-                'password' => Str::random(64), 'remember_token' => null])->save();
+            app(AccountClosure::class)->close($target);
             app(BillingAccess::class)->audit($request->user()->id, 'platform.user_deleted', (string) $target->id, $organisations->first(), ['roles' => $roles->values()->all(), 'reason' => $data['reason']]);
 
             return $target->name;

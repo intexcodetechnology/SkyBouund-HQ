@@ -1,3 +1,14 @@
+# Update — 29 December 2026: Billing seats, users and history PDF
+
+My Profile > Billing (`/billing`, Admins only) now also manages seats and users.
+
+- **Seats:** `POST /billing/organisations/{id}/seats`. `add` opens the checkout for extra seats. `reduce` sets `subscriptions.seat_reduction`: that many extra seats end at the next renewal, without a refund. Only extra seats that nobody uses can be removed. `AgentCapacity::renewal()` is the single source for the renewal price and limits.
+- **Users:** the list shows the Admin's own team in the open branch and uses the `/agents` endpoints. New: `DELETE /agents/{agent}` closes the account, frees the seat and moves the user's customers and open tasks to the Admin.
+- **Billing history:** filters for date, status and type. `GET /billing/history.pdf` uses the same filters through `App\Services\Billing\BillingHistory`, and lists the latest 500 records. Downloads are audited as `billing.history_exported`.
+- **Database:** migration 2026_12_29_000001 adds `subscriptions.seat_reduction`.
+- **Local accounts:** `php artisan db:seed --class=SubscriberBillingSeeder` gives the existing local Admin a paid TEST subscription with three monthly payments, and creates `user1@skybound.test` under that Admin.
+- **Tests:** tests/Feature/Billing/SeatAndHistoryTest.php.
+
 # Update — 18 December 2026: Reports & Analytics work report
 
 The Reports page (`/reports`) is personal: every account, managers and admins included, sees only its own work, built by `App\Services\WorkReport` from `audit_events`. The page, `/reports/work.csv`, `/reports/performance.csv` and `/reports/work.pdf` share that service, so their figures always match.

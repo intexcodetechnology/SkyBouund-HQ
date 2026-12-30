@@ -28,6 +28,86 @@ final class AgentCapacity
     }
 
     /**
+     * Extra seats the workspace pays for on top of the plan: those carried over by a renewal (in its
+     * snapshot) plus those bought during this period.
+     *
+     * @return array{quantity: int, monthly_amount: int}
+     */
+    public function extras(Subscription $subscription): array
+    {
+        $carried = $subscription->snapshot['extra_seats'] ?? [];
+
+        return ['quantity' => (int) ($carried['quantity'] ?? 0) + (int) $subscription->extra_user_slots,
+            'monthly_amount' => (int) ($carried['monthly_amount'] ?? 0) + (int) $subscription->extra_monthly_amount];
+    }
+
+    /**
+     * What the next renewal costs and allows, after any seats the Admin has chosen to give up.
+     *
+     * @return array{subtotal: int, limits: array<string, int>, extra_seats: array{quantity: int, monthly_amount: int}}
+     */
+    public function renewal(Subscription $subscription): array
+    {
+        $extras = $this->extras($subscription);
+        $removed = min((int) $subscription->seat_reduction, $extras['quantity']);
+        $saving = $extras['quantity'] ? intdiv($extras['monthly_amount'] * $removed, $extras['quantity']) : 0;
+        $limits = $this->limits($subscription);
+        $limits['users'] -= $removed;
+        $limits['agents'] -= $removed;
+
+        return ['subtotal' => (int) $subscription->snapshot['subtotal'] + ((int) $subscription->extra_monthly_amount - $saving) * ($subscription->cycle === 'yearly' ? 12 : 1),
+            'limits' => $limits, 'extra_seats' => ['quantity' => $extras['quantity'] - $removed, 'monthly_amount' => $extras['monthly_amount'] - $saving]];
+    }
+
+    /** Extra seats that can be given up at the next renewal: bought as extras and not in use. */
+    public function removable(Subscription $subscription): int
+    {
+        $seats = $this->seats($subscription->organisation_id, $subscription);
+        $free = (int) min($seats['shared_limit'] - $seats['shared_used'], $seats['shared_agent_limit'] - $seats['shared_agents']);
+
+        return max(0, min($this->extras($subscription)['quantity'], $free));
+    }
+
+    /** Sets how many extra seats end at the next renewal. Zero keeps them all. */
+    public function reduce(User $actor, string $org, int $quantity): void
+    {
+        DB::connection('billing')->transaction(function () use ($actor, $org, $quantity) {
+            // Same lock as adding an agent, so a seat cannot be filled while it is being given up.
+            DB::connection('billing')->table('organisations')->where('id', $org)->lockForUpdate()->firstOrFail();
+            $current = app(BillingAccess::class)->current($org);
+            abort_unless($current && $current->purchase_type === 'subscription', 409, 'An active subscription is required.');
+            $subscription = Subscription::whereKey($current->id)->lockForUpdate()->firstOrFail();
+            abort_if($this->renewed($subscription), 409, 'The next renewal is already paid. Change seats after it starts.');
+            if ($quantity > $this->extras($subscription)['quantity']) {
+                throw ValidationException::withMessages(['quantity' => 'Only extra seats can be removed. The seats included in your plan stay with the plan.']);
+            }
+            if ($quantity > $this->removable($subscription)) {
+                throw ValidationException::withMessages(['quantity' => 'These seats are in use. Remove users first, then remove their seats.']);
+            }
+            $from = (int) $subscription->seat_reduction;
+            $subscription->update(['seat_reduction' => $quantity]);
+            $this->discardRenewalQuotes($subscription, $actor->id);
+            app(BillingAccess::class)->audit($actor->id, 'subscription.seat_reduction_changed', $subscription->id, $org, ['from' => $from, 'to' => $quantity]);
+        }, 3);
+    }
+
+    private function renewed(Subscription $subscription): bool
+    {
+        return Subscription::where('organisation_id', $subscription->organisation_id)->where('purchase_type', 'subscription')->where('status', 'active')->where('period_start', '>=', $subscription->period_end)->exists();
+    }
+
+    /** Unpaid renewal checkouts were priced for the old number of seats. */
+    private function discardRenewalQuotes(Subscription $parent, ?int $actor, ?string $cause = null): void
+    {
+        $stale = Subscription::where('organisation_id', $parent->organisation_id)->where('purchase_type', 'subscription')->where('status', 'pending_payment')->pluck('id');
+        if ($stale->isNotEmpty()) {
+            Subscription::whereIn('id', $stale)->update(['status' => 'cancelled']);
+            Payment::whereIn('subscription_id', $stale)->where('status', 'pending')->update(['status' => 'cancelled']);
+            app(BillingAccess::class)->audit($actor, 'renewal.quotes_invalidated_for_capacity_change', $cause ?? $parent->id, $parent->organisation_id, ['count' => $stale->count()]);
+        }
+    }
+
+    /**
      * Who holds which seats. Plan seats are shared. An Admin's extra seats are only for the agents who
      * report to that Admin, directly or through a supervisor; those agents fill them before shared seats.
      *
@@ -101,7 +181,7 @@ final class AgentCapacity
         $rate = (int) ($c['extra_agent_monthly_amount'] ?? 0);
         abort_unless($rate > 0 && ($c['extra_agent_billing'] ?? null) === 'prorated_to_renewal', 422, 'Additional agent pricing has not been configured.');
         abort_unless($parent->status === 'active' && $parent->period_start && $parent->period_end?->isFuture(), 409, 'An active subscription is required.');
-        abort_if(Subscription::where('organisation_id', $parent->organisation_id)->where('purchase_type', 'subscription')->where('status', 'active')->where('period_start', '>=', $parent->period_end)->exists(), 409, 'A prepaid future renewal exists. Contact the administrator to reconcile additional capacity with that renewal before purchasing.');
+        abort_if($this->renewed($parent), 409, 'A prepaid future renewal exists. Contact the administrator to reconcile additional capacity with that renewal before purchasing.');
         // Each extra agent is charged the full monthly price up front, with no proration, and the same amount is added to every renewal.
         $monthly = $rate * $quantity;
 
@@ -211,12 +291,7 @@ final class AgentCapacity
         abort_unless($parent->status === 'active' && $parent->period_end?->isFuture() && $parent->period_end->toIso8601String() === $order->snapshot['extra_users']['renewal_date'], 409, 'Subscription changed. Capacity purchase requires review.');
         $parent->increment('extra_user_slots', $order->snapshot['extra_users']['quantity']);
         $parent->increment('extra_monthly_amount', $order->snapshot['extra_users']['monthly_amount']);
-        $stale = Subscription::where('organisation_id', $parent->organisation_id)->where('purchase_type', 'subscription')->where('status', 'pending_payment')->pluck('id');
-        if ($stale->isNotEmpty()) {
-            Subscription::whereIn('id', $stale)->update(['status' => 'cancelled']);
-            Payment::whereIn('subscription_id', $stale)->where('status', 'pending')->update(['status' => 'cancelled']);
-            app(BillingAccess::class)->audit($order->buyer_id, 'renewal.quotes_invalidated_for_capacity_change', $order->id, $order->organisation_id, ['count' => $stale->count()]);
-        }
+        $this->discardRenewalQuotes($parent, $order->buyer_id, $order->id);
         $order->update(['status' => 'completed', 'activated_at' => now(), 'period_start' => now(), 'period_end' => $parent->period_end]);
         app(BillingAccess::class)->audit($order->buyer_id, 'subscription.capacity_increased', $order->id, $order->organisation_id, ['quantity' => $order->snapshot['extra_users']['quantity']]);
     }

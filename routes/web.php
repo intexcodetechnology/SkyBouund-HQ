@@ -77,6 +77,7 @@ Route::middleware(['auth', 'verified', RequireActiveAccount::class])->group(func
         Route::post('agents', [AgentManagementController::class, 'store'])->middleware('throttle:10,1');
         Route::post('agents/{agent}/status', [AgentManagementController::class, 'status'])->whereNumber('agent');
         Route::patch('agents/{agent}', [AgentManagementController::class, 'update'])->whereNumber('agent');
+        Route::delete('agents/{agent}', [AgentManagementController::class, 'destroy'])->whereNumber('agent')->middleware('throttle:20,1');
         Route::post('agents/{agent}/verification', [AgentManagementController::class, 'resendVerification'])->whereNumber('agent')->middleware('throttle:5,1');
         Route::post('agents/{agent}/password-reset', [AgentManagementController::class, 'resetPassword'])->whereNumber('agent')->middleware('throttle:5,1');
         Route::post('agents/{agent}/reminder', [AgentManagementController::class, 'remind'])->whereNumber('agent')->middleware('throttle:20,1');
